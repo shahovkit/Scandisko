@@ -6,7 +6,26 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+# ---------------------------------------------------------------------------
+# Build requirements — enforced at configure time.
+# Edit the version floors/ceilings here; CMake aborts with a clear message
+# if a dependency falls outside the supported range.
+# ---------------------------------------------------------------------------
+set(SCANDISKO_QT_MIN_VERSION 6.11)   # require at least this Qt 6 release
+set(SCANDISKO_QT_MAX_VERSION 7.0)    # ...but stay within the Qt 6 series
+
+# Floor: find_package fails if Qt is older than the minimum.
+find_package(Qt6 ${SCANDISKO_QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
+
+# Ceiling: reject the next major series (e.g. Qt 7) explicitly.
+if(Qt6_VERSION VERSION_GREATER_EQUAL ${SCANDISKO_QT_MAX_VERSION})
+    message(FATAL_ERROR
+        "Scandisko requires Qt >= ${SCANDISKO_QT_MIN_VERSION} and < ${SCANDISKO_QT_MAX_VERSION}, "
+        "but found Qt ${Qt6_VERSION}.\n"
+        "Bump SCANDISKO_QT_MAX_VERSION in CMakeLists.txt to build against a newer major series.")
+endif()
+
+message(STATUS "Scandisko: Qt ${Qt6_VERSION} (required >= ${SCANDISKO_QT_MIN_VERSION}, < ${SCANDISKO_QT_MAX_VERSION})")
 
 # Select the platform-specific filesystem enumeration backend.
 if(WIN32)
