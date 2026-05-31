@@ -1,0 +1,107 @@
+cmake_minimum_required(VERSION 3.16)
+project(Scandisko LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+# Select the platform-specific filesystem enumeration backend.
+if(WIN32)
+    set(SCAN_BACKEND_SOURCE src/scanner/scan_backend_win.cpp)
+elseif(APPLE)
+    set(SCAN_BACKEND_SOURCE src/scanner/scan_backend_mac.cpp)
+else()
+    set(SCAN_BACKEND_SOURCE src/scanner/scan_backend_generic.cpp)
+endif()
+
+set(SOURCES
+    src/main.cpp
+    src/i18n/strings.cpp
+    src/charts/chart_colors.cpp
+    src/charts/sunburst_widget.cpp
+    src/scanner/tree_utils.cpp
+    src/scanner/scan_engine.cpp
+    src/state/app_state.cpp
+    ${SCAN_BACKEND_SOURCE}
+    src/widgets/main_window.cpp
+    src/widgets/toolbar_widget.cpp
+    src/widgets/progress_strip.cpp
+    src/widgets/chart_area.cpp
+    src/widgets/drives_widget.cpp
+    src/widgets/details_panel.cpp
+    src/widgets/settings_dialog.cpp
+)
+
+set(HEADERS
+    src/models/app_types.h
+    src/models/scan_node.h
+    src/models/scan_progress.h
+    src/i18n/strings.h
+    src/charts/chart_colors.h
+    src/charts/sunburst_widget.h
+    src/scanner/tree_utils.h
+    src/scanner/scan_engine.h
+    src/scanner/scan_backend.h
+    src/state/app_state.h
+    src/widgets/main_window.h
+    src/widgets/toolbar_widget.h
+    src/widgets/progress_strip.h
+    src/widgets/chart_area.h
+    src/widgets/drives_widget.h
+    src/widgets/details_panel.h
+    src/widgets/settings_dialog.h
+)
+
+# On macOS, build a proper .app bundle rather than a bare Unix executable.
+set(MACOSX_ICON_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/resources/AppIcon.icns)
+if(APPLE AND EXISTS ${MACOSX_ICON_SOURCE})
+    set(MACOSX_ICON_FILE AppIcon.icns)
+    set_source_files_properties(${MACOSX_ICON_SOURCE} PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources)
+    list(APPEND SOURCES ${MACOSX_ICON_SOURCE})
+endif()
+
+add_executable(Scandisko MACOSX_BUNDLE ${SOURCES} ${HEADERS})
+
+target_include_directories(Scandisko PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_link_libraries(Scandisko PRIVATE Qt6::Widgets)
+
+if(WIN32)
+    set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
+if(APPLE)
+    set_target_properties(Scandisko PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "Scandisko"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.shahovkit.scandisko"
+        MACOSX_BUNDLE_BUNDLE_VERSION "1.0.0"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"
+        MACOSX_BUNDLE_COPYRIGHT "© 2026 shahovkit"
+        MACOSX_BUNDLE_ICON_FILE "${MACOSX_ICON_FILE}"
+    )
+
+    # Bundle the Qt frameworks inside the .app so it runs on Macs without
+    # Homebrew Qt installed. Run `cmake --build . --target deploy` after build.
+    find_program(MACDEPLOYQT_EXECUTABLE macdeployqt
+        HINTS "${Qt6_DIR}/../../../bin" /opt/homebrew/bin)
+    if(MACDEPLOYQT_EXECUTABLE)
+        add_custom_target(deploy
+            COMMAND "${MACDEPLOYQT_EXECUTABLE}"
+                    "$<TARGET_BUNDLE_DIR:Scandisko>"
+                    -always-overwrite
+            # macdeployqt signs sub-libraries mid-copy, leaving the bundle's
+            # signature inconsistent. Strip extended attributes (they corrupt
+            # the signature seal) and re-sign the whole tree ad-hoc in one pass
+            # so macOS launches it without a "damaged app" warning.
+            COMMAND xattr -cr "$<TARGET_BUNDLE_DIR:Scandisko>"
+            COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:Scandisko>"
+            DEPENDS Scandisko
+            COMMENT "Bundling Qt frameworks into Scandisko.app via macdeployqt"
+            VERBATIM)
+    endif()
+endif()
