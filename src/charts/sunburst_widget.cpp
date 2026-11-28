@@ -1,6 +1,5 @@
 #include "sunburst_widget.h"
 #include "chart_colors.h"
-#include "models/scan_node.h"
 #include "i18n/strings.h"
 #include <QPainter>
 #include <QMouseEvent>
@@ -21,11 +20,13 @@ SunburstWidget::SunburstWidget(QWidget* parent)
     m_hoverTimer.start();
 }
 
-void SunburstWidget::setData(ScanNode* root, ColorMode colorMode, const QSet<QString>& expandedSmallGroups) {
-    qint64 rootSize = root ? root->size : -1;
-    bool changed = (m_root != root || m_rootSize != rootSize
+void SunburstWidget::setData(ScanTree* tree, NodeIndex root, ColorMode colorMode,
+                             const QSet<NodeIndex>& expandedSmallGroups) {
+    qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
+    bool changed = (m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
                     || m_colorMode != colorMode || m_expandedSmallGroups != expandedSmallGroups);
-    m_root = root;
+    m_tree = tree;
+    m_rootIdx = root;
     m_rootSize = rootSize;
     m_colorMode = colorMode;
     m_expandedSmallGroups = expandedSmallGroups;
@@ -57,73 +58,75 @@ double SunburstWidget::getOuterRadius(int depth, double maxRadius) const {
 
 void SunburstWidget::buildSegments() {
     m_segments.clear();
-    if (!m_root || m_root->size == 0) return;
+    if (!m_tree || m_rootIdx == NoNode || m_tree->size(m_rootIdx) == 0) return;
 
-    qint64 rootSize = m_root->size;
+    qint64 rootSize = m_tree->size(m_rootIdx);
 
     struct StackItem {
-        ScanNode* node;
+        NodeIndex idx;
         int depth;
         double startAngle;
         double availableAngle;
     };
 
     QStack<StackItem> stack;
-    stack.push({m_root, 0, 0.0, 2.0 * Pi});
+    stack.push({m_rootIdx, 0, 0.0, 2.0 * Pi});
 
     while (!stack.isEmpty()) {
         auto item = stack.pop();
-        auto* node = item.node;
+        NodeIndex idx = item.idx;
         int depth = item.depth;
 
-        if (node->size == 0) continue;
+        if (m_tree->size(idx) == 0) continue;
+
+        QString nodeName = m_tree->name(idx);
+        ScanNodeKind nodeKind = m_tree->kind(idx);
 
         // Add arc for this node (skip root at depth 0 - it's the center)
         if (depth > 0) {
             m_segments.append({
                 item.startAngle, item.availableAngle, depth,
-                displayName(node), node->path, node->kind, node->size,
-                getNodeColorByMode(node->kind, node->name, node->size, m_colorMode, depth, rootSize),
-                false
+                displayName(nodeName, nodeKind), idx, nodeKind, m_tree->size(idx),
+                getNodeColorByMode(nodeKind, nodeName, m_tree->size(idx), m_colorMode, depth, rootSize),
+                false, NoNode
             });
         }
 
         // Process children
-        if (!node->children.isEmpty() && depth < MaxDepth) {
-            bool isExpanded = m_expandedSmallGroups.contains(node->path);
+        if (m_tree->childCount(idx) > 0 && depth < MaxDepth) {
+            bool isExpanded = m_expandedSmallGroups.contains(idx);
             double effectiveThreshold = isExpanded ? 0.0 : 0.003;
 
-            auto grouped = groupSmallItems(node->children, rootSize, effectiveThreshold);
+            auto grouped = groupSmallItems(*m_tree, idx, rootSize, effectiveThreshold);
 
             // Sort significant children by size descending
             std::sort(grouped.significant.begin(), grouped.significant.end(),
-                      [](const ScanNode* a, const ScanNode* b) { return a->size > b->size; });
+                      [this](NodeIndex a, NodeIndex b) { return m_tree->size(a) > m_tree->size(b); });
 
             double childStartAngle = item.startAngle;
             QVector<StackItem> allChildren;
 
-            for (auto* child : grouped.significant) {
-                if (child->size == 0) continue;
-                double fraction = static_cast<double>(child->size) / node->size;
+            for (NodeIndex childIdx : grouped.significant) {
+                if (m_tree->size(childIdx) == 0) continue;
+                double fraction = static_cast<double>(m_tree->size(childIdx)) / m_tree->size(idx);
                 double childAngle = fraction * item.availableAngle;
-                allChildren.append({child, depth + 1, childStartAngle, childAngle});
+                allChildren.append({childIdx, depth + 1, childStartAngle, childAngle});
                 childStartAngle += childAngle;
             }
 
-            // Add small group pseudo-node
-            if (grouped.smallGroup && grouped.smallGroup->size > 0) {
-                double fraction = static_cast<double>(grouped.smallGroup->size) / node->size;
+            // Add small group pseudo-segment
+            if (grouped.hasSmallGroup && grouped.smallGroup.size > 0) {
+                double fraction = static_cast<double>(grouped.smallGroup.size) / m_tree->size(idx);
                 double childAngle = fraction * item.availableAngle;
                 m_segments.append({
                     childStartAngle, childAngle, depth + 1,
-                    grouped.smallGroup->name,
-                    node->path + smallItemsSuffix,
-                    grouped.smallGroup->kind,
-                    grouped.smallGroup->size,
+                    grouped.smallGroup.name,
+                    NoNode,  // no real node
+                    grouped.smallGroup.kind,
+                    grouped.smallGroup.size,
                     QColor(0x88, 0x88, 0x88),
-                    true
+                    true, idx  // parent for toggle
                 });
-                delete grouped.smallGroup;
             }
 
             // Push children in reverse order (stack is LIFO)
@@ -133,11 +136,13 @@ void SunburstWidget::buildSegments() {
     }
 
     // Insert center circle for root at position 0
+    QString rootName = m_tree->name(m_rootIdx);
+    ScanNodeKind rootKind = m_tree->kind(m_rootIdx);
     m_segments.prepend({
         0.0, 2.0 * Pi, 0,
-        displayName(m_root), m_root->path, m_root->kind, m_root->size,
-        getNodeColorByMode(m_root->kind, m_root->name, m_root->size, m_colorMode, 0, rootSize),
-        false
+        displayName(rootName, rootKind), m_rootIdx, rootKind, m_tree->size(m_rootIdx),
+        getNodeColorByMode(rootKind, rootName, m_tree->size(m_rootIdx), m_colorMode, 0, rootSize),
+        false, NoNode
     });
 }
 
@@ -219,7 +224,6 @@ QPainterPath SunburstWidget::buildArcPath(QPointF center, double innerR, double 
 
     double outerStart = startAngle + cornerAngleOuter;
     double outerEnd = endAngle - cornerAngleOuter;
-    // double innerStart = startAngle + cornerAngleInner; // used implicitly
     double innerEnd = endAngle - cornerAngleInner;
 
     // Outer-start corner
@@ -292,7 +296,7 @@ void SunburstWidget::drawLabel(QPainter& painter, QPointF center, const ArcSegme
 
     // Measure characters
     const QString& fullName = seg.name;
-    QVector<QPair<QChar, double>> charWidths; // char + width
+    QVector<QPair<QChar, double>> charWidths;
     double totalWidth = 0;
     bool truncated = false;
 
@@ -374,7 +378,6 @@ void SunburstWidget::drawLabel(QPainter& painter, QPointF center, const ArcSegme
 
 void SunburstWidget::drawCenterLabel(QPainter& painter, QPointF center,
                                       const ArcSegment& seg, double outerR) const {
-    // Available width inside the circle (with padding)
     double availW = outerR * 2.0 * 0.85;
     if (availW < 20) return;
 
@@ -383,7 +386,6 @@ void SunburstWidget::drawCenterLabel(QPainter& painter, QPointF center,
     painter.save();
     painter.setPen(Qt::white);
 
-    // Name on top, elided to fit; size below in slightly smaller font
     QFont nameFont = painter.font();
     nameFont.setPixelSize(std::clamp(static_cast<int>(outerR * 0.18), 9, 16));
     nameFont.setBold(true);
@@ -414,7 +416,6 @@ void SunburstWidget::paintBase(QPainter& painter, const QSize& sz) {
     QPointF center(sz.width() / 2.0, sz.height() / 2.0);
     double maxRadius = std::min(sz.width(), sz.height()) / 2.0 - 2;
 
-    // Get background color for borders
     QColor borderColor = palette().color(QPalette::Window);
     QPen borderPen(borderColor, 1);
 
@@ -448,7 +449,6 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    // Cached base rendering at native DPI resolution
     qreal dpr = devicePixelRatioF();
     QSize nativeSize(static_cast<int>(width() * dpr), static_cast<int>(height() * dpr));
     if (!m_cacheValid || m_cachedPixmap.size() != nativeSize) {
@@ -471,7 +471,7 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
         double innerR = getInnerRadius(seg.depth, maxRadius);
         double outerR = getOuterRadius(seg.depth, maxRadius);
 
-        QColor highlight(255, 255, 255, 77); // 30% white
+        QColor highlight(255, 255, 255, 77);
         painter.setBrush(highlight);
         painter.setPen(Qt::NoPen);
 
@@ -537,10 +537,10 @@ void SunburstWidget::mouseMoveEvent(QMouseEvent* event) {
                 m_tooltipText += QString::fromUtf8("\n\u26A0\uFE0F To see these files run the app as administrator");
             }
             m_tooltipPos = pos;
-            emit hoverChanged(seg.path, formatSize(seg.size));
+            emit hoverChanged(seg.nodeIndex, formatSize(seg.size));
         } else {
             m_tooltipText.clear();
-            emit hoverChanged(QString(), QString());
+            emit hoverChanged(NoNode, QString());
         }
         update();
     } else if (idx >= 0) {
@@ -566,16 +566,15 @@ void SunburstWidget::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    if (seg.path.endsWith(smallItemsSuffix)) {
-        QString parentPath = seg.path.left(seg.path.length() - smallItemsSuffix.length());
-        emit toggleSmallGroup(parentPath);
+    if (seg.isSmallGroup) {
+        emit toggleSmallGroup(seg.smallGroupParent);
         return;
     }
 
     if (seg.kind == ScanNodeKind::Directory) {
-        emit navigateInto(seg.path);
+        emit navigateInto(seg.nodeIndex);
     } else {
-        emit selectNode(seg.path);
+        emit selectNode(seg.nodeIndex);
     }
 }
 
@@ -589,7 +588,7 @@ void SunburstWidget::contextMenuEvent(QContextMenuEvent* event) {
     const auto& seg = m_segments[idx];
 
     // No context menu for small groups, free space, or inaccessible
-    if (seg.path.endsWith(smallItemsSuffix)) return;
+    if (seg.isSmallGroup) return;
     if (seg.kind == ScanNodeKind::FreeSpace || seg.kind == ScanNodeKind::Inaccessible) return;
 
     // Keep segment highlighted while menu is open
@@ -609,11 +608,11 @@ void SunburstWidget::contextMenuEvent(QContextMenuEvent* event) {
 
     QAction* chosen = menu.exec(event->globalPos());
     if (chosen == showAction) {
-        emit showInExplorer(seg.path);
+        emit showInExplorer(seg.nodeIndex);
     } else if (chosen == copyAction) {
-        emit copyPath(seg.path);
+        emit copyPath(seg.nodeIndex);
     } else if (chosen == deleteAction) {
-        emit deleteRequested(seg.path);
+        emit deleteRequested(seg.nodeIndex);
     }
 
     // Clear highlight after menu closes
@@ -627,7 +626,7 @@ void SunburstWidget::leaveEvent(QEvent*) {
     if (m_hoveredIndex >= 0) {
         m_hoveredIndex = -1;
         m_tooltipText.clear();
-        emit hoverChanged(QString(), QString());
+        emit hoverChanged(NoNode, QString());
         update();
     }
 }

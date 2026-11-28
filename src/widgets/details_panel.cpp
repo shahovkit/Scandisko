@@ -1,6 +1,5 @@
 #include "details_panel.h"
 #include "state/app_state.h"
-#include "scanner/tree_utils.h"
 #include "charts/chart_colors.h"
 #include "i18n/strings.h"
 #include <QVBoxLayout>
@@ -86,26 +85,24 @@ void DetailsPanel::updateDisplay() {
     }
 
     auto& s = Strings::instance();
+    ScanTree* tree = m_state->tree();
+    NodeIndex selIdx = m_state->selectedNode();
 
     // Only show when a node is selected
-    if (m_state->selectedPath().isEmpty()) {
+    if (selIdx == NoNode || !tree) {
         animateHide();
         return;
     }
 
     animateShow();
 
-    auto* node = findNode(m_state->indexes(), m_state->selectedPath());
-    if (!node) {
-        auto* emptyLabel = new QLabel(s.t("details.no_selection"));
-        emptyLabel->setAlignment(Qt::AlignCenter);
-        emptyLabel->setStyleSheet("color: rgba(224,224,224,0.5);");
-        m_contentLayout->addWidget(emptyLabel);
-        return;
-    }
+    QString nodeName = tree->name(selIdx);
+    ScanNodeKind nodeKind = tree->kind(selIdx);
+    qint64 nodeSize = tree->size(selIdx);
+    QString nodePath = tree->path(selIdx);
 
     // Name
-    auto* nameLabel = new QLabel(displayName(node));
+    auto* nameLabel = new QLabel(displayName(nodeName, nodeKind));
     nameLabel->setStyleSheet("font-size: 16px; font-weight: bold;");
     nameLabel->setWordWrap(true);
     m_contentLayout->addWidget(nameLabel);
@@ -113,17 +110,17 @@ void DetailsPanel::updateDisplay() {
     m_contentLayout->addSpacing(6);
 
     // Path
-    m_contentLayout->addWidget(makeDetailRow(s.t("details.path"), node->path));
+    m_contentLayout->addWidget(makeDetailRow(s.t("details.path"), nodePath));
 
     // Size
-    m_contentLayout->addWidget(makeDetailRow(s.t("details.size"), formatSize(node->size)));
+    m_contentLayout->addWidget(makeDetailRow(s.t("details.size"), formatSize(nodeSize)));
 
     // % of parent
-    QString parentPath = m_state->indexes().parentByPath.value(m_state->selectedPath());
-    if (!parentPath.isEmpty()) {
-        auto* parentNode = findNode(m_state->indexes(), parentPath);
-        if (parentNode && parentNode->size > 0) {
-            double pct = static_cast<double>(node->size) / parentNode->size * 100.0;
+    NodeIndex parentIdx = tree->parent(selIdx);
+    if (parentIdx != NoNode) {
+        qint64 parentSize = tree->size(parentIdx);
+        if (parentSize > 0) {
+            double pct = static_cast<double>(nodeSize) / parentSize * 100.0;
             m_contentLayout->addWidget(makeDetailRow(s.t("details.percent_of_parent"),
                                                      QString::number(pct, 'f', 1) + "%"));
         }
@@ -131,7 +128,7 @@ void DetailsPanel::updateDisplay() {
 
     // Type
     QString kindLabel;
-    switch (node->kind) {
+    switch (nodeKind) {
     case ScanNodeKind::Directory:    kindLabel = s.t("details.directory"); break;
     case ScanNodeKind::File:         kindLabel = s.t("details.file"); break;
     case ScanNodeKind::FreeSpace:    kindLabel = s.t("details.free_space"); break;
@@ -140,20 +137,21 @@ void DetailsPanel::updateDisplay() {
     m_contentLayout->addWidget(makeDetailRow(s.t("details.type"), kindLabel));
 
     // Items count for directories
-    if (node->kind == ScanNodeKind::Directory) {
+    if (nodeKind == ScanNodeKind::Directory) {
         m_contentLayout->addWidget(makeDetailRow(s.t("details.items"),
-                                                 QString::number(node->children.size())));
+                                                 QString::number(tree->childCount(selIdx))));
     }
 
     // Inaccessible dirs
-    if (!node->inaccessibleDirs.isEmpty()) {
+    QStringList inaccessDirs = tree->inaccessibleDirs(selIdx);
+    if (!inaccessDirs.isEmpty()) {
         m_contentLayout->addSpacing(8);
         auto* header = new QLabel(s.t("details.inaccessible_dirs",
-                                      {{"count", QString::number(node->inaccessibleDirs.size())}}));
+                                      {{"count", QString::number(inaccessDirs.size())}}));
         header->setStyleSheet("font-size: 12px; font-weight: 500;");
         m_contentLayout->addWidget(header);
 
-        for (const auto& dir : node->inaccessibleDirs) {
+        for (const auto& dir : inaccessDirs) {
             auto* dirLabel = new QLabel(dir);
             dirLabel->setStyleSheet("font-size: 11px; padding-left: 8px;");
             dirLabel->setWordWrap(true);
@@ -162,40 +160,40 @@ void DetailsPanel::updateDisplay() {
     }
 
     // Action buttons (not for free space / inaccessible)
-    bool isSpecial = (node->kind == ScanNodeKind::FreeSpace || node->kind == ScanNodeKind::Inaccessible);
+    bool isSpecial = (nodeKind == ScanNodeKind::FreeSpace || nodeKind == ScanNodeKind::Inaccessible);
     if (!isSpecial) {
         m_contentLayout->addSpacing(12);
 
         // Open / Show in Explorer
-        auto* openBtn = new QPushButton(node->kind == ScanNodeKind::Directory
+        auto* openBtn = new QPushButton(nodeKind == ScanNodeKind::Directory
                                         ? s.t("actions.open") : s.t("actions.show_in_explorer"));
-        connect(openBtn, &QPushButton::clicked, this, [this, path = node->path]() {
-            m_state->openInExplorer(path);
+        connect(openBtn, &QPushButton::clicked, this, [this, selIdx]() {
+            m_state->openInExplorer(selIdx);
         });
         m_contentLayout->addWidget(openBtn);
 
         // Copy Path
         auto* copyBtn = new QPushButton(s.t("actions.copy_path"));
-        connect(copyBtn, &QPushButton::clicked, this, [this, path = node->path]() {
-            m_state->copyPath(path);
+        connect(copyBtn, &QPushButton::clicked, this, [this, selIdx]() {
+            m_state->copyPath(selIdx);
         });
         m_contentLayout->addWidget(copyBtn);
 
         // Delete
         auto* deleteBtn = new QPushButton(s.t("actions.delete"));
         deleteBtn->setStyleSheet("color: #E53935;");
-        connect(deleteBtn, &QPushButton::clicked, this, [this, path = node->path]() {
-            m_state->deletePath(path);
+        connect(deleteBtn, &QPushButton::clicked, this, [this, selIdx]() {
+            m_state->deletePath(selIdx);
         });
         m_contentLayout->addWidget(deleteBtn);
 
         // Rescan
         auto* rescanBtn = new QPushButton(s.t("actions.rescan_folder"));
-        connect(rescanBtn, &QPushButton::clicked, this, [this, node, parentPath]() {
-            QString folderPath = (node->kind == ScanNodeKind::Directory)
-                ? node->path : parentPath;
-            if (!folderPath.isEmpty())
-                m_state->startScan(folderPath);
+        connect(rescanBtn, &QPushButton::clicked, this, [this, selIdx, nodeKind, parentIdx]() {
+            if (!m_state->tree()) return;
+            NodeIndex folderIdx = (nodeKind == ScanNodeKind::Directory) ? selIdx : parentIdx;
+            if (folderIdx != NoNode)
+                m_state->startScan(m_state->tree()->path(folderIdx));
         });
         m_contentLayout->addWidget(rescanBtn);
     }

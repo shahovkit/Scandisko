@@ -41,7 +41,7 @@ set(SOURCES
     src/i18n/strings.cpp
     src/charts/chart_colors.cpp
     src/charts/sunburst_widget.cpp
-    src/scanner/tree_utils.cpp
+    src/models/scan_tree.cpp
     src/scanner/scan_engine.cpp
     src/state/app_state.cpp
     ${SCAN_BACKEND_SOURCE}
@@ -56,12 +56,11 @@ set(SOURCES
 
 set(HEADERS
     src/models/app_types.h
-    src/models/scan_node.h
+    src/models/scan_tree.h
     src/models/scan_progress.h
     src/i18n/strings.h
     src/charts/chart_colors.h
     src/charts/sunburst_widget.h
-    src/scanner/tree_utils.h
     src/scanner/scan_engine.h
     src/scanner/scan_backend.h
     src/state/app_state.h
@@ -83,7 +82,15 @@ if(APPLE AND EXISTS ${MACOSX_ICON_SOURCE})
     list(APPEND SOURCES ${MACOSX_ICON_SOURCE})
 endif()
 
-add_executable(Scandisko MACOSX_BUNDLE ${SOURCES} ${HEADERS})
+# Windows application icon (embedded in the .exe via .rc resource file).
+if(WIN32)
+    set(WIN_ICON_RC ${CMAKE_CURRENT_SOURCE_DIR}/resources/app.rc)
+endif()
+
+# Qt resource file (embeds icon.png for use as window icon at runtime).
+qt_add_resources(QRC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources/resources.qrc)
+
+add_executable(Scandisko MACOSX_BUNDLE ${SOURCES} ${HEADERS} ${QRC_SOURCES} ${WIN_ICON_RC})
 
 target_include_directories(Scandisko PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

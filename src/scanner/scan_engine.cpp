@@ -37,8 +37,8 @@ struct StackFrame {
     enum Type { Expand, Aggregate };
     Type type;
     QString dirPath;       // for Expand
-    ScanNode* node;
-    ScanNode* parentNode;  // for Aggregate (nullptr for root)
+    NodeIndex nodeIdx;
+    NodeIndex parentIdx;   // for Aggregate (NoNode for root)
 };
 
 void ScanEngine::run() {
@@ -61,13 +61,15 @@ void ScanEngine::run() {
 
     QString rootName = QFileInfo(resolved).fileName();
     if (rootName.isEmpty()) rootName = resolved;
-    auto* root = new ScanNode(rootName, resolved, ScanNodeKind::Directory, 0, true);
+
+    auto* tree = new ScanTree();
+    NodeIndex rootIdx = tree->addNode(NoNode, rootName, ScanNodeKind::Directory, 0, true);
 
     QStringList inaccessibleDirs;
 
     QStack<StackFrame> stack;
-    stack.push({StackFrame::Aggregate, {}, root, nullptr});
-    stack.push({StackFrame::Expand, resolved, root, nullptr});
+    stack.push({StackFrame::Aggregate, {}, rootIdx, NoNode});
+    stack.push({StackFrame::Expand, resolved, rootIdx, NoNode});
 
     QElapsedTimer progressTimer;
     progressTimer.start();
@@ -91,17 +93,21 @@ void ScanEngine::run() {
 
     try {
         while (!stack.isEmpty()) {
-            if (m_cancelled.loadAcquire()) { delete root; return; }
+            if (m_cancelled.loadAcquire()) { delete tree; return; }
 
             StackFrame frame = stack.pop();
 
             if (frame.type == StackFrame::Aggregate) {
+                // Sum children sizes
                 qint64 dirSize = 0;
-                for (auto* child : frame.node->children)
-                    dirSize += child->size;
-                frame.node->size = dirSize;
-                if (frame.parentNode)
-                    frame.parentNode->size += dirSize;
+                NodeIndex child = tree->firstChild(frame.nodeIdx);
+                while (child != NoNode) {
+                    dirSize += tree->size(child);
+                    child = tree->nextSibling(child);
+                }
+                tree->node(frame.nodeIdx).size = dirSize;
+                if (frame.parentIdx != NoNode)
+                    tree->node(frame.parentIdx).size += dirSize;
                 continue;
             }
 
@@ -110,25 +116,24 @@ void ScanEngine::run() {
             ScanDirListing listing = backend.listDirectory(frame.dirPath);
 
             if (!listing.accessible) {
-                frame.node->accessible = false;
+                tree->node(frame.nodeIdx).setAccessible(false);
                 inaccessibleDirs.append(frame.dirPath);
                 emitProgressFn(ScanPhase::Scanning);
                 continue;
             }
 
             for (const auto& e : listing.entries) {
-                if (m_cancelled.loadAcquire()) { delete root; return; }
+                if (m_cancelled.loadAcquire()) { delete tree; return; }
 
                 itemsProcessed++;
 
                 if (e.isDir) {
-                    auto* dirNode = new ScanNode(e.name, e.fullPath, ScanNodeKind::Directory, 0, true);
-                    frame.node->children.append(dirNode);
-                    stack.push({StackFrame::Aggregate, {}, dirNode, frame.node});
-                    stack.push({StackFrame::Expand, e.fullPath, dirNode, nullptr});
+                    NodeIndex dirIdx = tree->addNode(frame.nodeIdx, e.name,
+                                                     ScanNodeKind::Directory, 0, true);
+                    stack.push({StackFrame::Aggregate, {}, dirIdx, frame.nodeIdx});
+                    stack.push({StackFrame::Expand, e.fullPath, dirIdx, NoNode});
                 } else {
-                    auto* fileNode = new ScanNode(e.name, e.fullPath, ScanNodeKind::File, e.size, true);
-                    frame.node->children.append(fileNode);
+                    tree->addNode(frame.nodeIdx, e.name, ScanNodeKind::File, e.size, true);
                     bytesAccounted += e.size;
                     insertTopFile(topFiles, {e.fullPath, e.name, e.size});
                 }
@@ -139,22 +144,20 @@ void ScanEngine::run() {
 
         // Drive root: add free-space and inaccessible nodes
         if (driveRoot && space.valid) {
-            qint64 scannedSize = root->size;
+            qint64 scannedSize = tree->size(rootIdx);
             qint64 occupied = space.total - space.free;
-            QChar sep = QDir::separator();
 
-            auto* freeNode = new ScanNode("Free", resolved + sep + "Free",
-                                          ScanNodeKind::FreeSpace, space.free, true);
-            root->children.prepend(freeNode);
+            NodeIndex freeIdx = tree->prependChild(rootIdx, QStringLiteral("Free"),
+                                                   ScanNodeKind::FreeSpace, space.free, true);
 
             qint64 inaccessibleSize = std::max(occupied - scannedSize, qint64(0));
             inaccessibleSize = std::min(inaccessibleSize, occupied);
-            auto* inaccNode = new ScanNode("[Inaccessible]", resolved + sep + "[Inaccessible]",
-                                           ScanNodeKind::Inaccessible, inaccessibleSize, false);
-            inaccNode->inaccessibleDirs = inaccessibleDirs;
-            root->children.insert(1, inaccNode);
+            NodeIndex inaccIdx = tree->insertAfter(rootIdx, freeIdx,
+                                                   QStringLiteral("[Inaccessible]"),
+                                                   ScanNodeKind::Inaccessible, inaccessibleSize, false);
+            tree->setInaccessibleDirs(inaccIdx, inaccessibleDirs);
 
-            root->size = space.total;
+            tree->node(rootIdx).size = space.total;
         }
 
         // Final progress
@@ -171,12 +174,12 @@ void ScanEngine::run() {
             emit progressUpdated(p);
         }
 
-        emit scanCompleted(root);
+        emit scanCompleted(tree);
     } catch (const std::exception& e) {
-        delete root;
+        delete tree;
         emit scanError(QString::fromStdString(e.what()));
     } catch (...) {
-        delete root;
+        delete tree;
         emit scanError("Unknown error during scan");
     }
 }

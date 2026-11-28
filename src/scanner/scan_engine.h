@@ -3,7 +3,7 @@
 #include <QThread>
 #include <QAtomicInt>
 #include <QString>
-#include "models/scan_node.h"
+#include "models/scan_tree.h"
 #include "models/scan_progress.h"
 
 class ScanEngine : public QThread {
@@ -17,7 +17,7 @@ public:
 
 signals:
     void progressUpdated(ScanProgress progress);
-    void scanCompleted(ScanNode* root); // ownership transferred to receiver
+    void scanCompleted(ScanTree* tree); // ownership transferred to receiver
     void scanError(const QString& message);
 
 protected:

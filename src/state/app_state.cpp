@@ -47,9 +47,8 @@ void AppState::startScan(const QString& path) {
 
     delete m_tree;
     m_tree = nullptr;
-    m_indexes = TreeIndexes();
-    m_chartRootPath.clear();
-    m_selectedPath.clear();
+    m_chartRoot = NoNode;
+    m_selectedNode = NoNode;
     m_scanError.clear();
     m_progress = ScanProgress();
     m_expandedSmallGroups.clear();
@@ -84,15 +83,14 @@ void AppState::onProgressUpdated(ScanProgress progress) {
     emit stateChanged();
 }
 
-void AppState::onScanCompleted(ScanNode* root) {
+void AppState::onScanCompleted(ScanTree* tree) {
     m_scanDurationMs = QDateTime::currentMSecsSinceEpoch() - m_scanStartTime;
     m_scanState = ScanState::Building;
     m_progress = ScanProgress();
     emit stateChanged();
 
-    m_tree = root;
-    m_indexes = buildIndexes(root);
-    m_chartRootPath = root->path;
+    m_tree = tree;
+    m_chartRoot = tree->root();
     m_scanState = ScanState::Completed;
 
     m_scanEngine = nullptr; // will be deleted via deleteLater
@@ -149,92 +147,94 @@ void AppState::setLanguage(const QString& lang) {
     emit stateChanged();
 }
 
-void AppState::selectNode(const QString& path) {
-    m_selectedPath = path;
+void AppState::selectNode(NodeIndex idx) {
+    m_selectedNode = idx;
     emit stateChanged();
 }
 
-void AppState::navigateInto(const QString& path) {
-    auto* node = findNode(m_indexes, path);
-    if (node && node->kind == ScanNodeKind::Directory) {
-        m_chartRootPath = path;
+void AppState::navigateInto(NodeIndex idx) {
+    if (!m_tree || idx == NoNode) return;
+    if (m_tree->kind(idx) == ScanNodeKind::Directory) {
+        m_chartRoot = idx;
         m_expandedSmallGroups.clear();
         emit stateChanged();
     }
 }
 
 void AppState::navigateUp() {
-    if (m_chartRootPath.isEmpty() || !m_tree) return;
-    QString parentPath = m_indexes.parentByPath.value(m_chartRootPath);
-    if (!parentPath.isEmpty()) {
-        m_chartRootPath = parentPath;
+    if (!m_tree || m_chartRoot == NoNode) return;
+    NodeIndex parentIdx = m_tree->parent(m_chartRoot);
+    if (parentIdx != NoNode) {
+        m_chartRoot = parentIdx;
         emit stateChanged();
     }
 }
 
 void AppState::navigateToRoot() {
     if (m_tree) {
-        m_chartRootPath = m_tree->path;
+        m_chartRoot = m_tree->root();
         emit stateChanged();
     }
 }
 
-void AppState::toggleSmallGroup(const QString& parentPath) {
-    if (m_expandedSmallGroups.contains(parentPath))
-        m_expandedSmallGroups.remove(parentPath);
+void AppState::toggleSmallGroup(NodeIndex parentIdx) {
+    if (m_expandedSmallGroups.contains(parentIdx))
+        m_expandedSmallGroups.remove(parentIdx);
     else
-        m_expandedSmallGroups.insert(parentPath);
+        m_expandedSmallGroups.insert(parentIdx);
     emit stateChanged();
 }
 
-void AppState::deleteNodeFromTree(const QString& path) {
-    if (!m_tree) return;
+void AppState::deleteNodeFromTree(NodeIndex idx) {
+    if (!m_tree || idx == NoNode) return;
 
-    QString parentPath = m_indexes.parentByPath.value(path);
-    auto result = removeNode(m_tree, path, m_indexes);
+    NodeIndex parentIdx = m_tree->parent(idx);
+    m_tree->removeSubtree(idx);
 
-    if (m_selectedPath == path)
-        m_selectedPath = parentPath;
+    if (m_selectedNode == idx)
+        m_selectedNode = parentIdx;
 
-    if (m_chartRootPath == path)
-        m_chartRootPath = parentPath.isEmpty() ? m_tree->path : parentPath;
-
-    m_indexes = buildIndexes(result.updatedRoot);
+    if (m_chartRoot == idx)
+        m_chartRoot = (parentIdx != NoNode) ? parentIdx : m_tree->root();
 
     emit stateChanged();
 }
 
-void AppState::deletePath(const QString& path) {
-    QFileInfo info(path);
+void AppState::deletePath(NodeIndex idx) {
+    if (!m_tree || idx == NoNode) return;
+
+    QString nodePath = m_tree->path(idx);
+    QFileInfo info(nodePath);
     bool ok = false;
     if (info.isDir()) {
-        ok = QDir(path).removeRecursively();
+        ok = QDir(nodePath).removeRecursively();
     } else {
-        ok = QFile::remove(path);
+        ok = QFile::remove(nodePath);
     }
     if (ok) {
-        deleteNodeFromTree(path);
+        deleteNodeFromTree(idx);
     } else {
         emit deleteError(Strings::instance().t("errors.delete_in_use"));
     }
 }
 
-void AppState::openInExplorer(const QString& path) {
+void AppState::openInExplorer(NodeIndex idx) {
+    if (!m_tree || idx == NoNode) return;
+    QString path = m_tree->path(idx);
 #if defined(Q_OS_WIN)
     QProcess::startDetached("explorer", {"/select,", QDir::toNativeSeparators(path)});
 #elif defined(Q_OS_MACOS)
-    // -R reveals and selects the item in Finder (parent dir opens with it highlighted).
     QProcess::startDetached("open", {"-R", path});
 #else
-    // No portable "select the file" on Linux; open the containing folder.
     QFileInfo info(path);
     QString dir = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
     QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 #endif
 }
 
-void AppState::copyPath(const QString& path) {
-    QApplication::clipboard()->setText(path);
+void AppState::copyPath(NodeIndex idx) {
+    if (!m_tree || idx == NoNode) return;
+    QApplication::clipboard()->setText(m_tree->path(idx));
 }
 
 void AppState::saveScanData() {
@@ -262,10 +262,9 @@ void AppState::loadScanData() {
     }
 
     delete m_tree;
-    m_tree = ScanNode::fromJson(doc.object());
-    m_indexes = buildIndexes(m_tree);
-    m_chartRootPath = m_tree->path;
-    m_targetPath = m_tree->path;
+    m_tree = ScanTree::fromJson(doc.object());
+    m_chartRoot = m_tree->root();
+    m_targetPath = m_tree->path(m_tree->root());
     m_scanState = ScanState::Completed;
     emit scanStateChanged();
     emit stateChanged();

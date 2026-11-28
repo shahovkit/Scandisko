@@ -5,9 +5,8 @@
 #include <QString>
 #include <QElapsedTimer>
 #include "models/app_types.h"
-#include "models/scan_node.h"
+#include "models/scan_tree.h"
 #include "models/scan_progress.h"
-#include "scanner/tree_utils.h"
 
 class ScanEngine;
 
@@ -23,17 +22,16 @@ public:
     QString scanError() const { return m_scanError; }
     QString targetPath() const { return m_targetPath; }
     ScanProgress progress() const { return m_progress; }
-    ScanNode* tree() const { return m_tree; }
-    const TreeIndexes& indexes() const { return m_indexes; }
+    ScanTree* tree() const { return m_tree; }
 
     AppThemeMode themeMode() const { return m_themeMode; }
     bool detailsOpen() const { return m_detailsOpen; }
     bool settingsOpen() const { return m_settingsOpen; }
     ChartType chartType() const { return m_chartType; }
     ColorMode colorMode() const { return m_colorMode; }
-    QString chartRootPath() const { return m_chartRootPath; }
-    QString selectedPath() const { return m_selectedPath; }
-    const QSet<QString>& expandedSmallGroups() const { return m_expandedSmallGroups; }
+    NodeIndex chartRoot() const { return m_chartRoot; }
+    NodeIndex selectedNode() const { return m_selectedNode; }
+    const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
     QString language() const { return m_language; }
     bool devMode() const { return m_devMode; }
     qint64 scanDurationMs() const { return m_scanDurationMs; }
@@ -52,15 +50,15 @@ public slots:
     void setColorMode(ColorMode mode);
     void setChartType(ChartType type);
     void setLanguage(const QString& lang);
-    void selectNode(const QString& path);
-    void navigateInto(const QString& path);
+    void selectNode(NodeIndex idx);
+    void navigateInto(NodeIndex idx);
     void navigateUp();
     void navigateToRoot();
-    void toggleSmallGroup(const QString& parentPath);
-    void deleteNodeFromTree(const QString& path);
-    void deletePath(const QString& path);
-    void openInExplorer(const QString& path);
-    void copyPath(const QString& path);
+    void toggleSmallGroup(NodeIndex parentIdx);
+    void deleteNodeFromTree(NodeIndex idx);
+    void deletePath(NodeIndex idx);
+    void openInExplorer(NodeIndex idx);
+    void copyPath(NodeIndex idx);
     void saveScanData();
     void loadScanData();
 
@@ -73,7 +71,7 @@ signals:
 
 private slots:
     void onProgressUpdated(ScanProgress progress);
-    void onScanCompleted(ScanNode* root);
+    void onScanCompleted(ScanTree* tree);
     void onScanError(const QString& message);
 
 private:
@@ -87,17 +85,16 @@ private:
     qint64 m_scanStartTime = 0;
     qint64 m_scanDurationMs = 0;
 
-    ScanNode* m_tree = nullptr;
-    TreeIndexes m_indexes;
+    ScanTree* m_tree = nullptr;
 
     AppThemeMode m_themeMode = AppThemeMode::Dark;
     bool m_detailsOpen = false;
     bool m_settingsOpen = false;
     ChartType m_chartType = ChartType::Sunburst;
     ColorMode m_colorMode = ColorMode::Category;
-    QString m_chartRootPath;
-    QString m_selectedPath;
-    QSet<QString> m_expandedSmallGroups;
+    NodeIndex m_chartRoot = NoNode;
+    NodeIndex m_selectedNode = NoNode;
+    QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";
     bool m_devMode = false;
 

@@ -1,5 +1,4 @@
 #include "chart_colors.h"
-#include "models/scan_node.h"
 #include <cmath>
 #include <algorithm>
 
@@ -113,37 +112,40 @@ QString formatSize(qint64 bytes) {
     return QString::number(value, 'f', 2) + " " + units[i];
 }
 
-QString displayName(const ScanNode* node) {
-    if (!node) return {};
-    return node->kind == ScanNodeKind::Directory ? node->name + "/" : node->name;
+QString displayName(const QString& name, ScanNodeKind kind) {
+    return kind == ScanNodeKind::Directory ? name + "/" : name;
 }
 
-
-GroupResult groupSmallItems(const QVector<ScanNode*>& children, qint64 parentSize,
+GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 parentSize,
                             double threshold) {
     GroupResult result;
     if (parentSize == 0 || threshold <= 0) {
-        result.significant = children;
+        NodeIndex child = tree.firstChild(parent);
+        while (child != NoNode) {
+            result.significant.append(child);
+            child = tree.nextSibling(child);
+        }
         return result;
     }
 
-    QVector<ScanNode*> smallItems;
+    QVector<NodeIndex> smallItems;
     qint64 smallTotal = 0;
 
-    for (auto* child : children) {
-        if (static_cast<double>(child->size) / parentSize < threshold) {
+    NodeIndex child = tree.firstChild(parent);
+    while (child != NoNode) {
+        if (static_cast<double>(tree.size(child)) / parentSize < threshold) {
             smallItems.append(child);
-            smallTotal += child->size;
+            smallTotal += tree.size(child);
         } else {
             result.significant.append(child);
         }
+        child = tree.nextSibling(child);
     }
 
     if (smallItems.size() > 1 && smallTotal > 0) {
         QString label = QString("[%1 small items]").arg(smallItems.size());
-        auto* group = new ScanNode(label, QStringLiteral("__small_items__"),
-                                   ScanNodeKind::File, smallTotal, true);
-        result.smallGroup = group;
+        result.smallGroup = {label, ScanNodeKind::File, smallTotal};
+        result.hasSmallGroup = true;
     } else if (smallItems.size() == 1) {
         result.significant.append(smallItems[0]);
     }

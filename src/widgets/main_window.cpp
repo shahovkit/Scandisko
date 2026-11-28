@@ -81,7 +81,7 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
             m_detailsPanel->animateHide();
             m_togglePanelBtn->setIcon(makePanelIcon(false));
         } else {
-            if (!m_state->selectedPath().isEmpty())
+            if (m_state->selectedNode() != NoNode)
                 m_detailsPanel->animateShow();
             m_togglePanelBtn->setIcon(makePanelIcon(true));
         }
@@ -114,7 +114,7 @@ void MainWindow::onStateChanged() {
     m_togglePanelBtn->setVisible(completed);
 
     // If user manually hid the panel, keep it hidden
-    if (m_panelUserHidden && !m_state->selectedPath().isEmpty()) {
+    if (m_panelUserHidden && m_state->selectedNode() != NoNode) {
         m_detailsPanel->animateHide();
     }
 }

@@ -7,19 +7,19 @@
 #include <QVector>
 #include <QSet>
 #include "models/app_types.h"
-
-struct ScanNode;
+#include "models/scan_tree.h"
 
 struct ArcSegment {
     double startAngle;
     double sweepAngle;
     int depth;
     QString name;
-    QString path;
+    NodeIndex nodeIndex = NoNode;
     ScanNodeKind kind;
     qint64 size;
     QColor color;
     bool isSmallGroup = false;
+    NodeIndex smallGroupParent = NoNode; // parent NodeIndex for small group toggle
 };
 
 class SunburstWidget : public QWidget {
@@ -28,17 +28,18 @@ class SunburstWidget : public QWidget {
 public:
     explicit SunburstWidget(QWidget* parent = nullptr);
 
-    void setData(ScanNode* root, ColorMode colorMode, const QSet<QString>& expandedSmallGroups);
+    void setData(ScanTree* tree, NodeIndex root, ColorMode colorMode,
+                 const QSet<NodeIndex>& expandedSmallGroups);
 
 signals:
-    void navigateInto(const QString& path);
+    void navigateInto(NodeIndex idx);
     void navigateUp();
-    void selectNode(const QString& path);
-    void toggleSmallGroup(const QString& parentPath);
-    void hoverChanged(const QString& path, const QString& size);
-    void showInExplorer(const QString& path);
-    void copyPath(const QString& path);
-    void deleteRequested(const QString& path);
+    void selectNode(NodeIndex idx);
+    void toggleSmallGroup(NodeIndex parentIdx);
+    void hoverChanged(NodeIndex idx, const QString& size);
+    void showInExplorer(NodeIndex idx);
+    void copyPath(NodeIndex idx);
+    void deleteRequested(NodeIndex idx);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -66,10 +67,11 @@ private:
                          double outerR) const;
     void paintBase(QPainter& painter, const QSize& size);
 
-    ScanNode* m_root = nullptr;
-    qint64 m_rootSize = -1;   // tracks tree mutations (e.g. delete) under the same root pointer
+    ScanTree* m_tree = nullptr;
+    NodeIndex m_rootIdx = NoNode;
+    qint64 m_rootSize = -1;
     ColorMode m_colorMode = ColorMode::Category;
-    QSet<QString> m_expandedSmallGroups;
+    QSet<NodeIndex> m_expandedSmallGroups;
 
     QVector<ArcSegment> m_segments;
     QVector<QPainterPath> m_hitPaths;

@@ -2,7 +2,7 @@
 #include "charts/sunburst_widget.h"
 #include "drives_widget.h"
 #include "state/app_state.h"
-#include "scanner/tree_utils.h"
+#include "charts/chart_colors.h"
 #include "i18n/strings.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -57,18 +57,18 @@ ChartArea::ChartArea(AppState* state, QWidget* parent)
     connect(m_sunburstWidget, &SunburstWidget::navigateUp, m_state, &AppState::navigateUp);
     connect(m_sunburstWidget, &SunburstWidget::selectNode, m_state, &AppState::selectNode);
     connect(m_sunburstWidget, &SunburstWidget::toggleSmallGroup, m_state, &AppState::toggleSmallGroup);
-    connect(m_sunburstWidget, &SunburstWidget::hoverChanged, this, [this](const QString& path, const QString& size) {
-        if (path.isEmpty()) {
+    connect(m_sunburstWidget, &SunburstWidget::hoverChanged, this, [this](NodeIndex idx, const QString& size) {
+        if (idx == NoNode) {
             updateChart();
-        } else {
-            m_pathLabel->setText(path + "  (" + size + ")");
+        } else if (m_state->tree()) {
+            m_pathLabel->setText(m_state->tree()->path(idx) + "  (" + size + ")");
         }
     });
     connect(m_sunburstWidget, &SunburstWidget::showInExplorer, m_state, &AppState::openInExplorer);
     connect(m_sunburstWidget, &SunburstWidget::copyPath, m_state, &AppState::copyPath);
-    connect(m_sunburstWidget, &SunburstWidget::deleteRequested, this, [this](const QString& path) {
-        m_state->selectNode(path);
-        m_state->deletePath(path);
+    connect(m_sunburstWidget, &SunburstWidget::deleteRequested, this, [this](NodeIndex idx) {
+        m_state->selectNode(idx);
+        m_state->deletePath(idx);
     });
 
     connect(m_state, &AppState::stateChanged, this, &ChartArea::onStateChanged);
@@ -124,17 +124,12 @@ void ChartArea::updateChart() {
     m_navBar->show();
     m_sunburstWidget->show();
 
-    // Find chart root node
-    ScanNode* chartRoot = m_state->tree();
-    if (!m_state->chartRootPath().isEmpty()) {
-        auto* found = findNode(m_state->indexes(), m_state->chartRootPath());
-        if (found) chartRoot = found;
-    }
-
-    bool isAtRoot = (m_state->chartRootPath() == m_state->tree()->path);
+    NodeIndex chartRoot = m_state->chartRoot();
+    bool isAtRoot = (chartRoot == m_state->tree()->root());
     m_backBtn->setEnabled(!isAtRoot);
     m_resetBtn->setEnabled(!isAtRoot);
-    m_pathLabel->setText(chartRoot->path);
+    m_pathLabel->setText(m_state->tree()->path(chartRoot));
 
-    m_sunburstWidget->setData(chartRoot, m_state->colorMode(), m_state->expandedSmallGroups());
+    m_sunburstWidget->setData(m_state->tree(), chartRoot,
+                              m_state->colorMode(), m_state->expandedSmallGroups());
 }

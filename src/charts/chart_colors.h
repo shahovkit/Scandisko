@@ -5,8 +5,7 @@
 #include <QString>
 #include <QHash>
 #include "models/app_types.h"
-
-struct ScanNode;
+#include "models/scan_tree.h"
 
 enum class FileCategory {
     Video, Image, Audio, Archive, Document, Code, Executable, Database, Font, Other, Directory
@@ -30,15 +29,22 @@ QColor getNodeColorByMode(ScanNodeKind kind, const QString& name, qint64 size,
 
 // Utility
 QString formatSize(qint64 bytes);
-QString displayName(const ScanNode* node);
+QString displayName(const QString& name, ScanNodeKind kind);
 
 // Group small items
-struct GroupResult {
-    QVector<ScanNode*> significant;
-    ScanNode* smallGroup = nullptr; // owned by caller if non-null
+struct SmallGroupInfo {
+    QString name;
+    ScanNodeKind kind = ScanNodeKind::File;
+    qint64 size = 0;
 };
 
-GroupResult groupSmallItems(const QVector<ScanNode*>& children, qint64 parentSize,
+struct GroupResult {
+    QVector<NodeIndex> significant;
+    SmallGroupInfo smallGroup;
+    bool hasSmallGroup = false;
+};
+
+GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 parentSize,
                             double threshold = 0.01);
 
 inline const QString smallItemsSuffix = QDir::separator() + QStringLiteral("[ Small Items ]");
