@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QByteArrayView>
 #include <QHash>
 #include <QString>
 #include <QStringList>
@@ -20,8 +21,7 @@ struct Node {
     uint32_t  parent      = NoNode;
     uint32_t  firstChild  = NoNode;
     uint32_t  nextSibling = NoNode;
-    uint16_t  childCount  = 0;
-    uint16_t  _pad        = 0;
+    uint32_t  childCount  = 0;
 
     bool accessible() const { return flags & 1; }
     void setAccessible(bool v) { if (v) flags |= 1; else flags &= ~1; }
@@ -35,7 +35,12 @@ class ScanTree {
 public:
     ScanTree() = default;
 
-    // Add a node. Returns its NodeIndex.
+    // Add a node. Returns its NodeIndex. `size` is the space on disk, which the
+    // chart is drawn from; `logicalSize` is the file's real size, which differs
+    // for sparse, compressed and small files. Nodes without a separate logical
+    // size (folders before rollUpSizes(), free space...) use `size` for both.
+    NodeIndex addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind,
+                      int64_t size, int64_t logicalSize, bool accessible = true);
     NodeIndex addNode(NodeIndex parent, const QString& name, ScanNodeKind kind,
                       int64_t size, bool accessible = true);
 
@@ -58,14 +63,26 @@ public:
     NodeIndex parent(NodeIndex idx) const { return m_nodes[idx].parent; }
     NodeIndex firstChild(NodeIndex idx) const { return m_nodes[idx].firstChild; }
     NodeIndex nextSibling(NodeIndex idx) const { return m_nodes[idx].nextSibling; }
-    uint16_t childCount(NodeIndex idx) const { return m_nodes[idx].childCount; }
+    uint32_t childCount(NodeIndex idx) const { return m_nodes[idx].childCount; }
     ScanNodeKind kind(NodeIndex idx) const { return m_nodes[idx].nodeKind(); }
-    int64_t size(NodeIndex idx) const { return m_nodes[idx].size; }
+    int64_t size(NodeIndex idx) const { return m_nodes[idx].size; }   // on disk
+    int64_t logicalSize(NodeIndex idx) const { return m_logicalSize[idx]; }
     bool accessible(NodeIndex idx) const { return m_nodes[idx].accessible(); }
 
     // Inaccessible dirs list (only stored on inaccessible-type nodes)
     void setInaccessibleDirs(NodeIndex idx, const QStringList& dirs);
     QStringList inaccessibleDirs(NodeIndex idx) const;
+
+    // Adds every node's sizes (both kinds) into its parent, so folders hold the
+    // totals of their subtrees. Requires every node to come after its parent in
+    // index order, which holds as long as only addNode() has been used.
+    void rollUpSizes();
+
+    // Overwrite a node's own sizes (no ancestor update).
+    void setSizes(NodeIndex idx, int64_t size, int64_t logicalSize) {
+        m_nodes[idx].size = size;
+        m_logicalSize[idx] = logicalSize;
+    }
 
     // Remove a subtree. Updates ancestor sizes.
     void removeSubtree(NodeIndex idx);
@@ -74,10 +91,21 @@ public:
     NodeIndex root() const { return m_nodes.isEmpty() ? NoNode : 0; }
 
 private:
-    NodeIndex allocNode(const QString& name, ScanNodeKind kind, int64_t size, bool accessible);
+    NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
+                        int64_t logicalSize, bool accessible);
+    void linkAsLastChild(NodeIndex parent, NodeIndex idx);
 
     QVector<Node> m_nodes;
     QByteArray m_names;
+
+    // Last child of each node (parallel to m_nodes), so appending a child is
+    // O(1) instead of a walk along the sibling chain. Kept outside Node to
+    // preserve its 32-byte layout.
+    QVector<NodeIndex> m_lastChild;
+
+    // Logical ("real") size of each node, parallel to m_nodes; Node::size holds
+    // the space on disk. Also kept outside Node for its 32-byte layout.
+    QVector<int64_t> m_logicalSize;
 
     // Sparse map: only inaccessible-type nodes have entries
     QHash<NodeIndex, QStringList> m_inaccessibleDirs;

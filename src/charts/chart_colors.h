@@ -31,7 +31,8 @@ QString displayName(const QString& name, ScanNodeKind kind);
 struct SmallGroupInfo {
     QString name;
     ScanNodeKind kind = ScanNodeKind::File;
-    qint64 size = 0;
+    qint64 size = 0;          // on disk
+    qint64 logicalSize = 0;   // real size
 };
 
 struct GroupResult {

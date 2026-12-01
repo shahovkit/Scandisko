@@ -86,6 +86,7 @@ void SunburstWidget::buildSegments() {
             m_segments.append({
                 item.startAngle, item.availableAngle, depth,
                 displayName(nodeName, nodeKind), idx, nodeKind, m_tree->size(idx),
+                m_tree->logicalSize(idx),
                 getCategoryColor(nodeKind, nodeName, depth),
                 false, NoNode
             });
@@ -123,6 +124,7 @@ void SunburstWidget::buildSegments() {
                     NoNode,  // no real node
                     grouped.smallGroup.kind,
                     grouped.smallGroup.size,
+                    grouped.smallGroup.logicalSize,
                     QColor(0x88, 0x88, 0x88),
                     true, idx  // parent for toggle
                 });
@@ -140,6 +142,7 @@ void SunburstWidget::buildSegments() {
     m_segments.prepend({
         0.0, 2.0 * Pi, 0,
         displayName(rootName, rootKind), m_rootIdx, rootKind, m_tree->size(m_rootIdx),
+        m_tree->logicalSize(m_rootIdx),
         getCategoryColor(rootKind, rootName, 0),
         false, NoNode
     });
@@ -531,7 +534,15 @@ void SunburstWidget::mouseMoveEvent(QMouseEvent* event) {
         m_hoveredIndex = idx;
         if (idx >= 0) {
             const auto& seg = m_segments[idx];
-            m_tooltipText = seg.name + "\n" + formatSize(seg.size);
+            // Sparse, compressed and small files take a different amount of space
+            // on disk than their size. When the two differ as displayed, show both
+            // the way macOS Finder does: "21.01 GB (207.63 MB on disk)".
+            const QString onDisk = formatSize(seg.size);
+            const QString size = formatSize(seg.logicalSize);
+            m_tooltipText = seg.name + "\n"
+                + (size == onDisk ? onDisk
+                                  : Strings::instance().t("tooltip.size_on_disk",
+                                                          {{"size", size}, {"on_disk", onDisk}}));
             if (seg.kind == ScanNodeKind::Inaccessible) {
                 m_tooltipText += QString::fromUtf8("\n\u26A0\uFE0F To see these files run the app as administrator");
             }

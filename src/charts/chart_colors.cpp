@@ -102,12 +102,14 @@ GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 paren
 
     QVector<NodeIndex> smallItems;
     qint64 smallTotal = 0;
+    qint64 smallLogicalTotal = 0;
 
     NodeIndex child = tree.firstChild(parent);
     while (child != NoNode) {
         if (static_cast<double>(tree.size(child)) / parentSize < threshold) {
             smallItems.append(child);
             smallTotal += tree.size(child);
+            smallLogicalTotal += tree.logicalSize(child);
         } else {
             result.significant.append(child);
         }
@@ -116,7 +118,7 @@ GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 paren
 
     if (smallItems.size() > 1 && smallTotal > 0) {
         QString label = QString("[%1 small items]").arg(smallItems.size());
-        result.smallGroup = {label, ScanNodeKind::File, smallTotal};
+        result.smallGroup = {label, ScanNodeKind::File, smallTotal, smallLogicalTotal};
         result.hasSmallGroup = true;
     } else if (smallItems.size() == 1) {
         result.significant.append(smallItems[0]);

@@ -56,6 +56,7 @@ void Strings::initTranslations() {
     en["errors.delete_in_use"] = "The file or folder could not be deleted. It may be in use by another program.";
     en["errors.no_directory"] = "No directory selected";
     en["tooltip.size"] = "Size";
+    en["tooltip.size_on_disk"] = "{size} ({on_disk} on disk)";
     en["tooltip.run_as_admin"] = "Run as administrator to scan these files";
     en["chart.back"] = "Back";
     en["chart.reset"] = "Reset";
@@ -95,6 +96,7 @@ void Strings::initTranslations() {
     ru["errors.delete_in_use"] = QString::fromUtf8("Не удалось удалить файл или папку. Возможно, он используется другой программой.");
     ru["errors.no_directory"] = QString::fromUtf8("Каталог не выбран");
     ru["tooltip.size"] = QString::fromUtf8("Размер");
+    ru["tooltip.size_on_disk"] = QString::fromUtf8("{size} ({on_disk} на диске)");
     ru["tooltip.run_as_admin"] = QString::fromUtf8("Для сканирования этих файлов запустите от имени администратора");
     ru["chart.back"] = QString::fromUtf8("Назад");
     ru["chart.reset"] = QString::fromUtf8("Сброс");

@@ -16,7 +16,8 @@ struct ArcSegment {
     QString name;
     NodeIndex nodeIndex = NoNode;
     ScanNodeKind kind;
-    qint64 size;
+    qint64 size;          // on disk; sets the arc's angle
+    qint64 logicalSize;   // real size, shown in the tooltip when it differs
     QColor color;
     bool isSmallGroup = false;
     NodeIndex smallGroupParent = NoNode; // parent NodeIndex for small group toggle
