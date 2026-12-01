@@ -8,6 +8,8 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QLabel>
+#include <QMessageBox>
+#include <QEvent>
 
 ChartArea::ChartArea(AppState* state, QWidget* parent)
     : QWidget(parent), m_state(state)
@@ -30,6 +32,11 @@ ChartArea::ChartArea(AppState* state, QWidget* parent)
 
     m_pathLabel = new QLabel;
     m_pathLabel->setStyleSheet("font-size: 12px; color: rgba(224,224,224,0.6);");
+    // Don't let long paths dictate the window's minimum width; the text is
+    // elided to whatever width the layout gives the label instead.
+    m_pathLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_pathLabel->setMinimumWidth(0);
+    m_pathLabel->installEventFilter(this);
     navLayout->addWidget(m_pathLabel, 1);
 
     m_navBar->hide();
@@ -61,14 +68,13 @@ ChartArea::ChartArea(AppState* state, QWidget* parent)
         if (idx == NoNode) {
             updateChart();
         } else if (m_state->tree()) {
-            m_pathLabel->setText(m_state->tree()->path(idx) + "  (" + size + ")");
+            setPathText(m_state->tree()->path(idx) + "  (" + size + ")");
         }
     });
     connect(m_sunburstWidget, &SunburstWidget::showInExplorer, m_state, &AppState::openInExplorer);
     connect(m_sunburstWidget, &SunburstWidget::copyPath, m_state, &AppState::copyPath);
     connect(m_sunburstWidget, &SunburstWidget::deleteRequested, this, [this](NodeIndex idx) {
-        m_state->selectNode(idx);
-        m_state->deletePath(idx);
+        confirmAndDelete(idx);
     });
 
     connect(m_state, &AppState::stateChanged, this, &ChartArea::onStateChanged);
@@ -76,6 +82,48 @@ ChartArea::ChartArea(AppState* state, QWidget* parent)
 
     updateTexts();
     updateChart();
+}
+
+void ChartArea::confirmAndDelete(NodeIndex idx) {
+    ScanTree* tree = m_state->tree();
+    if (!tree || idx == NoNode) return;
+
+    auto& s = Strings::instance();
+    const bool isDir = tree->kind(idx) == ScanNodeKind::Directory;
+    const QString text = s.t(isDir ? "delete.confirm_folder" : "delete.confirm_file",
+                             {{"name", displayName(tree->name(idx), tree->kind(idx))},
+                              {"size", formatSize(tree->size(idx))}});
+
+    QMessageBox box(QMessageBox::Warning, s.t("delete.confirm_title"), text,
+                    QMessageBox::NoButton, this);
+    box.setInformativeText(tree->path(idx) + "\n\n" + s.t("delete.cannot_undo"));
+    QPushButton* deleteBtn = box.addButton(s.t("actions.delete"), QMessageBox::DestructiveRole);
+    deleteBtn->setProperty("danger", true);
+    QPushButton* cancelBtn = box.addButton(s.t("actions.cancel"), QMessageBox::RejectRole);
+    box.setDefaultButton(cancelBtn);
+    box.setEscapeButton(cancelBtn);
+    box.exec();
+
+    if (box.clickedButton() == deleteBtn)
+        m_state->deletePath(idx);
+}
+
+bool ChartArea::eventFilter(QObject* obj, QEvent* event) {
+    if (obj == m_pathLabel && event->type() == QEvent::Resize)
+        updatePathElision();
+    return QWidget::eventFilter(obj, event);
+}
+
+void ChartArea::setPathText(const QString& text) {
+    m_fullPathText = text;
+    m_pathLabel->setToolTip(text);
+    updatePathElision();
+}
+
+void ChartArea::updatePathElision() {
+    const int width = m_pathLabel->contentsRect().width();
+    m_pathLabel->setText(m_pathLabel->fontMetrics().elidedText(
+        m_fullPathText, Qt::ElideMiddle, qMax(0, width)));
 }
 
 void ChartArea::onStateChanged() {
@@ -128,8 +176,7 @@ void ChartArea::updateChart() {
     bool isAtRoot = (chartRoot == m_state->tree()->root());
     m_backBtn->setEnabled(!isAtRoot);
     m_resetBtn->setEnabled(!isAtRoot);
-    m_pathLabel->setText(m_state->tree()->path(chartRoot));
+    setPathText(m_state->tree()->path(chartRoot));
 
-    m_sunburstWidget->setData(m_state->tree(), chartRoot,
-                              m_state->colorMode(), m_state->expandedSmallGroups());
+    m_sunburstWidget->setData(m_state->tree(), chartRoot, m_state->expandedSmallGroups());
 }

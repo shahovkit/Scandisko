@@ -50,7 +50,6 @@ set(SOURCES
     src/widgets/progress_strip.cpp
     src/widgets/chart_area.cpp
     src/widgets/drives_widget.cpp
-    src/widgets/details_panel.cpp
     src/widgets/settings_dialog.cpp
 )
 
@@ -69,7 +68,6 @@ set(HEADERS
     src/widgets/progress_strip.h
     src/widgets/chart_area.h
     src/widgets/drives_widget.h
-    src/widgets/details_panel.h
     src/widgets/settings_dialog.h
 )
 

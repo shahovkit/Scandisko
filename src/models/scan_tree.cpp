@@ -1,6 +1,5 @@
 #include "scan_tree.h"
 #include <QDir>
-#include <QJsonArray>
 #include <QStack>
 
 NodeIndex ScanTree::allocNode(const QString& name, ScanNodeKind kind, int64_t size, bool accessible) {
@@ -152,87 +151,4 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         m_nodes[cur].parent = NoNode;
         m_inaccessibleDirs.remove(cur);
     }
-}
-
-// --- JSON serialization ---
-
-static void serializeNode(const ScanTree& tree, NodeIndex idx, QJsonObject& obj) {
-    obj["name"] = tree.name(idx);
-    obj["kind"] = static_cast<int>(tree.kind(idx));
-    obj["size"] = static_cast<double>(tree.size(idx));
-    obj["accessible"] = tree.accessible(idx);
-
-    auto dirs = tree.inaccessibleDirs(idx);
-    if (!dirs.isEmpty()) {
-        QJsonArray arr;
-        for (const auto& d : dirs) arr.append(d);
-        obj["inaccessibleDirs"] = arr;
-    }
-
-    NodeIndex child = tree.firstChild(idx);
-    if (child != NoNode) {
-        QJsonArray children;
-        while (child != NoNode) {
-            QJsonObject childObj;
-            serializeNode(tree, child, childObj);
-            children.append(childObj);
-            child = tree.nextSibling(child);
-        }
-        obj["children"] = children;
-    }
-}
-
-QJsonObject ScanTree::toJson() const {
-    QJsonObject obj;
-    if (m_nodes.isEmpty()) return obj;
-
-    // Store root path directly (root name IS the path for root)
-    obj["path"] = path(0);
-    serializeNode(*this, 0, obj);
-    return obj;
-}
-
-static void deserializeNode(ScanTree& tree, NodeIndex parent, const QJsonObject& obj) {
-    if (!obj.contains("children")) return;
-
-    const auto arr = obj["children"].toArray();
-    for (const auto& val : arr) {
-        QJsonObject childObj = val.toObject();
-        QString childName = childObj["name"].toString();
-        auto childKind = static_cast<ScanNodeKind>(childObj["kind"].toInt());
-        int64_t childSize = static_cast<int64_t>(childObj["size"].toDouble());
-        bool childAccessible = childObj["accessible"].toBool(true);
-
-        NodeIndex childIdx = tree.addNode(parent, childName, childKind, childSize, childAccessible);
-
-        if (childObj.contains("inaccessibleDirs")) {
-            QStringList dirs;
-            const auto dirArr = childObj["inaccessibleDirs"].toArray();
-            for (const auto& d : dirArr) dirs.append(d.toString());
-            tree.setInaccessibleDirs(childIdx, dirs);
-        }
-
-        deserializeNode(tree, childIdx, childObj);
-    }
-}
-
-ScanTree* ScanTree::fromJson(const QJsonObject& obj) {
-    auto* tree = new ScanTree();
-
-    QString rootName = obj["name"].toString();
-    auto rootKind = static_cast<ScanNodeKind>(obj["kind"].toInt());
-    int64_t rootSize = static_cast<int64_t>(obj["size"].toDouble());
-    bool rootAccessible = obj["accessible"].toBool(true);
-
-    NodeIndex rootIdx = tree->addNode(NoNode, rootName, rootKind, rootSize, rootAccessible);
-
-    if (obj.contains("inaccessibleDirs")) {
-        QStringList dirs;
-        const auto dirArr = obj["inaccessibleDirs"].toArray();
-        for (const auto& d : dirArr) dirs.append(d.toString());
-        tree->setInaccessibleDirs(rootIdx, dirs);
-    }
-
-    deserializeNode(*tree, rootIdx, obj);
-    return tree;
 }

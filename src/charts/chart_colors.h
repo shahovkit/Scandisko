@@ -20,12 +20,8 @@ FileCategory getFileCategory(const QString& name);
 // HSL helper
 QColor hslToColor(double h, double s, double l);
 
-// Color modes
+// Node color by file type (category), lightened with depth
 QColor getCategoryColor(ScanNodeKind kind, const QString& name, int depth);
-QColor getSizeHeatColor(qint64 size, qint64 rootSize);
-QColor getRandomColor(const QString& name, int depth);
-QColor getNodeColorByMode(ScanNodeKind kind, const QString& name, qint64 size,
-                          ColorMode colorMode, int depth, qint64 rootSize);
 
 // Utility
 QString formatSize(qint64 bytes);

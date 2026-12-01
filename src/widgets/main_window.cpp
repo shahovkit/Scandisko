@@ -2,45 +2,35 @@
 #include "toolbar_widget.h"
 #include "progress_strip.h"
 #include "chart_area.h"
-#include "details_panel.h"
 #include "settings_dialog.h"
 #include "state/app_state.h"
+#include "i18n/strings.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QPushButton>
+#include <QMessageBox>
 #include <QApplication>
 #include <QPalette>
-#include <QPainter>
-#include <QPixmap>
+#include <QResizeEvent>
+#include <QTimer>
+#include <cmath>
 
-static QIcon makePanelIcon(bool showPanel) {
-    QPixmap pm(32, 32);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing);
-    QColor col(200, 200, 200);
-    p.setPen(QPen(col, 1.2));
-    p.setBrush(Qt::NoBrush);
-    // Draw panel frame
-    QRectF box(6, 7, 20, 18);
-    p.drawRect(box);
-    // Vertical divider for right panel
-    double divX = box.left() + box.width() * 0.6;
-    p.drawLine(QPointF(divX, box.top()), QPointF(divX, box.bottom()));
-    if (showPanel) {
-        // Fill right section to indicate panel visible
-        p.setBrush(QColor(200, 200, 200, 60));
-        p.setPen(Qt::NoPen);
-        p.drawRect(QRectF(divX, box.top(), box.right() - divX, box.height()));
-    }
-    return QIcon(pm);
-}
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 MainWindow::MainWindow(AppState* state, QWidget* parent)
     : QMainWindow(parent), m_state(state)
 {
     setWindowTitle("Scandisko");
-    resize(1200, 800);
+    // The window keeps a 1:1 client area; maximizing would break the ratio.
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
+    resize(900, 900);
 
     auto* centralWidget = new QWidget;
     auto* mainLayout = new QVBoxLayout(centralWidget);
@@ -60,123 +50,129 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
     m_chartArea = new ChartArea(state);
     contentLayout->addWidget(m_chartArea, 1);
 
-    // Toggle button for details panel — placed in toolbar area
-    m_togglePanelBtn = new QPushButton;
-    m_togglePanelBtn->setFixedSize(32, 28);
-    m_togglePanelBtn->setCursor(Qt::PointingHandCursor);
-    m_togglePanelBtn->setToolTip("Toggle details panel");
-    m_togglePanelBtn->hide();
-    // Insert into toolbar's layout (before settings button)
-    auto* tbLayout = qobject_cast<QHBoxLayout*>(m_toolbar->layout());
-    if (tbLayout) tbLayout->insertWidget(tbLayout->count() - 2, m_togglePanelBtn);
-
-
-    m_detailsPanel = new DetailsPanel(state);
-    contentLayout->addWidget(m_detailsPanel);
-
-    m_togglePanelBtn->setIcon(makePanelIcon(true));
-    connect(m_togglePanelBtn, &QPushButton::clicked, this, [this]() {
-        m_panelUserHidden = !m_panelUserHidden;
-        if (m_panelUserHidden) {
-            m_detailsPanel->animateHide();
-            m_togglePanelBtn->setIcon(makePanelIcon(false));
-        } else {
-            if (m_state->selectedNode() != NoNode)
-                m_detailsPanel->animateShow();
-            m_togglePanelBtn->setIcon(makePanelIcon(true));
-        }
-    });
-
     mainLayout->addLayout(contentLayout, 1);
 
     setCentralWidget(centralWidget);
 
-    m_settingsDialog = new SettingsDialog(state, this);
-    m_settingsDialog->hide();
-
-    connect(m_state, &AppState::stateChanged, this, &MainWindow::onStateChanged);
-    connect(m_state, &AppState::themeChanged, this, &MainWindow::onThemeChanged);
+    connect(m_toolbar, &ToolbarWidget::settingsRequested, this, &MainWindow::openSettings);
+    connect(m_state, &AppState::deleteError, this, [this](const QString& message) {
+        QMessageBox::warning(this, Strings::instance().t("delete.error_title"), message);
+    });
 
     applyTheme();
 }
 
-void MainWindow::onStateChanged() {
-    // Toggle settings dialog visibility
-    if (m_state->settingsOpen() && !m_settingsDialog->isVisible()) {
-        m_settingsDialog->show();
-        m_settingsDialog->raise();
-    } else if (!m_state->settingsOpen() && m_settingsDialog->isVisible()) {
-        m_settingsDialog->hide();
-    }
-
-    // Show toggle button when scan completed
-    bool completed = m_state->scanState() == ScanState::Completed;
-    m_togglePanelBtn->setVisible(completed);
-
-    // If user manually hid the panel, keep it hidden
-    if (m_panelUserHidden && m_state->selectedNode() != NoNode) {
-        m_detailsPanel->animateHide();
-    }
+int MainWindow::minimumSquareSide() const {
+    const QSize m = minimumSize().expandedTo(minimumSizeHint());
+    return qMax(m.width(), m.height());
 }
 
-void MainWindow::onThemeChanged() {
-    applyTheme();
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#ifdef Q_OS_WIN
+    auto* msg = static_cast<MSG*>(message);
+    if (msg->message == WM_SIZING) {
+        // Constrain the interactive drag rect so the client area stays square.
+        auto* r = reinterpret_cast<RECT*>(msg->lParam);
+        RECT wr, cr;
+        GetWindowRect(msg->hwnd, &wr);
+        GetClientRect(msg->hwnd, &cr);
+        const int frameW = (wr.right - wr.left) - (cr.right - cr.left);
+        const int frameH = (wr.bottom - wr.top) - (cr.bottom - cr.top);
+        const int clientW = (r->right - r->left) - frameW;
+        const int clientH = (r->bottom - r->top) - frameH;
+
+        const WPARAM edge = msg->wParam;
+        int side;
+        if (edge == WMSZ_LEFT || edge == WMSZ_RIGHT)
+            side = clientW;
+        else if (edge == WMSZ_TOP || edge == WMSZ_BOTTOM)
+            side = clientH;
+        else
+            side = qMax(clientW, clientH);
+
+        const int minSide = static_cast<int>(std::ceil(minimumSquareSide() * devicePixelRatioF()));
+        side = qMax(side, minSide);
+
+        if (edge == WMSZ_LEFT || edge == WMSZ_TOPLEFT || edge == WMSZ_BOTTOMLEFT)
+            r->left = r->right - side - frameW;
+        else
+            r->right = r->left + side + frameW;
+
+        if (edge == WMSZ_TOP || edge == WMSZ_TOPLEFT || edge == WMSZ_TOPRIGHT)
+            r->top = r->bottom - side - frameH;
+        else
+            r->bottom = r->top + side + frameH;
+
+        *result = TRUE;
+        return true;
+    }
+#endif
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    QMainWindow::resizeEvent(event);
+    // Catch-all for resizes not going through WM_SIZING (other platforms,
+    // programmatic resizes, Aero Snap): snap back to a square.
+    if (isMaximized() || isFullScreen())
+        return;
+    const QSize s = event->size();
+    if (s.width() == s.height())
+        return;
+    // Follow whichever dimension the user changed more; on a tie, shrink to fit.
+    const QSize old = event->oldSize();
+    int side;
+    if (!old.isValid())
+        side = qMin(s.width(), s.height());
+    else {
+        const int dw = std::abs(s.width() - old.width());
+        const int dh = std::abs(s.height() - old.height());
+        side = dw > dh ? s.width() : dh > dw ? s.height() : qMin(s.width(), s.height());
+    }
+    side = qMax(side, minimumSquareSide());
+    QTimer::singleShot(0, this, [this, side]() {
+        if (!isMaximized() && !isFullScreen() && size() != QSize(side, side))
+            resize(side, side);
+    });
+}
+
+void MainWindow::openSettings() {
+    SettingsDialog dialog(m_state, this);
+    dialog.exec();
 }
 
 void MainWindow::applyTheme() {
-    bool dark = m_state->themeMode() == AppThemeMode::Dark;
-
-    if (dark) {
-        qApp->setStyleSheet(QStringLiteral(
-            "QWidget { background-color: #1A1A2E; color: #E0E0E0; font-size: 13px; }"
-            "QPushButton { background-color: #16213E; border: 1px solid #2A2A3E; "
-            "  padding: 6px 12px; border-radius: 3px; color: #E0E0E0; }"
-            "QPushButton:hover { background-color: #1E2D50; }"
-            "QPushButton:disabled { color: #666; }"
-            "QPushButton[primary=\"true\"] { background-color: #5B8FF9; color: white; }"
-            "QPushButton[primary=\"true\"]:hover { background-color: #4A7DE8; }"
-            "QPushButton[danger=\"true\"] { background-color: #E53935; color: white; }"
-            "QPushButton[danger=\"true\"]:hover { background-color: #C62828; }"
-            "QPushButton[active=\"true\"] { background-color: #2D3F6B; border-color: #5B8FF9; }"
-            "QProgressBar { background-color: #16213E; border: none; height: 4px; }"
-            "QProgressBar::chunk { background-color: #5B8FF9; }"
-            "QLabel { background-color: transparent; }"
-            "QScrollArea { background-color: transparent; border: none; }"
-            "QRadioButton { background-color: transparent; }"
-            "QCheckBox { background-color: transparent; }"
-            "QRadioButton::indicator { width: 14px; height: 14px; }"
-            "QCheckBox::indicator { width: 14px; height: 14px; }"
-            "QMenu { background-color: #16213E; border: 1px solid #2A2A3E; padding: 4px 0; }"
-            "QMenu::item { padding: 5px 20px; }"
-            "QMenu::item:selected { background-color: #2D3F6B; }"
-            "QMenu::separator { height: 1px; background: #2A2A3E; margin: 4px 8px; }"
-        ));
-    } else {
-        qApp->setStyleSheet(QStringLiteral(
-            "QWidget { background-color: #F5F5F5; color: #333333; font-size: 13px; }"
-            "QPushButton { background-color: #FFFFFF; border: 1px solid #DDDDDD; "
-            "  padding: 6px 12px; border-radius: 3px; color: #333333; }"
-            "QPushButton:hover { background-color: #EEEEEE; }"
-            "QPushButton:disabled { color: #AAA; }"
-            "QPushButton[primary=\"true\"] { background-color: #3366CC; color: white; }"
-            "QPushButton[primary=\"true\"]:hover { background-color: #2855BB; }"
-            "QPushButton[danger=\"true\"] { background-color: #E53935; color: white; }"
-            "QPushButton[danger=\"true\"]:hover { background-color: #C62828; }"
-            "QPushButton[active=\"true\"] { background-color: #D4E3FF; border-color: #3366CC; }"
-            "QProgressBar { background-color: #E0E0E0; border: none; height: 4px; }"
-            "QProgressBar::chunk { background-color: #3366CC; }"
-            "QLabel { background-color: transparent; }"
-            "QScrollArea { background-color: transparent; border: none; }"
-            "QRadioButton { background-color: transparent; }"
-            "QCheckBox { background-color: transparent; }"
-            "QRadioButton::indicator { width: 14px; height: 14px; }"
-            "QCheckBox::indicator { width: 14px; height: 14px; }"
-            "QMenu { background-color: #FFFFFF; border: 1px solid #DDDDDD; padding: 4px 0; }"
-            "QMenu::item { padding: 5px 20px; }"
-            "QMenu::item:selected { background-color: #D4E3FF; }"
-            "QMenu::separator { height: 1px; background: #DDDDDD; margin: 4px 8px; }"
-        ));
-    }
+    qApp->setStyleSheet(QStringLiteral(
+        "QWidget { background-color: #1A1A2E; color: #E0E0E0; font-size: 13px; }"
+        "QPushButton { background-color: #16213E; border: 1px solid #2A2A3E; "
+        "  padding: 6px 12px; border-radius: 3px; color: #E0E0E0; }"
+        "QPushButton:hover { background-color: #1E2D50; }"
+        "QPushButton:disabled { color: #666; }"
+        "QPushButton[primary=\"true\"] { background-color: #5B8FF9; color: white; }"
+        "QPushButton[primary=\"true\"]:hover { background-color: #4A7DE8; }"
+        "QPushButton[danger=\"true\"] { background-color: #E53935; color: white; }"
+        "QPushButton[danger=\"true\"]:hover { background-color: #C62828; }"
+        "QPushButton[active=\"true\"] { background-color: #2D3F6B; border-color: #5B8FF9; }"
+        "QProgressBar { background-color: #16213E; border: none; height: 4px; }"
+        "QProgressBar::chunk { background-color: #5B8FF9; }"
+        "QLabel { background-color: transparent; }"
+        "QScrollArea { background-color: transparent; border: none; }"
+        "QRadioButton { background-color: transparent; }"
+        "QCheckBox { background-color: transparent; }"
+        "QRadioButton { spacing: 8px; }"
+        "QRadioButton::indicator { width: 14px; height: 14px; border-radius: 8px; "
+        "  border: 1px solid #5A5A7A; background-color: #16213E; }"
+        "QRadioButton::indicator:hover { border-color: #5B8FF9; }"
+        "QRadioButton::indicator:checked { border-color: #5B8FF9; background-color: "
+        "  qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5, "
+        "  stop:0 #5B8FF9, stop:0.5 #5B8FF9, stop:0.6 #16213E, stop:1 #16213E); }"
+        "QRadioButton::indicator:disabled { border-color: #3A3A4E; }"
+        "QCheckBox::indicator { width: 14px; height: 14px; }"
+        "QMenu { background-color: #16213E; border: 1px solid #2A2A3E; padding: 4px 0; }"
+        "QMenu::item { padding: 5px 20px; }"
+        "QMenu::item:selected { background-color: #2D3F6B; }"
+        "QMenu::separator { height: 1px; background: #2A2A3E; margin: 4px 8px; }"
+    ));
 
     // Force repaint of all children
     for (auto* w : findChildren<QWidget*>())

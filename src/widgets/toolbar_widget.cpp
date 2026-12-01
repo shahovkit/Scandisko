@@ -104,44 +104,6 @@ QIcon ToolbarWidget::settingsIcon() {
     });
 }
 
-QIcon ToolbarWidget::sunIcon() {
-    return makeIcon(32, [](QPainter& p, QRectF r) {
-        QPointF c = r.center();
-        double coreR = r.width() * 0.18;
-        double rayR = r.width() * 0.36;
-        QColor col(200, 200, 200);
-        p.setPen(Qt::NoPen);
-        p.setBrush(col);
-        p.drawEllipse(c, coreR, coreR);
-        // Rays
-        p.setPen(QPen(col, 1.5));
-        for (int i = 0; i < 8; ++i) {
-            double angle = i * M_PI / 4.0;
-            p.drawLine(QPointF(c.x() + (coreR + 2) * std::cos(angle),
-                               c.y() + (coreR + 2) * std::sin(angle)),
-                       QPointF(c.x() + rayR * std::cos(angle),
-                               c.y() + rayR * std::sin(angle)));
-        }
-    });
-}
-
-QIcon ToolbarWidget::moonIcon() {
-    return makeIcon(32, [](QPainter& p, QRectF r) {
-        QPointF c = r.center();
-        double rad = r.width() * 0.32;
-        QColor col(200, 200, 200);
-        // Moon crescent: full circle minus offset circle
-        QPainterPath moon;
-        moon.addEllipse(c, rad, rad);
-        QPainterPath cutout;
-        cutout.addEllipse(QPointF(c.x() + rad * 0.45, c.y() - rad * 0.15), rad * 0.8, rad * 0.8);
-        moon = moon.subtracted(cutout);
-        p.setPen(Qt::NoPen);
-        p.setBrush(col);
-        p.drawPath(moon);
-    });
-}
-
 // --- Widget ---
 
 ToolbarWidget::ToolbarWidget(AppState* state, QWidget* parent)
@@ -166,24 +128,12 @@ ToolbarWidget::ToolbarWidget(AppState* state, QWidget* parent)
     m_refreshBtn = new QPushButton;
     layout->addWidget(m_refreshBtn);
 
-    m_loadBtn = new QPushButton;
-    m_loadBtn->hide();
-    layout->addWidget(m_loadBtn);
-
-    m_saveBtn = new QPushButton;
-    m_saveBtn->hide();
-    layout->addWidget(m_saveBtn);
-
     layout->addStretch();
 
     m_settingsBtn = new QPushButton;
     m_settingsBtn->setIcon(settingsIcon());
     m_settingsBtn->setFixedSize(32, 28);
     layout->addWidget(m_settingsBtn);
-
-    m_themeBtn = new QPushButton;
-    m_themeBtn->setFixedSize(32, 28);
-    layout->addWidget(m_themeBtn);
 
     // Connections
     connect(m_choosePathBtn, &QPushButton::clicked, this, &ToolbarWidget::choosePath);
@@ -204,11 +154,7 @@ ToolbarWidget::ToolbarWidget(AppState* state, QWidget* parent)
             m_state->startScan(m_state->targetPath());
     });
 
-    connect(m_loadBtn, &QPushButton::clicked, this, [this]() { m_state->loadScanData(); });
-    connect(m_saveBtn, &QPushButton::clicked, this, [this]() { m_state->saveScanData(); });
-
-    connect(m_settingsBtn, &QPushButton::clicked, this, [this]() { m_state->toggleSettings(); });
-    connect(m_themeBtn, &QPushButton::clicked, this, [this]() { m_state->toggleTheme(); });
+    connect(m_settingsBtn, &QPushButton::clicked, this, &ToolbarWidget::settingsRequested);
 
     connect(m_state, &AppState::stateChanged, this, &ToolbarWidget::onStateChanged);
     connect(m_state, &AppState::languageChanged, this, &ToolbarWidget::onLanguageChanged);
@@ -267,19 +213,4 @@ void ToolbarWidget::updateUI() {
     m_scanBtn->style()->polish(m_scanBtn);
 
     m_refreshBtn->setEnabled(!isScanning && !m_state->targetPath().isEmpty());
-
-    // Dev mode buttons
-    bool devMode = m_state->devMode();
-    m_loadBtn->setVisible(devMode);
-    m_loadBtn->setText("Load Scan");
-    m_loadBtn->setEnabled(!isScanning);
-
-    m_saveBtn->setVisible(devMode && m_state->tree() != nullptr);
-    m_saveBtn->setText("Save");
-
-    // Theme button icon
-    m_themeBtn->setIcon(m_state->themeMode() == AppThemeMode::Dark ? sunIcon() : moonIcon());
-    m_themeBtn->setToolTip(m_state->themeMode() == AppThemeMode::Dark
-                           ? s.t("toolbar.switch_to_light")
-                           : s.t("toolbar.switch_to_dark"));
 }

@@ -13,6 +13,9 @@ class ToolbarWidget : public QWidget {
 public:
     explicit ToolbarWidget(AppState* state, QWidget* parent = nullptr);
 
+signals:
+    void settingsRequested();
+
 private slots:
     void onStateChanged();
     void onLanguageChanged();
@@ -27,8 +30,6 @@ private:
     static QIcon treemapIcon();
     static QIcon flamegraphIcon();
     static QIcon settingsIcon();
-    static QIcon sunIcon();
-    static QIcon moonIcon();
 
     AppState* m_state;
 
@@ -36,10 +37,6 @@ private:
     QLabel* m_pathLabel;
     QPushButton* m_scanBtn;
     QPushButton* m_refreshBtn;
-    QPushButton* m_loadBtn;
-    QPushButton* m_saveBtn;
-
 
     QPushButton* m_settingsBtn;
-    QPushButton* m_themeBtn;
 };

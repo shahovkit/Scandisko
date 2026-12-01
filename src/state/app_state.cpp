@@ -6,10 +6,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QProcess>
-#include <QCoreApplication>
 #include <QFileInfo>
 #include <QDesktopServices>
 #include <QUrl>
@@ -23,14 +20,6 @@ AppState::AppState(QObject* parent)
 AppState::~AppState() {
     cancelCurrentScan();
     delete m_tree;
-}
-
-QString AppState::scanDataPath() const {
-    return QCoreApplication::applicationDirPath() + "/scan_data.json";
-}
-
-bool AppState::hasSavedScanData() const {
-    return QFile::exists(scanDataPath());
 }
 
 void AppState::cancelCurrentScan() {
@@ -95,8 +84,6 @@ void AppState::onScanCompleted(ScanTree* tree) {
 
     m_scanEngine = nullptr; // will be deleted via deleteLater
 
-    if (m_devMode) saveScanData();
-
     emit scanStateChanged();
     emit stateChanged();
 }
@@ -106,32 +93,6 @@ void AppState::onScanError(const QString& message) {
     m_scanError = message;
     m_scanEngine = nullptr;
     emit scanStateChanged();
-    emit stateChanged();
-}
-
-void AppState::toggleTheme() {
-    m_themeMode = (m_themeMode == AppThemeMode::Dark) ? AppThemeMode::Light : AppThemeMode::Dark;
-    emit themeChanged();
-    emit stateChanged();
-}
-
-void AppState::toggleDetails() {
-    m_detailsOpen = !m_detailsOpen;
-    emit stateChanged();
-}
-
-void AppState::toggleSettings() {
-    m_settingsOpen = !m_settingsOpen;
-    emit stateChanged();
-}
-
-void AppState::toggleDevMode() {
-    m_devMode = !m_devMode;
-    emit stateChanged();
-}
-
-void AppState::setColorMode(ColorMode mode) {
-    m_colorMode = mode;
     emit stateChanged();
 }
 
@@ -235,37 +196,4 @@ void AppState::openInExplorer(NodeIndex idx) {
 void AppState::copyPath(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
     QApplication::clipboard()->setText(m_tree->path(idx));
-}
-
-void AppState::saveScanData() {
-    if (!m_tree) return;
-    QFile file(scanDataPath());
-    if (file.open(QIODevice::WriteOnly)) {
-        QJsonDocument doc(m_tree->toJson());
-        file.write(doc.toJson(QJsonDocument::Compact));
-    }
-}
-
-void AppState::loadScanData() {
-    QFile file(scanDataPath());
-    if (!file.exists() || !file.open(QIODevice::ReadOnly)) return;
-
-    m_scanState = ScanState::Building;
-    emit stateChanged();
-
-    QByteArray data = file.readAll();
-    QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (doc.isNull()) {
-        m_scanState = ScanState::Idle;
-        emit stateChanged();
-        return;
-    }
-
-    delete m_tree;
-    m_tree = ScanTree::fromJson(doc.object());
-    m_chartRoot = m_tree->root();
-    m_targetPath = m_tree->path(m_tree->root());
-    m_scanState = ScanState::Completed;
-    emit scanStateChanged();
-    emit stateChanged();
 }

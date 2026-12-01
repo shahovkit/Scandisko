@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QByteArray>
-#include <QJsonObject>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -69,10 +69,6 @@ public:
 
     // Remove a subtree. Updates ancestor sizes.
     void removeSubtree(NodeIndex idx);
-
-    // JSON serialization
-    QJsonObject toJson() const;
-    static ScanTree* fromJson(const QJsonObject& obj);
 
     // Root is always index 0 (if tree is non-empty)
     NodeIndex root() const { return m_nodes.isEmpty() ? NoNode : 0; }

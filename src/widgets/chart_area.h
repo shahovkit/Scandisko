@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include "models/scan_tree.h"
 
 class AppState;
 class SunburstWidget;
@@ -14,6 +15,9 @@ class ChartArea : public QWidget {
 public:
     explicit ChartArea(AppState* state, QWidget* parent = nullptr);
 
+protected:
+    bool eventFilter(QObject* obj, QEvent* event) override;
+
 private slots:
     void onStateChanged();
     void onLanguageChanged();
@@ -21,6 +25,9 @@ private slots:
 private:
     void updateChart();
     void updateTexts();
+    void confirmAndDelete(NodeIndex idx);
+    void setPathText(const QString& text);
+    void updatePathElision();
 
     AppState* m_state;
     QWidget* m_navBar;
@@ -30,4 +37,5 @@ private:
     QPushButton* m_resetBtn;
     QLabel* m_pathLabel;
     QLabel* m_statusLabel;
+    QString m_fullPathText;
 };

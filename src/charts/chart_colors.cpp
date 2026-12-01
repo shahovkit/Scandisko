@@ -71,34 +71,6 @@ QColor getCategoryColor(ScanNodeKind kind, const QString& name, int depth) {
     return hslToColor(hs.h, hs.s, lightness);
 }
 
-QColor getSizeHeatColor(qint64 size, qint64 rootSize) {
-    if (rootSize == 0) return QColor(0x88, 0x88, 0x88);
-    double logSize = std::log10(static_cast<double>(size) + 1.0);
-    double logMax = std::log10(static_cast<double>(rootSize) + 1.0);
-    double ratio = std::min(logSize / logMax, 1.0);
-    double hue = (1.0 - ratio) * 240.0;
-    return hslToColor(hue, 75, 50);
-}
-
-QColor getRandomColor(const QString& name, int depth) {
-    unsigned int hash = 0;
-    for (int i = 0; i < name.length(); i++) {
-        hash = ((hash << 5) - hash + name.at(i).unicode()) & 0xFFFFFFFF;
-    }
-    double hue = static_cast<double>(hash % 360);
-    double lightness = std::min(45.0 + depth * 4.0, 72.0);
-    return hslToColor(hue, 70, lightness);
-}
-
-QColor getNodeColorByMode(ScanNodeKind kind, const QString& name, qint64 size,
-                          ColorMode colorMode, int depth, qint64 rootSize) {
-    if (kind == ScanNodeKind::FreeSpace) return kindColor(ScanNodeKind::FreeSpace);
-    if (kind == ScanNodeKind::Inaccessible) return kindColor(ScanNodeKind::Inaccessible);
-    if (colorMode == ColorMode::Category) return getCategoryColor(kind, name, depth);
-    if (colorMode == ColorMode::Size) return getSizeHeatColor(size, rootSize);
-    return getRandomColor(name, depth);
-}
-
 QString formatSize(qint64 bytes) {
     if (bytes == 0) return QStringLiteral("0 B");
     static const char* units[] = {"B", "KB", "MB", "GB", "TB", "PB"};

@@ -4,40 +4,19 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QRadioButton>
-#include <QCheckBox>
+#include <QButtonGroup>
 #include <QLabel>
 #include <QPushButton>
-#include <QFrame>
 
 SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
-    : QDialog(parent, Qt::FramelessWindowHint | Qt::Dialog), m_state(state)
+    : QDialog(parent), m_state(state)
 {
     setModal(true);
-    setFixedWidth(360);
-    setAttribute(Qt::WA_TranslucentBackground);
 
-    auto* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* container = new QWidget;
-    container->setStyleSheet("background-color: #16213E; border-radius: 12px; padding: 20px;");
-    auto* layout = new QVBoxLayout(container);
-    layout->setContentsMargins(20, 20, 20, 20);
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(20, 16, 20, 16);
     layout->setSpacing(8);
-
-    // Title row
-    auto* titleRow = new QHBoxLayout;
-    m_titleLabel = new QLabel;
-    m_titleLabel->setStyleSheet("font-size: 18px; font-weight: bold;");
-    titleRow->addWidget(m_titleLabel);
-    titleRow->addStretch();
-    auto* closeBtn = new QPushButton("X");
-    closeBtn->setFixedSize(28, 28);
-    connect(closeBtn, &QPushButton::clicked, this, [this]() { m_state->toggleSettings(); });
-    titleRow->addWidget(closeBtn);
-    layout->addLayout(titleRow);
-
-    layout->addSpacing(8);
+    layout->setSizeConstraint(QLayout::SetFixedSize);
 
     // Language
     m_langLabel = new QLabel;
@@ -52,53 +31,19 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
     connect(m_langRu, &QRadioButton::clicked, this, [this]() { m_state->setLanguage("ru"); });
     layout->addWidget(m_langRu);
 
-    layout->addSpacing(8);
-
-    // Color mode
-    m_colorLabel = new QLabel;
-    m_colorLabel->setStyleSheet("font-weight: 500;");
-    layout->addWidget(m_colorLabel);
-
-    m_colorCategory = new QRadioButton;
-    connect(m_colorCategory, &QRadioButton::clicked, this, [this]() {
-        m_state->setColorMode(ColorMode::Category);
-    });
-    layout->addWidget(m_colorCategory);
-
-    m_colorSize = new QRadioButton;
-    connect(m_colorSize, &QRadioButton::clicked, this, [this]() {
-        m_state->setColorMode(ColorMode::Size);
-    });
-    layout->addWidget(m_colorSize);
-
-    m_colorRandom = new QRadioButton;
-    connect(m_colorRandom, &QRadioButton::clicked, this, [this]() {
-        m_state->setColorMode(ColorMode::Random);
-    });
-    layout->addWidget(m_colorRandom);
+    auto* langGroup = new QButtonGroup(this);
+    langGroup->addButton(m_langEn);
+    langGroup->addButton(m_langRu);
 
     layout->addSpacing(8);
 
-    // Separator
-    auto* sep = new QFrame;
-    sep->setFrameShape(QFrame::HLine);
-    sep->setStyleSheet("color: #2A2A3E;");
-    layout->addWidget(sep);
-
-    layout->addSpacing(4);
-
-    // Dev mode
-    m_devModeCheck = new QCheckBox("Dev Mode");
-    connect(m_devModeCheck, &QCheckBox::clicked, this, [this]() { m_state->toggleDevMode(); });
-    layout->addWidget(m_devModeCheck);
-
-    m_devModeDesc = new QLabel("Auto-saves scan data after each scan. Use \"Load Scan\" in toolbar to reload without rescanning.");
-    m_devModeDesc->setStyleSheet("font-size: 11px; color: rgba(224,224,224,0.5);");
-    m_devModeDesc->setWordWrap(true);
-    m_devModeDesc->hide();
-    layout->addWidget(m_devModeDesc);
-
-    outerLayout->addWidget(container);
+    auto* buttonRow = new QHBoxLayout;
+    buttonRow->addStretch();
+    m_closeBtn = new QPushButton;
+    m_closeBtn->setDefault(true);
+    connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::accept);
+    buttonRow->addWidget(m_closeBtn);
+    layout->addLayout(buttonRow);
 
     connect(m_state, &AppState::stateChanged, this, &SettingsDialog::onStateChanged);
     connect(m_state, &AppState::languageChanged, this, &SettingsDialog::onLanguageChanged);
@@ -117,22 +62,12 @@ void SettingsDialog::onLanguageChanged() {
 
 void SettingsDialog::updateTexts() {
     auto& s = Strings::instance();
-    m_titleLabel->setText(s.t("settings.title"));
+    setWindowTitle(s.t("settings.title"));
     m_langLabel->setText(s.t("settings.language"));
-    m_colorLabel->setText(s.t("settings.chart_coloring"));
-    m_colorCategory->setText(s.t("settings.color_by_file_type"));
-    m_colorSize->setText(s.t("settings.color_by_size"));
-    m_colorRandom->setText(s.t("settings.color_random"));
+    m_closeBtn->setText(s.t("actions.close"));
 }
 
 void SettingsDialog::updateSelection() {
     m_langEn->setChecked(m_state->language() == "en");
     m_langRu->setChecked(m_state->language() == "ru");
-
-    m_colorCategory->setChecked(m_state->colorMode() == ColorMode::Category);
-    m_colorSize->setChecked(m_state->colorMode() == ColorMode::Size);
-    m_colorRandom->setChecked(m_state->colorMode() == ColorMode::Random);
-
-    m_devModeCheck->setChecked(m_state->devMode());
-    m_devModeDesc->setVisible(m_state->devMode());
 }

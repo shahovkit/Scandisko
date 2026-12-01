@@ -20,15 +20,14 @@ SunburstWidget::SunburstWidget(QWidget* parent)
     m_hoverTimer.start();
 }
 
-void SunburstWidget::setData(ScanTree* tree, NodeIndex root, ColorMode colorMode,
+void SunburstWidget::setData(ScanTree* tree, NodeIndex root,
                              const QSet<NodeIndex>& expandedSmallGroups) {
     qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
     bool changed = (m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
-                    || m_colorMode != colorMode || m_expandedSmallGroups != expandedSmallGroups);
+                    || m_expandedSmallGroups != expandedSmallGroups);
     m_tree = tree;
     m_rootIdx = root;
     m_rootSize = rootSize;
-    m_colorMode = colorMode;
     m_expandedSmallGroups = expandedSmallGroups;
     if (changed) {
         buildSegments();
@@ -87,7 +86,7 @@ void SunburstWidget::buildSegments() {
             m_segments.append({
                 item.startAngle, item.availableAngle, depth,
                 displayName(nodeName, nodeKind), idx, nodeKind, m_tree->size(idx),
-                getNodeColorByMode(nodeKind, nodeName, m_tree->size(idx), m_colorMode, depth, rootSize),
+                getCategoryColor(nodeKind, nodeName, depth),
                 false, NoNode
             });
         }
@@ -141,7 +140,7 @@ void SunburstWidget::buildSegments() {
     m_segments.prepend({
         0.0, 2.0 * Pi, 0,
         displayName(rootName, rootKind), m_rootIdx, rootKind, m_tree->size(m_rootIdx),
-        getNodeColorByMode(rootKind, rootName, m_tree->size(m_rootIdx), m_colorMode, 0, rootSize),
+        getCategoryColor(rootKind, rootName, 0),
         false, NoNode
     });
 }

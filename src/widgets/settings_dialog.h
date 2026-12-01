@@ -4,7 +4,8 @@
 
 class AppState;
 class QRadioButton;
-class QCheckBox;
+class QLabel;
+class QPushButton;
 
 class SettingsDialog : public QDialog {
     Q_OBJECT
@@ -24,13 +25,7 @@ private:
 
     QRadioButton* m_langEn;
     QRadioButton* m_langRu;
-    QRadioButton* m_colorCategory;
-    QRadioButton* m_colorSize;
-    QRadioButton* m_colorRandom;
-    QCheckBox* m_devModeCheck;
 
-    class QLabel* m_titleLabel;
-    class QLabel* m_langLabel;
-    class QLabel* m_colorLabel;
-    class QLabel* m_devModeDesc;
+    QLabel* m_langLabel;
+    QPushButton* m_closeBtn;
 };

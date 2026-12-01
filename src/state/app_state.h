@@ -24,30 +24,17 @@ public:
     ScanProgress progress() const { return m_progress; }
     ScanTree* tree() const { return m_tree; }
 
-    AppThemeMode themeMode() const { return m_themeMode; }
-    bool detailsOpen() const { return m_detailsOpen; }
-    bool settingsOpen() const { return m_settingsOpen; }
     ChartType chartType() const { return m_chartType; }
-    ColorMode colorMode() const { return m_colorMode; }
     NodeIndex chartRoot() const { return m_chartRoot; }
     NodeIndex selectedNode() const { return m_selectedNode; }
     const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
     QString language() const { return m_language; }
-    bool devMode() const { return m_devMode; }
     qint64 scanDurationMs() const { return m_scanDurationMs; }
     qint64 scanStartTime() const { return m_scanStartTime; }
-
-    bool hasSavedScanData() const;
-    QString scanDataPath() const;
 
 public slots:
     void startScan(const QString& path);
     void cancelScan();
-    void toggleTheme();
-    void toggleDetails();
-    void toggleSettings();
-    void toggleDevMode();
-    void setColorMode(ColorMode mode);
     void setChartType(ChartType type);
     void setLanguage(const QString& lang);
     void selectNode(NodeIndex idx);
@@ -59,13 +46,10 @@ public slots:
     void deletePath(NodeIndex idx);
     void openInExplorer(NodeIndex idx);
     void copyPath(NodeIndex idx);
-    void saveScanData();
-    void loadScanData();
 
 signals:
     void stateChanged();
     void scanStateChanged();
-    void themeChanged();
     void languageChanged();
     void deleteError(const QString& message);
 
@@ -87,16 +71,11 @@ private:
 
     ScanTree* m_tree = nullptr;
 
-    AppThemeMode m_themeMode = AppThemeMode::Dark;
-    bool m_detailsOpen = false;
-    bool m_settingsOpen = false;
     ChartType m_chartType = ChartType::Sunburst;
-    ColorMode m_colorMode = ColorMode::Category;
     NodeIndex m_chartRoot = NoNode;
     NodeIndex m_selectedNode = NoNode;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";
-    bool m_devMode = false;
 
     ScanEngine* m_scanEngine = nullptr;
 };

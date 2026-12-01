@@ -28,8 +28,7 @@ class SunburstWidget : public QWidget {
 public:
     explicit SunburstWidget(QWidget* parent = nullptr);
 
-    void setData(ScanTree* tree, NodeIndex root, ColorMode colorMode,
-                 const QSet<NodeIndex>& expandedSmallGroups);
+    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups);
 
 signals:
     void navigateInto(NodeIndex idx);
@@ -70,7 +69,6 @@ private:
     ScanTree* m_tree = nullptr;
     NodeIndex m_rootIdx = NoNode;
     qint64 m_rootSize = -1;
-    ColorMode m_colorMode = ColorMode::Category;
     QSet<NodeIndex> m_expandedSmallGroups;
 
     QVector<ArcSegment> m_segments;
