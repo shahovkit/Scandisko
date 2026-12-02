@@ -1,16 +1,15 @@
 #include "main_window.h"
-#include "toolbar_widget.h"
-#include "progress_strip.h"
-#include "chart_area.h"
+#include "drives_page.h"
+#include "scan_page.h"
+#include "results_page.h"
 #include "settings_dialog.h"
 #include "state/app_state.h"
 #include "i18n/strings.h"
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QMessageBox>
+#include "platform/system_info.h"
 #include <QApplication>
-#include <QPalette>
+#include <QMessageBox>
 #include <QResizeEvent>
+#include <QStackedWidget>
 #include <QTimer>
 #include <cmath>
 
@@ -30,36 +29,72 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
     setWindowTitle("Scandisko");
     // The window keeps a 1:1 client area; maximizing would break the ratio.
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
-    resize(900, 900);
+    setMinimumSize(560, 560);
+    resize(760, 760);
 
-    auto* centralWidget = new QWidget;
-    auto* mainLayout = new QVBoxLayout(centralWidget);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->setSpacing(0);
+    m_pages = new QStackedWidget;
+    m_drivesPage = new DrivesPage(state);
+    m_scanPage = new ScanPage(state);
+    m_resultsPage = new ResultsPage(state);
+    m_pages->addWidget(m_drivesPage);
+    m_pages->addWidget(m_scanPage);
+    m_pages->addWidget(m_resultsPage);
+    setCentralWidget(m_pages);
 
-    m_toolbar = new ToolbarWidget(state);
-    mainLayout->addWidget(m_toolbar);
+    connect(m_drivesPage, &DrivesPage::settingsRequested, this, &MainWindow::openSettings);
+    connect(m_resultsPage, &ResultsPage::settingsRequested, this, &MainWindow::openSettings);
+    connect(m_drivesPage, &DrivesPage::restartAsAdminRequested, this, &MainWindow::restartAsAdmin);
+    connect(m_resultsPage, &ResultsPage::restartAsAdminRequested, this, &MainWindow::restartAsAdmin);
 
-    m_progressStrip = new ProgressStrip(state);
-    mainLayout->addWidget(m_progressStrip);
-
-    auto* contentLayout = new QHBoxLayout;
-    contentLayout->setContentsMargins(0, 0, 0, 0);
-    contentLayout->setSpacing(0);
-
-    m_chartArea = new ChartArea(state);
-    contentLayout->addWidget(m_chartArea, 1);
-
-    mainLayout->addLayout(contentLayout, 1);
-
-    setCentralWidget(centralWidget);
-
-    connect(m_toolbar, &ToolbarWidget::settingsRequested, this, &MainWindow::openSettings);
+    connect(m_state, &AppState::scanStateChanged, this, &MainWindow::showPageForState);
+    connect(m_state, &AppState::stateChanged, this, &MainWindow::onStateChanged);
+    connect(m_state, &AppState::languageChanged, this, &MainWindow::onLanguageChanged);
     connect(m_state, &AppState::deleteError, this, [this](const QString& message) {
         QMessageBox::warning(this, Strings::instance().t("delete.error_title"), message);
     });
 
-    applyTheme();
+    SystemInfo::useDarkTitleBar(reinterpret_cast<void*>(winId()));
+    showPageForState();
+}
+
+void MainWindow::showPageForState() {
+    switch (m_state->scanState()) {
+    case ScanState::Idle:
+    case ScanState::Error:
+        m_drivesPage->refresh();
+        m_pages->setCurrentWidget(m_drivesPage);
+        break;
+    case ScanState::Scanning:
+    case ScanState::Building:
+        m_scanPage->updateFromState();
+        m_pages->setCurrentWidget(m_scanPage);
+        break;
+    case ScanState::Completed:
+        m_resultsPage->updateFromState();
+        m_pages->setCurrentWidget(m_resultsPage);
+        break;
+    }
+}
+
+void MainWindow::onStateChanged() {
+    if (m_pages->currentWidget() == m_scanPage)
+        m_scanPage->updateFromState();
+    else if (m_pages->currentWidget() == m_resultsPage)
+        m_resultsPage->updateFromState();
+}
+
+void MainWindow::onLanguageChanged() {
+    m_drivesPage->refresh();
+    m_scanPage->updateFromState();
+    m_resultsPage->updateFromState();
+}
+
+void MainWindow::restartAsAdmin() {
+    QStringList args;
+    if (!m_state->targetPath().isEmpty() && m_state->scanState() == ScanState::Completed)
+        args << QStringLiteral("--scan") << m_state->targetPath();
+    if (SystemInfo::restartElevated(args))
+        qApp->quit();
 }
 
 int MainWindow::minimumSquareSide() const {
@@ -139,42 +174,4 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 void MainWindow::openSettings() {
     SettingsDialog dialog(m_state, this);
     dialog.exec();
-}
-
-void MainWindow::applyTheme() {
-    qApp->setStyleSheet(QStringLiteral(
-        "QWidget { background-color: #1A1A2E; color: #E0E0E0; font-size: 13px; }"
-        "QPushButton { background-color: #16213E; border: 1px solid #2A2A3E; "
-        "  padding: 6px 12px; border-radius: 3px; color: #E0E0E0; }"
-        "QPushButton:hover { background-color: #1E2D50; }"
-        "QPushButton:disabled { color: #666; }"
-        "QPushButton[primary=\"true\"] { background-color: #5B8FF9; color: white; }"
-        "QPushButton[primary=\"true\"]:hover { background-color: #4A7DE8; }"
-        "QPushButton[danger=\"true\"] { background-color: #E53935; color: white; }"
-        "QPushButton[danger=\"true\"]:hover { background-color: #C62828; }"
-        "QPushButton[active=\"true\"] { background-color: #2D3F6B; border-color: #5B8FF9; }"
-        "QProgressBar { background-color: #16213E; border: none; height: 4px; }"
-        "QProgressBar::chunk { background-color: #5B8FF9; }"
-        "QLabel { background-color: transparent; }"
-        "QScrollArea { background-color: transparent; border: none; }"
-        "QRadioButton { background-color: transparent; }"
-        "QCheckBox { background-color: transparent; }"
-        "QRadioButton { spacing: 8px; }"
-        "QRadioButton::indicator { width: 14px; height: 14px; border-radius: 8px; "
-        "  border: 1px solid #5A5A7A; background-color: #16213E; }"
-        "QRadioButton::indicator:hover { border-color: #5B8FF9; }"
-        "QRadioButton::indicator:checked { border-color: #5B8FF9; background-color: "
-        "  qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5, "
-        "  stop:0 #5B8FF9, stop:0.5 #5B8FF9, stop:0.6 #16213E, stop:1 #16213E); }"
-        "QRadioButton::indicator:disabled { border-color: #3A3A4E; }"
-        "QCheckBox::indicator { width: 14px; height: 14px; }"
-        "QMenu { background-color: #16213E; border: 1px solid #2A2A3E; padding: 4px 0; }"
-        "QMenu::item { padding: 5px 20px; }"
-        "QMenu::item:selected { background-color: #2D3F6B; }"
-        "QMenu::separator { height: 1px; background: #2A2A3E; margin: 4px 8px; }"
-    ));
-
-    // Force repaint of all children
-    for (auto* w : findChildren<QWidget*>())
-        w->update();
 }

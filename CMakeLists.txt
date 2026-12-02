@@ -45,11 +45,14 @@ set(SOURCES
     src/scanner/scan_engine.cpp
     src/state/app_state.cpp
     ${SCAN_BACKEND_SOURCE}
+    src/platform/system_info.cpp
+    src/widgets/theme.cpp
+    src/widgets/icons.cpp
     src/widgets/main_window.cpp
-    src/widgets/toolbar_widget.cpp
-    src/widgets/progress_strip.cpp
-    src/widgets/chart_area.cpp
-    src/widgets/drives_widget.cpp
+    src/widgets/drives_page.cpp
+    src/widgets/scan_page.cpp
+    src/widgets/results_page.cpp
+    src/widgets/item_menu.cpp
     src/widgets/settings_dialog.cpp
 )
 
@@ -63,11 +66,14 @@ set(HEADERS
     src/scanner/scan_engine.h
     src/scanner/scan_backend.h
     src/state/app_state.h
+    src/platform/system_info.h
+    src/widgets/theme.h
+    src/widgets/icons.h
     src/widgets/main_window.h
-    src/widgets/toolbar_widget.h
-    src/widgets/progress_strip.h
-    src/widgets/chart_area.h
-    src/widgets/drives_widget.h
+    src/widgets/drives_page.h
+    src/widgets/scan_page.h
+    src/widgets/results_page.h
+    src/widgets/item_menu.h
     src/widgets/settings_dialog.h
 )
 
@@ -96,6 +102,8 @@ target_link_libraries(Scandisko PRIVATE Qt6::Widgets)
 
 if(WIN32)
     set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
+    # dwmapi: dark title bar; shell32/advapi32: restart as administrator.
+    target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32)
 endif()
 
 if(APPLE)

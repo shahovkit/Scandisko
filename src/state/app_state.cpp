@@ -1,6 +1,7 @@
 #include "app_state.h"
 #include "scanner/scan_engine.h"
 #include "i18n/strings.h"
+#include "platform/system_info.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
@@ -43,6 +44,9 @@ void AppState::startScan(const QString& path) {
     m_expandedSmallGroups.clear();
 
     m_targetPath = path;
+    m_targetLabel = SystemInfo::displayNameForPath(path);
+    m_fileCount = 0;
+    m_skippedFolders = 0;
     m_jobId = QString::number(QDateTime::currentMSecsSinceEpoch());
     m_scanStartTime = QDateTime::currentMSecsSinceEpoch();
     m_scanDurationMs = 0;
@@ -67,6 +71,26 @@ void AppState::cancelScan() {
     emit stateChanged();
 }
 
+void AppState::resetToIdle() {
+    cancelCurrentScan();
+    delete m_tree;
+    m_tree = nullptr;
+    m_chartRoot = NoNode;
+    m_selectedNode = NoNode;
+    m_expandedSmallGroups.clear();
+    m_scanError.clear();
+    m_progress = ScanProgress();
+    m_scanState = ScanState::Idle;
+    emit scanStateChanged();
+    emit stateChanged();
+}
+
+void AppState::setSizeMode(SizeMode mode) {
+    if (m_sizeMode == mode) return;
+    m_sizeMode = mode;
+    emit stateChanged();
+}
+
 void AppState::onProgressUpdated(ScanProgress progress) {
     m_progress = progress;
     emit stateChanged();
@@ -80,6 +104,16 @@ void AppState::onScanCompleted(ScanTree* tree) {
 
     m_tree = tree;
     m_chartRoot = tree->root();
+
+    m_fileCount = 0;
+    m_skippedFolders = 0;
+    for (NodeIndex i = 0; i < tree->nodeCount(); ++i) {
+        const ScanNodeKind k = tree->kind(i);
+        if (k == ScanNodeKind::File)
+            ++m_fileCount;
+        else if (k == ScanNodeKind::Directory && !tree->accessible(i))
+            ++m_skippedFolders;
+    }
     m_scanState = ScanState::Completed;
 
     m_scanEngine = nullptr; // will be deleted via deleteLater

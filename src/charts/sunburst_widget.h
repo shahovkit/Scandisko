@@ -3,43 +3,62 @@
 #include <QWidget>
 #include <QPixmap>
 #include <QPainterPath>
-#include <QElapsedTimer>
 #include <QVector>
 #include <QSet>
+#include "chart_colors.h"
 #include "models/app_types.h"
 #include "models/scan_tree.h"
 
 struct ArcSegment {
-    double startAngle;
-    double sweepAngle;
-    int depth;
+    double startAngle = 0;    // radians, 0 = 12 o'clock, clockwise
+    double sweepAngle = 0;
+    int depth = 0;            // 0 = the center disc (current folder)
     QString name;
     NodeIndex nodeIndex = NoNode;
-    ScanNodeKind kind;
-    qint64 size;          // on disk; sets the arc's angle
-    qint64 logicalSize;   // real size, shown in the tooltip when it differs
-    QColor color;
+    ScanNodeKind kind = ScanNodeKind::File;
+    qint64 size = 0;          // on disk
+    qint64 logicalSize = 0;   // real size
+    ColorKey key = ColorKey::Other;
+    QColor color;             // base color (before the sheen)
     bool isSmallGroup = false;
-    NodeIndex smallGroupParent = NoNode; // parent NodeIndex for small group toggle
+    NodeIndex smallGroupParent = NoNode;
+    int parentSeg = -1;
+    bool canOpen = false;     // a folder with contents
 };
 
+// Sunburst of the current folder: three rings around a center disc, colored by
+// kind (folders) and file type, as in the design. Clicking a folder opens it,
+// the center goes up, right-click asks for the item menu.
 class SunburstWidget : public QWidget {
     Q_OBJECT
 
 public:
     explicit SunburstWidget(QWidget* parent = nullptr);
 
-    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups);
+    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
+                 SizeMode mode);
+    // Name shown in the center at the top level ("Local Disk (C:)").
+    void setRootLabel(const QString& label);
+
+    const ArcSegment* hoveredSegment() const;
+    const ArcSegment* segment(int index) const;
+    QVector<ColorKey> legendKeys() const { return m_legendKeys; }
+    qint64 value(const ArcSegment& seg) const;
+
+    // Keep a segment lit while its context menu is open; -1 releases it.
+    void setMenuSegment(int index);
+
+    QSize sizeHint() const override { return {600, 600}; }
+    QSize minimumSizeHint() const override { return {240, 240}; }
 
 signals:
     void navigateInto(NodeIndex idx);
     void navigateUp();
     void selectNode(NodeIndex idx);
     void toggleSmallGroup(NodeIndex parentIdx);
-    void hoverChanged(NodeIndex idx, const QString& size);
-    void showInExplorer(NodeIndex idx);
-    void copyPath(NodeIndex idx);
-    void deleteRequested(NodeIndex idx);
+    void hoverChanged();
+    void legendChanged();
+    void contextMenuRequested(int segmentIndex, const QPoint& globalPos);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -48,42 +67,35 @@ protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
-    void changeEvent(QEvent* event) override;
 
 private:
     void buildSegments();
-    void buildHitPaths();
-    void invalidateCache();
+    void addChildren(NodeIndex idx, int parentSeg, int depth, double a0, double sweep,
+                     qint64 referenceSize);
     int hitTest(const QPointF& pos) const;
+    void setHovered(int index);
 
-    double getInnerRadius(int depth, double maxRadius) const;
-    double getOuterRadius(int depth, double maxRadius) const;
-
-    QPainterPath buildArcPath(QPointF center, double innerR, double outerR,
-                              double startAngle, double sweepAngle) const;
-    void drawLabel(QPainter& painter, QPointF center, const ArcSegment& seg,
-                   double innerR, double outerR, double maxRadius) const;
-    void drawCenterLabel(QPainter& painter, QPointF center, const ArcSegment& seg,
-                         double outerR) const;
-    void paintBase(QPainter& painter, const QSize& size);
+    double scale() const;
+    QPointF chartCenter() const;
+    QPainterPath segmentPath(const ArcSegment& seg, QPointF c, double s) const;
+    void paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s, bool lit) const;
+    void paintTicks(QPainter& p, QPointF c, double s) const;
+    void paintCenter(QPainter& p, QPointF c, double s) const;
+    bool isRelated(int index, int hovered) const;
 
     ScanTree* m_tree = nullptr;
     NodeIndex m_rootIdx = NoNode;
     qint64 m_rootSize = -1;
+    qint64 m_rootLogicalSize = -1;
+    SizeMode m_mode = SizeMode::OnDisk;
     QSet<NodeIndex> m_expandedSmallGroups;
+    QString m_rootLabel;
 
     QVector<ArcSegment> m_segments;
-    QVector<QPainterPath> m_hitPaths;
+    QVector<ColorKey> m_legendKeys;
     int m_hoveredIndex = -1;
-    bool m_contextMenuOpen = false;
+    int m_menuIndex = -1;
 
-    QPixmap m_cachedPixmap;
+    QPixmap m_cache;   // all segments at full strength
     bool m_cacheValid = false;
-    QSize m_lastSize;
-
-    QElapsedTimer m_hoverTimer;
-
-    // Tooltip
-    QString m_tooltipText;
-    QPointF m_tooltipPos;
 };

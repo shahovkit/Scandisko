@@ -3,9 +3,10 @@
 #include <QMainWindow>
 
 class AppState;
-class ToolbarWidget;
-class ProgressStrip;
-class ChartArea;
+class QStackedWidget;
+class DrivesPage;
+class ScanPage;
+class ResultsPage;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -21,10 +22,14 @@ private:
     int minimumSquareSide() const;
 
     void openSettings();
-    void applyTheme();
+    void restartAsAdmin();
+    void showPageForState();
+    void onStateChanged();
+    void onLanguageChanged();
 
     AppState* m_state;
-    ToolbarWidget* m_toolbar;
-    ProgressStrip* m_progressStrip;
-    ChartArea* m_chartArea;
+    QStackedWidget* m_pages;
+    DrivesPage* m_drivesPage;
+    ScanPage* m_scanPage;
+    ResultsPage* m_resultsPage;
 };

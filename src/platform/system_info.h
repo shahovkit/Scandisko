@@ -1,0 +1,39 @@
+#pragma once
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+// Volume list for the drives page, and process elevation (Windows
+// "Run as administrator"). Other platforms report no elevation support.
+namespace SystemInfo {
+
+enum class VolumeKind { System, Local, Removable, Network, Optical };
+
+struct Volume {
+    QString rootPath;     // "C:/"
+    QString name;         // "Local Disk (C:)", "Data (D:)", "/home"
+    QString shortName;    // "C:" on Windows, else the name
+    QString fileSystem;   // "NTFS"
+    VolumeKind kind = VolumeKind::Local;
+    qint64 total = 0;
+    qint64 free = 0;
+};
+
+QList<Volume> volumes();
+
+// "Local Disk (C:)" for a drive root, the folder's name otherwise.
+QString displayNameForPath(const QString& path);
+
+// Whether "Restart as administrator" makes sense on this platform.
+bool canElevate();
+bool isElevated();
+
+// Relaunch this executable elevated with `args`. Returns true when the new
+// process started (the caller should then quit); false if the user declined.
+bool restartElevated(const QStringList& args);
+
+// Dark window title bar on Windows 10/11; no-op elsewhere.
+void useDarkTitleBar(void* nativeWindowHandle);
+
+} // namespace SystemInfo

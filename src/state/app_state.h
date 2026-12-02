@@ -32,9 +32,19 @@ public:
     qint64 scanDurationMs() const { return m_scanDurationMs; }
     qint64 scanStartTime() const { return m_scanStartTime; }
 
+    // Display name of the scan target: "Local Disk (C:)" or a folder name.
+    QString targetLabel() const { return m_targetLabel; }
+    SizeMode sizeMode() const { return m_sizeMode; }
+    // Counted once when a scan completes.
+    qint64 fileCount() const { return m_fileCount; }
+    int skippedFolders() const { return m_skippedFolders; }
+
 public slots:
     void startScan(const QString& path);
     void cancelScan();
+    // Leave the results and go back to the drive list.
+    void resetToIdle();
+    void setSizeMode(SizeMode mode);
     void setChartType(ChartType type);
     void setLanguage(const QString& lang);
     void selectNode(NodeIndex idx);
@@ -65,6 +75,10 @@ private:
     QString m_scanError;
     QString m_jobId;
     QString m_targetPath;
+    QString m_targetLabel;
+    SizeMode m_sizeMode = SizeMode::OnDisk;
+    qint64 m_fileCount = 0;
+    int m_skippedFolders = 0;
     ScanProgress m_progress;
     qint64 m_scanStartTime = 0;
     qint64 m_scanDurationMs = 0;

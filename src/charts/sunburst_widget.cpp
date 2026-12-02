@@ -1,654 +1,560 @@
 #include "sunburst_widget.h"
 #include "chart_colors.h"
 #include "i18n/strings.h"
+#include "widgets/theme.h"
 #include <QPainter>
 #include <QMouseEvent>
 #include <QContextMenuEvent>
-#include <QMenu>
-#include <QStack>
-#include <QToolTip>
+#include <QImage>
 #include <cmath>
 #include <algorithm>
 
-static const int MaxDepth = 6;
-static const double Pi = 3.14159265358979323846;
+namespace {
 
-SunburstWidget::SunburstWidget(QWidget* parent)
-    : QWidget(parent)
-{
+constexpr double Pi = 3.14159265358979323846;
+
+// Geometry in the design's 600x600 view box; scaled to the widget.
+constexpr double ViewBox = 600.0;
+constexpr double CenterRadius = 106.0;
+constexpr int RingCount = 3;
+constexpr double Rings[RingCount][2] = {{114, 176}, {180, 234}, {238, 278}};
+constexpr double CornerRadius = 6.0;
+constexpr double SmallItemThreshold = 0.003;
+
+const QColor White(255, 255, 255);
+
+QPointF polar(QPointF c, double r, double a) {
+    // a: 0 = 12 o'clock, clockwise (screen y grows downward).
+    const double t = a - Pi / 2.0;
+    return {c.x() + r * std::cos(t), c.y() + r * std::sin(t)};
+}
+
+void arcTo(QPainterPath& path, QPointF c, double r, double from, double to) {
+    const QRectF rect(c.x() - r, c.y() - r, 2 * r, 2 * r);
+    path.arcTo(rect, -(from - Pi / 2.0) * 180.0 / Pi, -(to - from) * 180.0 / Pi);
+}
+
+QColor brighten(const QColor& c, double f) {
+    return QColor::fromRgbF(std::min(1.0, c.redF() * f), std::min(1.0, c.greenF() * f),
+                            std::min(1.0, c.blueF() * f));
+}
+
+// Top light, Screen mode (picked on the design canvas: light 50%, shadow 75%).
+constexpr double LightAmount = 0.5;
+constexpr double ShadowAmount = 0.75;
+constexpr double LightSpan = 280.0;   // gradient runs from y-280 to y+280 (view box units)
+
+// The color screened over itself, `s` of the way: lighter, same hue.
+QColor screenLit(const QColor& c, double s) {
+    auto ch = [s](double n) { return n + s * ((1 - (1 - n) * (1 - n)) - n); };
+    return QColor::fromRgbF(ch(c.redF()), ch(c.greenF()), ch(c.blueF()));
+}
+
+// The color multiplied by itself and dimmed, `sh` of the way: darker, same hue.
+QColor screenShade(const QColor& c, double sh) {
+    auto ch = [sh](double n) { return n * (1 - sh * (1 - n)) * (1 - 0.4 * sh); };
+    return QColor::fromRgbF(ch(c.redF()), ch(c.greenF()), ch(c.blueF()));
+}
+
+QBrush stripeBrush(const QColor& base, const QColor& stripe, double period, double stripeWidth) {
+    // Drawn at 4x and scaled down so the 45-degree stripes stay smooth.
+    const int k = 4;
+    const int n = static_cast<int>(std::lround(period * k));
+    QImage img(n, n, QImage::Format_ARGB32_Premultiplied);
+    img.fill(base);
+    QPainter p(&img);
+    p.fillRect(QRectF(0, 0, stripeWidth * k, n), stripe);
+    p.end();
+    QBrush brush(img);
+    QTransform t;
+    t.rotate(45);
+    t.scale(1.0 / k, 1.0 / k);
+    brush.setTransform(t);
+    return brush;
+}
+
+const QBrush& freeBrush() {
+    static const QBrush b = stripeBrush(QColor(0x13, 0x18, 0x22), QColor(0x24, 0x2C, 0x3C), 7, 2.5);
+    return b;
+}
+
+const QBrush& inaccessibleBrush() {
+    static const QBrush b = stripeBrush(QColor(0xF5, 0xB8, 0x68), QColor(0xB9, 0x80, 0x2F), 9, 4);
+    return b;
+}
+
+QColor folderColor(int depth, int siblingIndex) {
+    QColor c = keyColor(ColorKey::Folder);
+    if (depth == 1) c = Theme::blend(c, Theme::Window, 0.22);
+    else if (depth >= 3) c = Theme::blend(c, White, 0.12);
+    if (siblingIndex % 2 == 1) c = Theme::blend(c, Theme::Window, 0.16);
+    return c;
+}
+
+bool isSpecial(ScanNodeKind k) {
+    return k == ScanNodeKind::FreeSpace || k == ScanNodeKind::Inaccessible;
+}
+
+} // namespace
+
+SunburstWidget::SunburstWidget(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
-    m_hoverTimer.start();
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
 void SunburstWidget::setData(ScanTree* tree, NodeIndex root,
-                             const QSet<NodeIndex>& expandedSmallGroups) {
-    qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
-    bool changed = (m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
-                    || m_expandedSmallGroups != expandedSmallGroups);
+                             const QSet<NodeIndex>& expandedSmallGroups, SizeMode mode) {
+    const qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
+    const qint64 rootLogical = (tree && root != NoNode) ? tree->logicalSize(root) : -1;
+    const bool changed = m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
+                         || m_rootLogicalSize != rootLogical || m_mode != mode
+                         || m_expandedSmallGroups != expandedSmallGroups;
+    if (!changed) return;
     m_tree = tree;
     m_rootIdx = root;
     m_rootSize = rootSize;
+    m_rootLogicalSize = rootLogical;
+    m_mode = mode;
     m_expandedSmallGroups = expandedSmallGroups;
-    if (changed) {
-        buildSegments();
-        invalidateCache();
-        m_hoveredIndex = -1;
-        update();
-    }
-}
-
-void SunburstWidget::invalidateCache() {
+    m_hoveredIndex = -1;
+    m_menuIndex = -1;
+    buildSegments();
     m_cacheValid = false;
-    m_hitPaths.clear();
+    update();
+    emit hoverChanged();
+    emit legendChanged();
 }
 
-double SunburstWidget::getInnerRadius(int depth, double maxRadius) const {
-    if (depth == 0) return 0;
-    static const double radii[] = {0.0, 0.25, 0.45, 0.61, 0.75, 0.86, 0.94};
-    if (depth < 7) return radii[depth] * maxRadius;
-    return 0.94 * maxRadius;
+void SunburstWidget::setRootLabel(const QString& label) {
+    if (m_rootLabel == label) return;
+    m_rootLabel = label;
+    update();
 }
 
-double SunburstWidget::getOuterRadius(int depth, double maxRadius) const {
-    static const double radii[] = {0.25, 0.45, 0.61, 0.75, 0.86, 0.94, 1.0};
-    if (depth < 7) return radii[depth] * maxRadius;
-    return maxRadius;
+qint64 SunburstWidget::value(const ArcSegment& seg) const {
+    return m_mode == SizeMode::OnDisk ? seg.size : seg.logicalSize;
 }
+
+const ArcSegment* SunburstWidget::segment(int index) const {
+    return (index >= 0 && index < m_segments.size()) ? &m_segments[index] : nullptr;
+}
+
+const ArcSegment* SunburstWidget::hoveredSegment() const {
+    return segment(m_menuIndex >= 0 ? m_menuIndex : m_hoveredIndex);
+}
+
+void SunburstWidget::setMenuSegment(int index) {
+    m_menuIndex = index;
+    if (index < 0) {
+        // The pointer has usually moved off while the menu was open.
+        const QPoint local = mapFromGlobal(QCursor::pos());
+        m_hoveredIndex = rect().contains(local) ? hitTest(local) : -1;
+    }
+    update();
+    emit hoverChanged();
+}
+
+// --- Building ---
 
 void SunburstWidget::buildSegments() {
     m_segments.clear();
-    if (!m_tree || m_rootIdx == NoNode || m_tree->size(m_rootIdx) == 0) return;
+    m_legendKeys.clear();
+    if (!m_tree || m_rootIdx == NoNode) return;
 
-    qint64 rootSize = m_tree->size(m_rootIdx);
+    const QString rootName = m_tree->name(m_rootIdx);
+    const ScanNodeKind rootKind = m_tree->kind(m_rootIdx);
+    ArcSegment center;
+    center.startAngle = 0;
+    center.sweepAngle = 2 * Pi;
+    center.depth = 0;
+    center.name = rootName;
+    center.nodeIndex = m_rootIdx;
+    center.kind = rootKind;
+    center.size = m_tree->size(m_rootIdx);
+    center.logicalSize = m_tree->logicalSize(m_rootIdx);
+    center.key = colorKey(rootKind, rootName);
+    center.color = keyColor(center.key);
+    m_segments.append(center);
 
-    struct StackItem {
-        NodeIndex idx;
-        int depth;
-        double startAngle;
-        double availableAngle;
-    };
+    const qint64 rootValue = nodeValue(*m_tree, m_rootIdx, m_mode);
+    if (rootValue > 0)
+        addChildren(m_rootIdx, 0, 1, 0.0, 2 * Pi, rootValue);
 
-    QStack<StackItem> stack;
-    stack.push({m_rootIdx, 0, 0.0, 2.0 * Pi});
-
-    while (!stack.isEmpty()) {
-        auto item = stack.pop();
-        NodeIndex idx = item.idx;
-        int depth = item.depth;
-
-        if (m_tree->size(idx) == 0) continue;
-
-        QString nodeName = m_tree->name(idx);
-        ScanNodeKind nodeKind = m_tree->kind(idx);
-
-        // Add arc for this node (skip root at depth 0 - it's the center)
-        if (depth > 0) {
-            m_segments.append({
-                item.startAngle, item.availableAngle, depth,
-                displayName(nodeName, nodeKind), idx, nodeKind, m_tree->size(idx),
-                m_tree->logicalSize(idx),
-                getCategoryColor(nodeKind, nodeName, depth),
-                false, NoNode
-            });
-        }
-
-        // Process children
-        if (m_tree->childCount(idx) > 0 && depth < MaxDepth) {
-            bool isExpanded = m_expandedSmallGroups.contains(idx);
-            double effectiveThreshold = isExpanded ? 0.0 : 0.003;
-
-            auto grouped = groupSmallItems(*m_tree, idx, rootSize, effectiveThreshold);
-
-            // Sort significant children by size descending
-            std::sort(grouped.significant.begin(), grouped.significant.end(),
-                      [this](NodeIndex a, NodeIndex b) { return m_tree->size(a) > m_tree->size(b); });
-
-            double childStartAngle = item.startAngle;
-            QVector<StackItem> allChildren;
-
-            for (NodeIndex childIdx : grouped.significant) {
-                if (m_tree->size(childIdx) == 0) continue;
-                double fraction = static_cast<double>(m_tree->size(childIdx)) / m_tree->size(idx);
-                double childAngle = fraction * item.availableAngle;
-                allChildren.append({childIdx, depth + 1, childStartAngle, childAngle});
-                childStartAngle += childAngle;
-            }
-
-            // Add small group pseudo-segment
-            if (grouped.hasSmallGroup && grouped.smallGroup.size > 0) {
-                double fraction = static_cast<double>(grouped.smallGroup.size) / m_tree->size(idx);
-                double childAngle = fraction * item.availableAngle;
-                m_segments.append({
-                    childStartAngle, childAngle, depth + 1,
-                    grouped.smallGroup.name,
-                    NoNode,  // no real node
-                    grouped.smallGroup.kind,
-                    grouped.smallGroup.size,
-                    grouped.smallGroup.logicalSize,
-                    QColor(0x88, 0x88, 0x88),
-                    true, idx  // parent for toggle
-                });
-            }
-
-            // Push children in reverse order (stack is LIFO)
-            for (int i = allChildren.size() - 1; i >= 0; --i)
-                stack.push(allChildren[i]);
-        }
-    }
-
-    // Insert center circle for root at position 0
-    QString rootName = m_tree->name(m_rootIdx);
-    ScanNodeKind rootKind = m_tree->kind(m_rootIdx);
-    m_segments.prepend({
-        0.0, 2.0 * Pi, 0,
-        displayName(rootName, rootKind), m_rootIdx, rootKind, m_tree->size(m_rootIdx),
-        m_tree->logicalSize(m_rootIdx),
-        getCategoryColor(rootKind, rootName, 0),
-        false, NoNode
-    });
+    bool seen[static_cast<int>(ColorKey::Count)] = {};
+    for (int i = 1; i < m_segments.size(); ++i)
+        seen[static_cast<int>(m_segments[i].key)] = true;
+    for (int k = 0; k < static_cast<int>(ColorKey::Count); ++k)
+        if (seen[k]) m_legendKeys.append(static_cast<ColorKey>(k));
 }
 
-void SunburstWidget::buildHitPaths() {
-    m_hitPaths.clear();
-    QPointF center(width() / 2.0, height() / 2.0);
-    double maxRadius = std::min(width(), height()) / 2.0 - 2;
+void SunburstWidget::addChildren(NodeIndex idx, int parentSeg, int depth, double a0,
+                                 double sweep, qint64 referenceSize) {
+    if (depth > RingCount || m_tree->childCount(idx) == 0) return;
 
-    for (int i = 0; i < m_segments.size(); ++i) {
-        const auto& seg = m_segments[i];
-        double innerR = getInnerRadius(seg.depth, maxRadius);
-        double outerR = getOuterRadius(seg.depth, maxRadius);
+    const double threshold = m_expandedSmallGroups.contains(idx) ? 0.0 : SmallItemThreshold;
+    GroupResult grouped = groupSmallItems(*m_tree, idx, referenceSize, threshold, m_mode);
 
-        if (seg.depth == 0) {
-            QPainterPath path;
-            path.addEllipse(center, outerR, outerR);
-            m_hitPaths.append(path);
-        } else {
-            double startAngle = seg.startAngle - Pi / 2.0;
-            QPainterPath path;
-            // Outer arc
-            QRectF outerRect(center.x() - outerR, center.y() - outerR, outerR * 2, outerR * 2);
-            path.arcMoveTo(outerRect, -startAngle * 180.0 / Pi);
-            path.arcTo(outerRect, -startAngle * 180.0 / Pi, -seg.sweepAngle * 180.0 / Pi);
+    // Free space and [Inaccessible] lead, the rest goes largest first.
+    std::sort(grouped.significant.begin(), grouped.significant.end(),
+              [this](NodeIndex a, NodeIndex b) {
+                  const bool sa = isSpecial(m_tree->kind(a)), sb = isSpecial(m_tree->kind(b));
+                  if (sa != sb) return sa;
+                  return nodeValue(*m_tree, a, m_mode) > nodeValue(*m_tree, b, m_mode);
+              });
 
-            // Line to inner ring
-            double endAngle = startAngle + seg.sweepAngle;
-            path.lineTo(center.x() + innerR * std::cos(endAngle),
-                        center.y() + innerR * std::sin(endAngle));
+    // In logical mode children can add up to more than the folder (the drive
+    // root is its capacity), so share out the larger of the two.
+    qint64 total = 0;
+    for (NodeIndex c : grouped.significant) total += std::max<qint64>(0, nodeValue(*m_tree, c, m_mode));
+    if (grouped.hasSmallGroup)
+        total += m_mode == SizeMode::OnDisk ? grouped.smallGroup.size : grouped.smallGroup.logicalSize;
+    const double denom = static_cast<double>(std::max(total, nodeValue(*m_tree, idx, m_mode)));
+    if (denom <= 0) return;
 
-            // Inner arc (reverse)
-            QRectF innerRect(center.x() - innerR, center.y() - innerR, innerR * 2, innerR * 2);
-            path.arcTo(innerRect, -endAngle * 180.0 / Pi, seg.sweepAngle * 180.0 / Pi);
+    double a = a0;
+    int folderIndex = 0;
+    for (NodeIndex c : grouped.significant) {
+        const qint64 v = nodeValue(*m_tree, c, m_mode);
+        if (v <= 0) continue;
+        const double sw = v / denom * sweep;
 
-            path.closeSubpath();
-            m_hitPaths.append(path);
+        ArcSegment seg;
+        seg.startAngle = a;
+        seg.sweepAngle = sw;
+        seg.depth = depth;
+        seg.name = m_tree->name(c);
+        seg.nodeIndex = c;
+        seg.kind = m_tree->kind(c);
+        seg.size = m_tree->size(c);
+        seg.logicalSize = m_tree->logicalSize(c);
+        seg.key = colorKey(seg.kind, seg.name);
+        seg.color = seg.key == ColorKey::Folder ? folderColor(depth, folderIndex++) : keyColor(seg.key);
+        seg.parentSeg = parentSeg;
+        seg.canOpen = seg.kind == ScanNodeKind::Directory && m_tree->childCount(c) > 0;
+        m_segments.append(seg);
+        const int segIndex = m_segments.size() - 1;
+
+        if (seg.kind == ScanNodeKind::Directory)
+            addChildren(c, segIndex, depth + 1, a, sw, referenceSize);
+        a += sw;
+    }
+
+    if (grouped.hasSmallGroup) {
+        const qint64 v = m_mode == SizeMode::OnDisk ? grouped.smallGroup.size
+                                                    : grouped.smallGroup.logicalSize;
+        if (v > 0) {
+            ArcSegment seg;
+            seg.startAngle = a;
+            seg.sweepAngle = v / denom * sweep;
+            seg.depth = depth;
+            seg.name = grouped.smallGroup.name;
+            seg.kind = ScanNodeKind::File;
+            seg.size = grouped.smallGroup.size;
+            seg.logicalSize = grouped.smallGroup.logicalSize;
+            seg.key = ColorKey::Other;
+            seg.color = keyColor(ColorKey::Other);
+            seg.isSmallGroup = true;
+            seg.smallGroupParent = idx;
+            seg.parentSeg = parentSeg;
+            m_segments.append(seg);
         }
     }
-    m_lastSize = size();
+}
+
+// --- Geometry ---
+
+double SunburstWidget::scale() const {
+    return std::min(width(), height()) / ViewBox;
+}
+
+QPointF SunburstWidget::chartCenter() const {
+    return {width() / 2.0, height() / 2.0};
+}
+
+QPainterPath SunburstWidget::segmentPath(const ArcSegment& seg, QPointF c, double s) const {
+    const double r0 = Rings[seg.depth - 1][0] * s;
+    const double r1 = Rings[seg.depth - 1][1] * s;
+    const double pad = seg.sweepAngle > 0.02 ? 0.002 : 0.0;
+    double a0 = seg.startAngle + pad;
+    double a1 = seg.startAngle + seg.sweepAngle - pad;
+    if (a1 - a0 >= 2 * Pi - 1e-4) a1 = a0 + 2 * Pi - 1e-4;
+
+    QPainterPath path;
+    const double cr = std::min({CornerRadius * s, (r1 - r0) / 2.0, (a1 - a0) * r0 / 2.0});
+    if (cr < 1.0) {
+        path.moveTo(polar(c, r1, a0));
+        arcTo(path, c, r1, a0, a1);
+        path.lineTo(polar(c, r0, a1));
+        arcTo(path, c, r0, a1, a0);
+        path.closeSubpath();
+        return path;
+    }
+    const double d1 = cr / r1, d0 = cr / r0;
+    path.moveTo(polar(c, r1, a0 + d1));
+    arcTo(path, c, r1, a0 + d1, a1 - d1);
+    path.quadTo(polar(c, r1, a1), polar(c, r1 - cr, a1));
+    path.lineTo(polar(c, r0 + cr, a1));
+    path.quadTo(polar(c, r0, a1), polar(c, r0, a1 - d0));
+    arcTo(path, c, r0, a1 - d0, a0 + d0);
+    path.quadTo(polar(c, r0, a0), polar(c, r0 + cr, a0));
+    path.lineTo(polar(c, r1 - cr, a0));
+    path.quadTo(polar(c, r1, a0), polar(c, r1, a0 + d1));
+    path.closeSubpath();
+    return path;
 }
 
 int SunburstWidget::hitTest(const QPointF& pos) const {
-    // Reverse order: deeper segments on top
-    for (int i = m_hitPaths.size() - 1; i >= 0; --i) {
-        if (m_hitPaths[i].contains(pos))
+    if (m_segments.isEmpty()) return -1;
+    const QPointF c = chartCenter();
+    const double s = scale();
+    if (s <= 0) return -1;
+    const double dx = pos.x() - c.x(), dy = pos.y() - c.y();
+    const double r = std::hypot(dx, dy) / s;
+    if (r <= CenterRadius) return 0;
+
+    int depth = 0;
+    for (int i = 0; i < RingCount; ++i) {
+        if (r >= Rings[i][0] - 2 && r <= Rings[i][1] + 2) {
+            depth = i + 1;
+            break;
+        }
+    }
+    if (depth == 0) return -1;
+
+    double a = std::atan2(dy, dx) + Pi / 2.0;
+    if (a < 0) a += 2 * Pi;
+    if (a >= 2 * Pi) a -= 2 * Pi;
+    for (int i = 1; i < m_segments.size(); ++i) {
+        const auto& seg = m_segments[i];
+        if (seg.depth == depth && a >= seg.startAngle && a < seg.startAngle + seg.sweepAngle)
             return i;
     }
     return -1;
 }
 
-QPainterPath SunburstWidget::buildArcPath(QPointF center, double innerR, double outerR,
-                                           double startAngle, double sweepAngle) const {
-    QPainterPath path;
-    double thickness = outerR - innerR;
-    const double fixedRadius = 5.0;
-    double arcLenOuter = outerR * std::abs(sweepAngle);
-    double cr = std::min(fixedRadius, std::min(thickness * 0.4, arcLenOuter * 0.25));
-
-    if (cr < 1.0 || sweepAngle < 0.02) {
-        // Simple path without rounding
-        QRectF outerRect(center.x() - outerR, center.y() - outerR, outerR * 2, outerR * 2);
-        path.arcMoveTo(outerRect, -startAngle * 180.0 / Pi);
-        path.arcTo(outerRect, -startAngle * 180.0 / Pi, -sweepAngle * 180.0 / Pi);
-
-        double endAngle = startAngle + sweepAngle;
-        path.lineTo(center.x() + innerR * std::cos(endAngle),
-                    center.y() + innerR * std::sin(endAngle));
-
-        QRectF innerRect(center.x() - innerR, center.y() - innerR, innerR * 2, innerR * 2);
-        path.arcTo(innerRect, -endAngle * 180.0 / Pi, sweepAngle * 180.0 / Pi);
-        path.closeSubpath();
-        return path;
-    }
-
-    // Rounded corners
-    double cornerAngleOuter = cr / outerR;
-    double cornerAngleInner = cr / innerR;
-    double endAngle = startAngle + sweepAngle;
-
-    double outerStart = startAngle + cornerAngleOuter;
-    double outerEnd = endAngle - cornerAngleOuter;
-    double innerEnd = endAngle - cornerAngleInner;
-
-    // Outer-start corner
-    path.moveTo(center.x() + (outerR - cr) * std::cos(startAngle),
-                center.y() + (outerR - cr) * std::sin(startAngle));
-
-    // Arc to outer ring
-    QPointF outerStartPt(center.x() + outerR * std::cos(outerStart),
-                         center.y() + outerR * std::sin(outerStart));
-    path.quadTo(center.x() + outerR * std::cos(startAngle),
-                center.y() + outerR * std::sin(startAngle),
-                outerStartPt.x(), outerStartPt.y());
-
-    // Outer arc
-    QRectF outerRect(center.x() - outerR, center.y() - outerR, outerR * 2, outerR * 2);
-    path.arcTo(outerRect, -outerStart * 180.0 / Pi, -(outerEnd - outerStart) * 180.0 / Pi);
-
-    // Outer-end corner
-    QPointF outerEndRadial(center.x() + (outerR - cr) * std::cos(endAngle),
-                           center.y() + (outerR - cr) * std::sin(endAngle));
-    path.quadTo(center.x() + outerR * std::cos(endAngle),
-                center.y() + outerR * std::sin(endAngle),
-                outerEndRadial.x(), outerEndRadial.y());
-
-    // Radial line to inner ring
-    path.lineTo(center.x() + (innerR + cr) * std::cos(endAngle),
-                center.y() + (innerR + cr) * std::sin(endAngle));
-
-    // Inner-end corner
-    QPointF innerEndPt(center.x() + innerR * std::cos(innerEnd),
-                       center.y() + innerR * std::sin(innerEnd));
-    path.quadTo(center.x() + innerR * std::cos(endAngle),
-                center.y() + innerR * std::sin(endAngle),
-                innerEndPt.x(), innerEndPt.y());
-
-    // Inner arc (reverse)
-    double innerStart = startAngle + cornerAngleInner;
-    QRectF innerRect(center.x() - innerR, center.y() - innerR, innerR * 2, innerR * 2);
-    path.arcTo(innerRect, -innerEnd * 180.0 / Pi, (innerEnd - innerStart) * 180.0 / Pi);
-
-    // Inner-start corner
-    QPointF innerStartRadial(center.x() + (innerR + cr) * std::cos(startAngle),
-                             center.y() + (innerR + cr) * std::sin(startAngle));
-    path.quadTo(center.x() + innerR * std::cos(startAngle),
-                center.y() + innerR * std::sin(startAngle),
-                innerStartRadial.x(), innerStartRadial.y());
-
-    path.closeSubpath();
-    return path;
+bool SunburstWidget::isRelated(int index, int hovered) const {
+    if (index == hovered) return true;
+    // Ancestor of the hovered segment?
+    for (int p = m_segments[hovered].parentSeg; p > 0; p = m_segments[p].parentSeg)
+        if (p == index) return true;
+    // Descendant of it?
+    for (int p = m_segments[index].parentSeg; p > 0; p = m_segments[p].parentSeg)
+        if (p == hovered) return true;
+    return false;
 }
 
-void SunburstWidget::drawLabel(QPainter& painter, QPointF center, const ArcSegment& seg,
-                                double innerR, double outerR, double /*maxRadius*/) const {
-    double midR = (innerR + outerR) / 2.0;
-    double thickness = outerR - innerR;
+// --- Painting ---
 
-    // Font size scales with ring thickness
-    double fontSize = std::clamp(thickness * 0.55, 7.0, 13.0);
-    QFont font = painter.font();
-    font.setPixelSize(static_cast<int>(fontSize));
-    painter.setFont(font);
+void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s,
+                                  bool lit) const {
+    const QPainterPath path = segmentPath(seg, c, s);
 
-    const double padding = 5.0;
-    double availableArcLen = midR * seg.sweepAngle - padding * 2;
-    if (availableArcLen <= 0) return;
-
-    // Check text height fits
-    QFontMetricsF fm(font);
-    if (fm.height() > thickness - padding * 2) return;
-
-    // Measure characters
-    const QString& fullName = seg.name;
-    QVector<QPair<QChar, double>> charWidths;
-    double totalWidth = 0;
-    bool truncated = false;
-
-    for (int i = 0; i < fullName.length(); ++i) {
-        double cw = fm.horizontalAdvance(fullName[i]);
-        if (totalWidth + cw > availableArcLen) {
-            if (charWidths.size() >= 2)
-                truncated = true;
-            break;
-        }
-        charWidths.append({fullName[i], cw});
-        totalWidth += cw;
-    }
-
-    if (charWidths.isEmpty()) return;
-    if (charWidths.size() < 2 && fullName.length() > 1) return;
-
-    // Add ".." if truncated
-    if (truncated) {
-        double dotW = fm.horizontalAdvance('.');
-        for (int d = 0; d < 2; ++d) {
-            if (totalWidth + dotW <= availableArcLen) {
-                charWidths.append({'.', dotW});
-                totalWidth += dotW;
-            }
-        }
-    }
-
-    // Determine direction (flip for bottom half)
-    double midCanvasAngle = seg.startAngle + seg.sweepAngle / 2.0 - Pi / 2.0;
-    double normMid = std::fmod(midCanvasAngle, 2.0 * Pi);
-    if (normMid < 0) normMid += 2.0 * Pi;
-    bool flipped = (normMid > 0 && normMid < Pi);
-
-    double textAngle = totalWidth / midR;
-    double centerAngle = seg.startAngle - Pi / 2.0 + seg.sweepAngle / 2.0;
-
-    painter.save();
-    painter.setPen(Qt::white);
-
-    if (flipped) {
-        double currentAngle = centerAngle + textAngle / 2.0;
-        for (int i = 0; i < charWidths.size(); ++i) {
-            double cw = charWidths[i].second;
-            double charAngle = cw / midR;
-            currentAngle -= charAngle / 2.0;
-
-            painter.save();
-            painter.translate(center.x() + midR * std::cos(currentAngle),
-                              center.y() + midR * std::sin(currentAngle));
-            painter.rotate((currentAngle + Pi / 2.0 + Pi) * 180.0 / Pi);
-            painter.drawText(QRectF(-cw / 2.0, -fm.height() / 2.0, cw, fm.height()),
-                             Qt::AlignCenter, QString(charWidths[i].first));
-            painter.restore();
-
-            currentAngle -= charAngle / 2.0;
-        }
+    QBrush brush;
+    if (seg.kind == ScanNodeKind::FreeSpace) {
+        brush = freeBrush();
+    } else if (seg.kind == ScanNodeKind::Inaccessible) {
+        brush = inaccessibleBrush();
     } else {
-        double currentAngle = centerAngle - textAngle / 2.0;
-        for (int i = 0; i < charWidths.size(); ++i) {
-            double cw = charWidths[i].second;
-            double charAngle = cw / midR;
-            currentAngle += charAngle / 2.0;
-
-            painter.save();
-            painter.translate(center.x() + midR * std::cos(currentAngle),
-                              center.y() + midR * std::sin(currentAngle));
-            painter.rotate((currentAngle + Pi / 2.0) * 180.0 / Pi);
-            painter.drawText(QRectF(-cw / 2.0, -fm.height() / 2.0, cw, fm.height()),
-                             Qt::AlignCenter, QString(charWidths[i].first));
-            painter.restore();
-
-            currentAngle += charAngle / 2.0;
-        }
+        // One light from above across the whole chart: the color screened over
+        // itself at the top, its own color across the middle, multiplied by
+        // itself at the bottom. Hue is kept throughout.
+        QColor base = lit ? brighten(seg.color, 1.18) : seg.color;
+        QLinearGradient g(QPointF(c.x(), c.y() - LightSpan * s), QPointF(c.x(), c.y() + LightSpan * s));
+        g.setColorAt(0.0, screenLit(base, LightAmount));
+        g.setColorAt(0.5, base);
+        g.setColorAt(1.0, screenShade(base, ShadowAmount));
+        brush = QBrush(g);
     }
 
-    painter.restore();
-}
-
-void SunburstWidget::drawCenterLabel(QPainter& painter, QPointF center,
-                                      const ArcSegment& seg, double outerR) const {
-    double availW = outerR * 2.0 * 0.85;
-    if (availW < 20) return;
-
-    QString sizeText = formatSize(seg.size);
-
-    painter.save();
-    painter.setPen(Qt::white);
-
-    QFont nameFont = painter.font();
-    nameFont.setPixelSize(std::clamp(static_cast<int>(outerR * 0.18), 9, 16));
-    nameFont.setBold(true);
-    QFontMetricsF nameFm(nameFont);
-    QString name = nameFm.elidedText(seg.name, Qt::ElideMiddle, availW);
-
-    QFont sizeFont = painter.font();
-    sizeFont.setPixelSize(std::clamp(static_cast<int>(outerR * 0.16), 8, 14));
-    QFontMetricsF sizeFm(sizeFont);
-
-    double nameH = nameFm.height();
-    double sizeH = sizeFm.height();
-    double totalH = nameH + sizeH;
-    double topY = center.y() - totalH / 2.0;
-
-    painter.setFont(nameFont);
-    painter.drawText(QRectF(center.x() - availW / 2.0, topY, availW, nameH),
-                     Qt::AlignCenter, name);
-
-    painter.setFont(sizeFont);
-    painter.drawText(QRectF(center.x() - availW / 2.0, topY + nameH, availW, sizeH),
-                     Qt::AlignCenter, sizeText);
-
-    painter.restore();
-}
-
-void SunburstWidget::paintBase(QPainter& painter, const QSize& sz) {
-    QPointF center(sz.width() / 2.0, sz.height() / 2.0);
-    double maxRadius = std::min(sz.width(), sz.height()) / 2.0 - 2;
-
-    QColor borderColor = palette().color(QPalette::Window);
-    QPen borderPen(borderColor, 1);
-
-    for (int i = 0; i < m_segments.size(); ++i) {
-        const auto& seg = m_segments[i];
-        double innerR = getInnerRadius(seg.depth, maxRadius);
-        double outerR = getOuterRadius(seg.depth, maxRadius);
-
-        if (seg.depth == 0) {
-            painter.setBrush(seg.color);
-            painter.setPen(borderPen);
-            painter.drawEllipse(center, outerR, outerR);
-            drawCenterLabel(painter, center, seg, outerR);
-        } else {
-            double startAngle = seg.startAngle - Pi / 2.0;
-            QPainterPath path = buildArcPath(center, innerR, outerR, startAngle, seg.sweepAngle);
-            painter.setBrush(seg.color);
-            painter.setPen(borderPen);
-            painter.drawPath(path);
-        }
-
-        if (seg.depth > 0) {
-            drawLabel(painter, center, seg, innerR, outerR, maxRadius);
+    if (lit) {
+        // Soft glow around the hovered block.
+        p.setBrush(Qt::NoBrush);
+        for (int i = 3; i >= 1; --i) {
+            p.setPen(QPen(QColor(255, 255, 255, 14 * (4 - i)), (2 + i * 3) * s, Qt::SolidLine,
+                          Qt::RoundCap, Qt::RoundJoin));
+            p.drawPath(path);
         }
     }
+    p.setBrush(brush);
+    p.setPen(QPen(Theme::Window, std::clamp(2.0 * s, 1.2, 3.0)));
+    p.drawPath(path);
+    if (lit && (seg.kind == ScanNodeKind::FreeSpace || seg.kind == ScanNodeKind::Inaccessible)) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 40));
+        p.drawPath(path);
+    }
+}
+
+void SunburstWidget::paintTicks(QPainter& p, QPointF c, double s) const {
+    const QPen minor(QColor(0x22, 0x2A, 0x38), 1.0);
+    const QPen major(QColor(0x3A, 0x44, 0x58), 1.5);
+    for (int i = 0; i < 120; ++i) {
+        const double a = i / 120.0 * 2 * Pi;
+        const bool isMajor = i % 10 == 0;
+        p.setPen(isMajor ? major : minor);
+        p.drawLine(polar(c, 287 * s, a), polar(c, (isMajor ? 298 : 293) * s, a));
+    }
+}
+
+void SunburstWidget::paintCenter(QPainter& p, QPointF c, double s) const {
+    const double R = CenterRadius * s;
+    QRadialGradient g(QPointF(c.x(), c.y() - 0.2 * R), 1.09 * R);
+    g.setColorAt(0, QColor(0x15, 0x1A, 0x25));
+    g.setColorAt(1, QColor(0x0D, 0x11, 0x18));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawEllipse(c, R, R);
+    p.setPen(QPen(QColor(0x1E, 0x25, 0x33), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(c, R - 0.5, R - 0.5);
+
+    if (m_segments.isEmpty()) return;
+    auto& str = Strings::instance();
+    const ArcSegment& root = m_segments[0];
+    const ArcSegment* hov = hoveredSegment();
+    const bool atTop = m_tree && m_rootIdx == m_tree->root();
+
+    QString label, big, sub;
+    if (hov && hov->depth > 0) {
+        const qint64 rv = value(root);
+        const double pct = rv > 0 ? 100.0 * value(*hov) / rv : 0.0;
+        label = hov->name;
+        big = formatSize(value(*hov));
+        sub = str.t("center.percent_of", {{"pct", QString::number(pct, 'f', 1)},
+                                          {"name", atTop && !m_rootLabel.isEmpty() ? m_rootLabel : root.name}});
+    } else if (atTop) {
+        label = m_rootLabel.isEmpty() ? root.name : m_rootLabel;
+        big = formatSize(value(root));
+        qint64 freeBytes = -1;
+        for (NodeIndex ch = m_tree->firstChild(m_rootIdx); ch != NoNode; ch = m_tree->nextSibling(ch))
+            if (m_tree->kind(ch) == ScanNodeKind::FreeSpace) freeBytes = nodeValue(*m_tree, ch, m_mode);
+        if (freeBytes >= 0)
+            sub = str.t("center.used_free", {{"used", formatSize(value(root) - freeBytes)},
+                                             {"free", formatSize(freeBytes)}});
+        else
+            sub = str.t("center.items", {{"count", QString::number(m_tree->childCount(m_rootIdx))}});
+    } else {
+        label = root.name;
+        big = formatSize(value(root));
+        sub = str.t("center.items_up", {{"count", QString::number(m_tree->childCount(m_rootIdx))}});
+    }
+
+    const double fs = std::clamp(s, 0.7, 1.5);
+    QFont fLabel = Theme::font(std::max(9, int(std::lround(12 * fs))));
+    QFont fBig = Theme::font(std::max(18, int(std::lround(32 * fs))), QFont::Bold);
+    fBig.setLetterSpacing(QFont::PercentageSpacing, 97);
+    QFont fSub = fLabel;
+    const QFontMetricsF mL(fLabel), mB(fBig), mS(fSub);
+
+    const double gap = 2 * fs;
+    const double h = mL.height() + mB.height() + mS.height() + 2 * gap;
+    double y = c.y() - h / 2.0;
+    const double wLabel = 160 * s, wSub = 170 * s;
+
+    p.setFont(fLabel);
+    p.setPen(Theme::TextMuted);
+    p.drawText(QRectF(c.x() - wLabel / 2, y, wLabel, mL.height()), Qt::AlignCenter,
+               mL.elidedText(label, Qt::ElideMiddle, wLabel));
+    y += mL.height() + gap;
+    p.setFont(fBig);
+    p.setPen(Theme::TextStrong);
+    p.drawText(QRectF(c.x() - R, y, 2 * R, mB.height()), Qt::AlignCenter, big);
+    y += mB.height() + gap;
+    p.setFont(fSub);
+    p.setPen(Theme::TextFaint);
+    p.drawText(QRectF(c.x() - wSub / 2, y, wSub, mS.height()), Qt::AlignCenter,
+               mS.elidedText(sub, Qt::ElideRight, wSub));
 }
 
 void SunburstWidget::paintEvent(QPaintEvent*) {
-    if (m_segments.isEmpty()) return;
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QPointF c = chartCenter();
+    const double s = scale();
+    if (s <= 0) return;
 
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
+    paintTicks(p, c, s);
 
-    qreal dpr = devicePixelRatioF();
-    QSize nativeSize(static_cast<int>(width() * dpr), static_cast<int>(height() * dpr));
-    if (!m_cacheValid || m_cachedPixmap.size() != nativeSize) {
-        m_cachedPixmap = QPixmap(nativeSize);
-        m_cachedPixmap.setDevicePixelRatio(dpr);
-        m_cachedPixmap.fill(Qt::transparent);
-        QPainter cachePainter(&m_cachedPixmap);
-        cachePainter.setRenderHint(QPainter::Antialiasing);
-        paintBase(cachePainter, size());
+    const qreal dpr = devicePixelRatioF();
+    const QSize native(static_cast<int>(width() * dpr), static_cast<int>(height() * dpr));
+    if (!m_cacheValid || m_cache.size() != native) {
+        m_cache = QPixmap(native);
+        m_cache.setDevicePixelRatio(dpr);
+        m_cache.fill(Qt::transparent);
+        QPainter cp(&m_cache);
+        cp.setRenderHint(QPainter::Antialiasing);
+        for (int i = 1; i < m_segments.size(); ++i)
+            paintSegment(cp, m_segments[i], c, s, false);
         m_cacheValid = true;
     }
 
-    painter.drawPixmap(0, 0, m_cachedPixmap);
-
-    // Draw hover highlight
-    if (m_hoveredIndex >= 0 && m_hoveredIndex < m_segments.size()) {
-        QPointF center(width() / 2.0, height() / 2.0);
-        double maxRadius = std::min(width(), height()) / 2.0 - 2;
-        const auto& seg = m_segments[m_hoveredIndex];
-        double innerR = getInnerRadius(seg.depth, maxRadius);
-        double outerR = getOuterRadius(seg.depth, maxRadius);
-
-        QColor highlight(255, 255, 255, 77);
-        painter.setBrush(highlight);
-        painter.setPen(Qt::NoPen);
-
-        if (seg.depth == 0) {
-            painter.drawEllipse(center, outerR, outerR);
-        } else {
-            double startAngle = seg.startAngle - Pi / 2.0;
-            QPainterPath path = buildArcPath(center, innerR, outerR, startAngle, seg.sweepAngle);
-            painter.drawPath(path);
-        }
+    const int hov = m_menuIndex >= 0 ? m_menuIndex : m_hoveredIndex;
+    if (hov > 0) {
+        // Everything else fades back; the hovered item, its parents and its
+        // contents stay at full strength.
+        p.setOpacity(0.3);
+        p.drawPixmap(0, 0, m_cache);
+        p.setOpacity(1.0);
+        for (int i = 1; i < m_segments.size(); ++i)
+            if (i != hov && isRelated(i, hov))
+                paintSegment(p, m_segments[i], c, s, false);
+        paintSegment(p, m_segments[hov], c, s, true);
+    } else {
+        p.drawPixmap(0, 0, m_cache);
     }
 
-    // Draw tooltip
-    if (m_hoveredIndex >= 0 && !m_tooltipText.isEmpty()) {
-        QFont tooltipFont = font();
-        tooltipFont.setPixelSize(12);
-        painter.setFont(tooltipFont);
-        QFontMetricsF fm(tooltipFont);
+    paintCenter(p, c, s);
+}
 
-        QStringList lines = m_tooltipText.split('\n');
-        double maxW = 0;
-        for (const auto& line : lines)
-            maxW = std::max(maxW, fm.horizontalAdvance(line));
+// --- Input ---
 
-        double tipH = lines.size() * fm.height() + 8;
-        double tipW = maxW + 16;
-        double tx = m_tooltipPos.x() + 16;
-        double ty = m_tooltipPos.y() - 30;
-        if (tx + tipW > width()) tx = m_tooltipPos.x() - tipW - 8;
-        if (ty < 0) ty = m_tooltipPos.y() + 16;
-
-        QRectF tipRect(tx, ty, tipW, tipH);
-        painter.setBrush(QColor(0, 0, 0, 220));
-        painter.setPen(Qt::NoPen);
-        painter.drawRoundedRect(tipRect, 4, 4);
-
-        painter.setPen(Qt::white);
-        double lineY = ty + 4;
-        for (const auto& line : lines) {
-            painter.drawText(QPointF(tx + 8, lineY + fm.ascent()), line);
-            lineY += fm.height();
-        }
-    }
+void SunburstWidget::setHovered(int index) {
+    if (index == m_hoveredIndex) return;
+    m_hoveredIndex = index;
+    const ArcSegment* seg = segment(index);
+    const bool clickable = seg && (seg->depth == 0 ? m_tree && m_rootIdx != m_tree->root()
+                                                   : (seg->canOpen || seg->isSmallGroup));
+    setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    update();
+    emit hoverChanged();
 }
 
 void SunburstWidget::mouseMoveEvent(QMouseEvent* event) {
-    // 60fps throttle
-    if (m_hoverTimer.elapsed() < 16) return;
-    m_hoverTimer.restart();
-
-    if (m_hitPaths.isEmpty() || m_hitPaths.size() != m_segments.size() || m_lastSize != size())
-        buildHitPaths();
-
-    QPointF pos = event->position();
-    int idx = hitTest(pos);
-
-    if (idx != m_hoveredIndex) {
-        m_hoveredIndex = idx;
-        if (idx >= 0) {
-            const auto& seg = m_segments[idx];
-            // Sparse, compressed and small files take a different amount of space
-            // on disk than their size. When the two differ as displayed, show both
-            // the way macOS Finder does: "21.01 GB (207.63 MB on disk)".
-            const QString onDisk = formatSize(seg.size);
-            const QString size = formatSize(seg.logicalSize);
-            m_tooltipText = seg.name + "\n"
-                + (size == onDisk ? onDisk
-                                  : Strings::instance().t("tooltip.size_on_disk",
-                                                          {{"size", size}, {"on_disk", onDisk}}));
-            if (seg.kind == ScanNodeKind::Inaccessible) {
-                m_tooltipText += QString::fromUtf8("\n\u26A0\uFE0F To see these files run the app as administrator");
-            }
-            m_tooltipPos = pos;
-            emit hoverChanged(seg.nodeIndex, formatSize(seg.size));
-        } else {
-            m_tooltipText.clear();
-            emit hoverChanged(NoNode, QString());
-        }
-        update();
-    } else if (idx >= 0) {
-        m_tooltipPos = pos;
-        update();
-    }
+    if (m_menuIndex >= 0) return;
+    setHovered(hitTest(event->position()));
 }
 
 void SunburstWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() != Qt::LeftButton) return;
-
-    if (m_hitPaths.isEmpty() || m_hitPaths.size() != m_segments.size() || m_lastSize != size())
-        buildHitPaths();
-
-    int idx = hitTest(event->position());
+    const int idx = hitTest(event->position());
     if (idx < 0) return;
-
-    const auto& seg = m_segments[idx];
-
-    // Center circle (current directory) navigates up one level
+    const ArcSegment& seg = m_segments[idx];
     if (seg.depth == 0) {
         emit navigateUp();
-        return;
-    }
-
-    if (seg.isSmallGroup) {
+    } else if (seg.isSmallGroup) {
         emit toggleSmallGroup(seg.smallGroupParent);
-        return;
-    }
-
-    if (seg.kind == ScanNodeKind::Directory) {
+    } else if (seg.canOpen) {
         emit navigateInto(seg.nodeIndex);
-    } else {
+    } else if (seg.nodeIndex != NoNode) {
         emit selectNode(seg.nodeIndex);
     }
 }
 
 void SunburstWidget::contextMenuEvent(QContextMenuEvent* event) {
-    if (m_hitPaths.isEmpty() || m_hitPaths.size() != m_segments.size() || m_lastSize != size())
-        buildHitPaths();
-
-    int idx = hitTest(event->pos());
-    if (idx < 0) return;
-
-    const auto& seg = m_segments[idx];
-
-    // No context menu for small groups, free space, or inaccessible
-    if (seg.isSmallGroup) return;
-    if (seg.kind == ScanNodeKind::FreeSpace || seg.kind == ScanNodeKind::Inaccessible) return;
-
-    // Keep segment highlighted while menu is open
+    const int idx = hitTest(event->pos());
+    if (idx <= 0) return;
+    const ArcSegment& seg = m_segments[idx];
+    if (seg.isSmallGroup || isSpecial(seg.kind) || seg.nodeIndex == NoNode) return;
     m_hoveredIndex = idx;
-    m_contextMenuOpen = true;
-    m_tooltipText.clear();
-    update();
-
-    auto& s = Strings::instance();
-    QMenu menu(this);
-
-    QAction* showAction = menu.addAction(s.t("actions.show_in_explorer"));
-    QAction* copyAction = menu.addAction(s.t("actions.copy_path"));
-    menu.addSeparator();
-    QAction* deleteAction = menu.addAction(s.t("actions.delete"));
-    deleteAction->setIcon(QIcon());
-
-    QAction* chosen = menu.exec(event->globalPos());
-    if (chosen == showAction) {
-        emit showInExplorer(seg.nodeIndex);
-    } else if (chosen == copyAction) {
-        emit copyPath(seg.nodeIndex);
-    } else if (chosen == deleteAction) {
-        emit deleteRequested(seg.nodeIndex);
-    }
-
-    // Clear highlight after menu closes
-    m_contextMenuOpen = false;
-    m_hoveredIndex = -1;
-    update();
+    setMenuSegment(idx);
+    emit contextMenuRequested(idx, event->globalPos());
 }
 
 void SunburstWidget::leaveEvent(QEvent*) {
-    if (m_contextMenuOpen) return;
-    if (m_hoveredIndex >= 0) {
-        m_hoveredIndex = -1;
-        m_tooltipText.clear();
-        emit hoverChanged(NoNode, QString());
-        update();
-    }
+    if (m_menuIndex >= 0) return;
+    setHovered(-1);
 }
 
 void SunburstWidget::resizeEvent(QResizeEvent*) {
-    invalidateCache();
-}
-
-void SunburstWidget::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
-        invalidateCache();
-        update();
-    }
-    QWidget::changeEvent(event);
+    m_cacheValid = false;
 }
