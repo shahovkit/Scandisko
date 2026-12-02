@@ -26,7 +26,7 @@ struct ArcSegment {
     bool canOpen = false;     // a folder with contents
 };
 
-// Sunburst of the current folder: three rings around a center disc, colored by
+// Sunburst of the current folder: four rings around a center disc, colored by
 // kind (folders) and file type, as in the design. Clicking a folder opens it,
 // the center goes up, right-click asks for the item menu.
 class SunburstWidget : public QWidget {

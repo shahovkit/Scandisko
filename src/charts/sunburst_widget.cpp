@@ -15,9 +15,9 @@ constexpr double Pi = 3.14159265358979323846;
 
 // Geometry in the design's 600x600 view box; scaled to the widget.
 constexpr double ViewBox = 600.0;
-constexpr double CenterRadius = 106.0;
-constexpr int RingCount = 3;
-constexpr double Rings[RingCount][2] = {{114, 176}, {180, 234}, {238, 278}};
+constexpr double CenterRadius = 102.0;
+constexpr int RingCount = 4;
+constexpr double Rings[RingCount][2] = {{110, 160}, {164, 208}, {212, 246}, {250, 280}};
 constexpr double CornerRadius = 6.0;
 constexpr double SmallItemThreshold = 0.003;
 
@@ -86,7 +86,8 @@ const QBrush& inaccessibleBrush() {
 QColor folderColor(int depth, int siblingIndex) {
     QColor c = keyColor(ColorKey::Folder);
     if (depth == 1) c = Theme::blend(c, Theme::Window, 0.22);
-    else if (depth >= 3) c = Theme::blend(c, White, 0.12);
+    else if (depth == 3) c = Theme::blend(c, White, 0.12);
+    else if (depth >= 4) c = Theme::blend(c, White, 0.22);
     if (siblingIndex % 2 == 1) c = Theme::blend(c, Theme::Window, 0.16);
     return c;
 }
