@@ -67,6 +67,9 @@ void MainWindow::showPageForState() {
     switch (m_state->scanState()) {
     case ScanState::Idle:
     case ScanState::Error:
+        // "New Scan" from the results page starts with no drives picked.
+        if (m_pages->currentWidget() == m_resultsPage)
+            m_drivesPage->clearSelection();
         m_drivesPage->refresh();
         m_pages->setCurrentWidget(m_drivesPage);
         break;

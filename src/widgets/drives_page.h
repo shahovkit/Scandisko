@@ -66,6 +66,9 @@ public:
     // rights on Windows, Full Disk Access on macOS).
     void updateAccessNote();
 
+    // Unpick all drives (used when starting a new scan from the results page).
+    void clearSelection();
+
 signals:
     void settingsRequested();
     void accessFixRequested();   // the note's button: see SystemInfo::accessFix()
@@ -93,4 +96,5 @@ private:
     QLabel* m_selectedLabel;
     QPushButton* m_scanBtn;
     QSet<QString> m_selected;   // root paths of the picked drives
+    bool m_defaultPicked = false; // the default drive is picked only once
 };

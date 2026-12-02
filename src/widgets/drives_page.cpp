@@ -434,19 +434,23 @@ void DrivesPage::refresh() {
         ++i;
     }
 
-    // Keep the picked drives that are still there; else the last scan's drives;
-    // else the first (system) drive.
+    // Keep the picked drives that are still there. The first time the page is
+    // shown with nothing picked, default to the last scan's drives, else the
+    // first (system) drive.
     QStringList kept;
     for (DriveCard* c : m_cards)
         if (m_selected.contains(c->volume().rootPath)) kept << c->volume().rootPath;
-    if (kept.isEmpty()) {
-        for (const QString& target : m_state->targetPaths())
-            for (DriveCard* c : m_cards)
-                if (QDir::cleanPath(c->volume().rootPath) == QDir::cleanPath(QDir::fromNativeSeparators(target)))
-                    kept << c->volume().rootPath;
+    if (!m_defaultPicked) {
+        if (kept.isEmpty()) {
+            for (const QString& target : m_state->targetPaths())
+                for (DriveCard* c : m_cards)
+                    if (QDir::cleanPath(c->volume().rootPath) == QDir::cleanPath(QDir::fromNativeSeparators(target)))
+                        kept << c->volume().rootPath;
+        }
+        if (kept.isEmpty() && !m_cards.isEmpty())
+            kept << m_cards.first()->volume().rootPath;
+        m_defaultPicked = true;
     }
-    if (kept.isEmpty() && !m_cards.isEmpty())
-        kept << m_cards.first()->volume().rootPath;
     m_selected = QSet<QString>(kept.begin(), kept.end());
     updateSelection();
 }
@@ -467,6 +471,12 @@ void DrivesPage::updateAccessNote() {
         break;
     }
     m_accessNote->show();
+}
+
+void DrivesPage::clearSelection() {
+    m_selected.clear();
+    m_defaultPicked = true;
+    updateSelection();
 }
 
 void DrivesPage::toggle(const QString& rootPath) {
