@@ -23,14 +23,21 @@
 #include <windows.h>
 #endif
 
+namespace {
+// The client area is this much taller than it is wide: the results page's
+// toolbar, legend, status bar and spacing. What is left for the chart is then
+// about square, so the circle fills the width.
+constexpr int ExtraHeight = 90;
+}
+
 MainWindow::MainWindow(AppState* state, QWidget* parent)
     : QMainWindow(parent), m_state(state)
 {
     setWindowTitle("Scandisko");
-    // The window keeps a 1:1 client area; maximizing would break the ratio.
+    // The window keeps a fixed client shape; maximizing would break it.
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
-    setMinimumSize(560, 560);
-    resize(760, 760);
+    setMinimumSize(560, 560 + ExtraHeight);
+    resize(760, 760 + ExtraHeight);
 
     m_pages = new QStackedWidget;
     m_drivesPage = new DrivesPage(state);
@@ -114,16 +121,17 @@ void MainWindow::restartAsAdmin() {
         qApp->quit();
 }
 
-int MainWindow::minimumSquareSide() const {
+int MainWindow::minimumClientWidth() const {
     const QSize m = minimumSize().expandedTo(minimumSizeHint());
-    return qMax(m.width(), m.height());
+    return qMax(m.width(), m.height() - ExtraHeight);
 }
 
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
 #ifdef Q_OS_WIN
     auto* msg = static_cast<MSG*>(message);
     if (msg->message == WM_SIZING) {
-        // Constrain the interactive drag rect so the client area stays square.
+        // Constrain the interactive drag rect so the client area keeps its
+        // shape (height = width + ExtraHeight). Physical pixels here.
         auto* r = reinterpret_cast<RECT*>(msg->lParam);
         RECT wr, cr;
         GetWindowRect(msg->hwnd, &wr);
@@ -132,28 +140,30 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         const int frameH = (wr.bottom - wr.top) - (cr.bottom - cr.top);
         const int clientW = (r->right - r->left) - frameW;
         const int clientH = (r->bottom - r->top) - frameH;
+        const qreal dpr = devicePixelRatioF();
+        const int extra = qRound(ExtraHeight * dpr);
 
         const WPARAM edge = msg->wParam;
-        int side;
+        int w;
         if (edge == WMSZ_LEFT || edge == WMSZ_RIGHT)
-            side = clientW;
+            w = clientW;
         else if (edge == WMSZ_TOP || edge == WMSZ_BOTTOM)
-            side = clientH;
+            w = clientH - extra;
         else
-            side = qMax(clientW, clientH);
+            w = qMax(clientW, clientH - extra);
 
-        const int minSide = static_cast<int>(std::ceil(minimumSquareSide() * devicePixelRatioF()));
-        side = qMax(side, minSide);
+        w = qMax(w, static_cast<int>(std::ceil(minimumClientWidth() * dpr)));
+        const int h = w + extra;
 
         if (edge == WMSZ_LEFT || edge == WMSZ_TOPLEFT || edge == WMSZ_BOTTOMLEFT)
-            r->left = r->right - side - frameW;
+            r->left = r->right - w - frameW;
         else
-            r->right = r->left + side + frameW;
+            r->right = r->left + w + frameW;
 
         if (edge == WMSZ_TOP || edge == WMSZ_TOPLEFT || edge == WMSZ_TOPRIGHT)
-            r->top = r->bottom - side - frameH;
+            r->top = r->bottom - h - frameH;
         else
-            r->bottom = r->top + side + frameH;
+            r->bottom = r->top + h + frameH;
 
         *result = TRUE;
         return true;
@@ -165,26 +175,29 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
     // Catch-all for resizes not going through WM_SIZING (other platforms,
-    // programmatic resizes, Aero Snap): snap back to a square.
+    // programmatic resizes, Aero Snap): snap back to the window's shape.
     if (isMaximized() || isFullScreen())
         return;
     const QSize s = event->size();
-    if (s.width() == s.height())
+    // 1px slack: WM_SIZING works in physical pixels and may round either way.
+    if (std::abs(s.height() - s.width() - ExtraHeight) <= 1)
         return;
     // Follow whichever dimension the user changed more; on a tie, shrink to fit.
+    const int fromH = s.height() - ExtraHeight;
     const QSize old = event->oldSize();
-    int side;
+    int w;
     if (!old.isValid())
-        side = qMin(s.width(), s.height());
+        w = qMin(s.width(), fromH);
     else {
         const int dw = std::abs(s.width() - old.width());
         const int dh = std::abs(s.height() - old.height());
-        side = dw > dh ? s.width() : dh > dw ? s.height() : qMin(s.width(), s.height());
+        w = dw > dh ? s.width() : dh > dw ? fromH : qMin(s.width(), fromH);
     }
-    side = qMax(side, minimumSquareSide());
-    QTimer::singleShot(0, this, [this, side]() {
-        if (!isMaximized() && !isFullScreen() && size() != QSize(side, side))
-            resize(side, side);
+    w = qMax(w, minimumClientWidth());
+    const QSize target(w, w + ExtraHeight);
+    QTimer::singleShot(0, this, [this, target]() {
+        if (!isMaximized() && !isFullScreen() && size() != target)
+            resize(target);
     });
 }
 

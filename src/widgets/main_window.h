@@ -19,7 +19,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    int minimumSquareSide() const;
+    int minimumClientWidth() const;
 
     void openSettings();
     void fixAccess();
