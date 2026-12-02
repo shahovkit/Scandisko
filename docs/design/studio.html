@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scandisko — Studio</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #20283a;
+        background: #e8e9e5;
+        font-synthesis: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+      }
+      button {
+        font: inherit;
+      }
+      .window {
+        position: relative;
+        width: min(600px, 100%);
+        height: 560px;
+        max-width: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        background: #fbfaf7;
+        border: 1px solid #d9dcd9;
+        border-radius: 12px;
+        box-shadow:
+          0 12px 34px rgba(27, 36, 48, 0.09),
+          0 2px 5px rgba(27, 36, 48, 0.05);
+      }
+      .topbar {
+        height: 64px;
+        flex: none;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #e5e6e1;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.25px;
+      }
+      .brand-mark {
+        width: 25px;
+        height: 25px;
+        color: #294eaa;
+      }
+      .scan-wrap {
+        position: relative;
+        margin-left: auto;
+      }
+      .scan {
+        height: 33px;
+        padding: 0 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #294eaa;
+        border: 1px solid #294eaa;
+        border-radius: 4px;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .scan:hover {
+        background: #1e408f;
+      }
+      .scan:focus-visible,
+      .folder-row:focus-visible,
+      .sample:focus-visible {
+        outline: 2px solid #5677c3;
+        outline-offset: 2px;
+      }
+      .scan svg {
+        width: 15px;
+        height: 15px;
+      }
+      .menu {
+        position: absolute;
+        z-index: 3;
+        right: 0;
+        top: 40px;
+        width: 222px;
+        padding: 5px;
+        background: #fff;
+        border: 1px solid #d9dedf;
+        border-radius: 5px;
+        box-shadow: 0 8px 20px rgba(29, 37, 48, 0.13);
+      }
+      .menu[hidden] {
+        display: none;
+      }
+      .sample {
+        display: block;
+        width: 100%;
+        padding: 9px 10px;
+        border: 0;
+        border-radius: 3px;
+        background: transparent;
+        text-align: left;
+        color: #26334b;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .sample:hover {
+        background: #edf1f8;
+      }
+      .sample span {
+        display: block;
+        margin-top: 3px;
+        color: #697588;
+      }
+      .content {
+        padding: 0 24px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .hero {
+        height: 161px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #dedfda;
+      }
+      .breadcrumb {
+        color: #707a88;
+        font-size: 12px;
+        margin-bottom: 17px;
+      }
+      .breadcrumb span {
+        padding: 0 6px;
+        color: #aab0b5;
+      }
+      .title {
+        margin: 0;
+        font-size: 22px;
+        line-height: 1;
+        font-weight: 650;
+        letter-spacing: -0.65px;
+      }
+      .total {
+        margin-top: 10px;
+        color: #586577;
+        font-size: 12px;
+      }
+      .total strong {
+        color: #233149;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .sunburst {
+        width: 132px;
+        height: 132px;
+        flex: none;
+        margin-right: 3px;
+      }
+      .sunburst text {
+        font-family: "Segoe UI", Arial, sans-serif;
+        pointer-events: none;
+      }
+      .sunburst path {
+        cursor: pointer;
+        transition: opacity 0.15s;
+      }
+      .sunburst path:focus-visible {
+        outline: none;
+        stroke: #203f90;
+        stroke-width: 2;
+      }
+      .table {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .table-head,
+      .folder-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 76px 73px;
+        column-gap: 16px;
+        align-items: center;
+      }
+      .table-head {
+        height: 38px;
+        flex: none;
+        color: #75808d;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .number {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .rows {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .folder-row {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        border-top: 1px solid #ebebe7;
+        background: transparent;
+        text-align: left;
+        color: #29374b;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .folder-row:hover,
+      .folder-row.selected {
+        background: #eef1f6;
+      }
+      .folder-row.selected {
+        box-shadow: inset 2px 0 #355bb3;
+      }
+      .name {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: 11px;
+        padding-left: 8px;
+        font-weight: 600;
+      }
+      .swatch {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: 2px;
+      }
+      .row-size {
+        font-weight: 600;
+      }
+      .share {
+        color: #6e7a89;
+      }
+      .footer {
+        height: 34px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #77828c;
+        font-size: 11px;
+      }
+      .footer .fixture {
+        color: #87919a;
+      }
+      @media (max-width: 500px) {
+        body {
+          padding: 8px;
+        }
+        .topbar,
+        .content {
+          padding-left: 17px;
+          padding-right: 17px;
+        }
+        .sunburst {
+          width: 112px;
+          height: 112px;
+          margin-right: 0;
+        }
+        .table-head,
+        .folder-row {
+          grid-template-columns: minmax(0, 1fr) 68px 56px;
+          column-gap: 9px;
+        }
+        .title {
+          font-size: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="window" aria-label="Scandisko disk usage design concept">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="3.6" transform="rotate(-90 16 16)">
+              <circle cx="16" cy="16" r="12.9" stroke-dasharray="60 22"/>
+              <circle cx="16" cy="16" r="7.1" stroke-dasharray="31 15" transform="rotate(42 16 16)"/>
+            </g>
+            <circle cx="16" cy="16" r="2.1" fill="currentColor"/>
+          </svg>
+          Scandisko
+        </div>
+        <div class="scan-wrap">
+          <button
+            class="scan"
+            id="scan"
+            aria-expanded="false"
+            aria-controls="sample-menu"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 5.5h5l1.5 1.7h8.5v7.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"
+              />
+            </svg>
+            Scan folder
+          </button>
+          <div class="menu" id="sample-menu" hidden>
+            <button class="sample" id="load-sample">
+              Load illustrative scan<span>C:\Workspace</span>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div class="content">
+        <section class="hero" aria-label="Current folder">
+          <div>
+            <div class="breadcrumb">
+              C: <span>/</span> Workspace
+            </div>
+            <h1 class="title">Production</h1>
+            <div class="total">
+              <strong>186.2 GB</strong> &nbsp;in 6 folders
+            </div>
+          </div>
+          <svg
+            id="sunburst"
+            class="sunburst"
+            viewBox="0 0 144 144"
+            role="img"
+            aria-label="Production folder, broken down by its six child folders"
+          >
+            <circle cx="72" cy="72" r="66" fill="#f0f0eb" />
+            <g id="segments"></g>
+            <text
+              id="chart-label"
+              x="72"
+              y="70"
+              text-anchor="middle"
+              fill="#42516b"
+              font-size="14"
+              font-weight="600"
+            >
+              186.2
+            </text>
+            <text
+              id="chart-value"
+              x="72"
+              y="84"
+              text-anchor="middle"
+              fill="#7a8592"
+              font-size="10"
+            >
+              GB on disk
+            </text>
+          </svg>
+        </section>
+        <section class="table" aria-label="Folders in Production">
+          <div class="table-head">
+            <span>Folder</span><span class="number">Size</span
+            ><span class="number">Share</span>
+          </div>
+          <div class="rows" id="rows"></div>
+        </section>
+        <footer class="footer">
+          <span>C:\Workspace\Production</span
+          ><span class="fixture">Illustrative data</span>
+        </footer>
+      </div>
+    </main>
+    <script>
+      const folders = [
+        { name: "Footage", size: 78.6, color: "#3559a8", children: [52,27,14,7] },
+        { name: "Renders", size: 49.2, color: "#7189bd", children: [48,33,19] },
+        { name: "Source files", size: 29.8, color: "#9eafd0", children: [57,27,16] },
+        { name: "Textures", size: 16.4, color: "#a3b5c7", children: [53,33,14] },
+        { name: "Audio", size: 8.7, color: "#afaab8", children: [64,36] },
+        { name: "Deliverables", size: 3.5, color: "#c6b593", children: [62,38] },
+      ];
+      const total = 186.2;
+      const rows = document.getElementById("rows");
+      const segments = document.getElementById("segments");
+      const chartLabel = document.getElementById("chart-label");
+      const chartValue = document.getElementById("chart-value");
+      const scan = document.getElementById("scan");
+      const menu = document.getElementById("sample-menu");
+      let selected = -1;
+      function point(radius, angle) {
+        return [72 + radius * Math.cos(angle), 72 + radius * Math.sin(angle)];
+      }
+      function ringPath(inner, outer, start, end) {
+        const a = point(outer, start),
+          b = point(outer, end);
+        const c = point(inner, end),
+          d = point(inner, start);
+        const large = end - start > Math.PI ? 1 : 0;
+        return (
+          "M " +
+          a +
+          " A " +
+          outer +
+          " " +
+          outer +
+          " 0 " +
+          large +
+          " 1 " +
+          b +
+          " L " +
+          c +
+          " A " +
+          inner +
+          " " +
+          inner +
+          " 0 " +
+          large +
+          " 0 " +
+          d +
+          " Z"
+        );
+      }
+      function select(index) {
+        selected = selected === index ? -1 : index;
+        document.querySelectorAll(".folder-row").forEach((row, i) => {
+          row.classList.toggle("selected", i === selected);
+          row.setAttribute("aria-pressed", String(i === selected));
+        });
+        segments.querySelectorAll("g").forEach((group, i) => {
+          group.style.opacity = selected < 0 || i === selected ? "1" : ".73";
+        });
+        chartLabel.textContent =
+          selected < 0 ? "186.2" : (folders[selected].size / total * 100).toFixed(1) + "%";
+        chartValue.textContent =
+          selected < 0
+            ? "GB on disk"
+            : "of total";
+      }
+      let angle = -Math.PI / 2;
+      folders.forEach((folder, index) => {
+        const row = document.createElement("button");
+        row.className = "folder-row";
+        row.setAttribute("aria-pressed", "false");
+        row.innerHTML =
+          '<span class="name"><span class="swatch" style="background:' +
+          folder.color +
+          '"></span>' +
+          folder.name +
+          '</span><span class="number row-size">' +
+          folder.size.toFixed(1) +
+          ' GB</span><span class="number share">' +
+          ((folder.size / total) * 100).toFixed(1) +
+          "%</span>";
+        row.addEventListener("click", () => select(index));
+        rows.appendChild(row);
+        const next = angle + (folder.size / total) * Math.PI * 2;
+        const path = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "path",
+        );
+        path.setAttribute("d", ringPath(33, 49, angle + 0.010, next - 0.010));
+        path.setAttribute("fill", folder.color);
+        path.setAttribute("tabindex", "0");
+        path.setAttribute("role", "button");
+        path.setAttribute(
+          "aria-label",
+          folder.name + ", " + folder.size.toFixed(1) + " gigabytes",
+        );
+        path.addEventListener("click", () => select(index));
+        path.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            select(index);
+          }
+        });
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.append(path);
+        let start = angle;
+        folder.children.forEach((weight, childIndex) => {
+          const end = start + (next-angle) * weight/100;
+          const part = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          part.setAttribute("d", ringPath(50,65,start+0.006,end-0.006));
+          part.setAttribute("fill", "color-mix(in srgb,"+folder.color+" "+(86-childIndex*6)+"%,#fbfaf7)");
+          part.addEventListener("click", () => select(index));
+          group.append(part);
+          start = end;
+        });
+        segments.appendChild(group);
+        angle = next;
+      });
+      select(0);
+      scan.addEventListener("click", () => {
+        menu.hidden = !menu.hidden;
+        scan.setAttribute("aria-expanded", String(!menu.hidden));
+      });
+      document.getElementById("load-sample").addEventListener("click", () => {
+        if (selected >= 0) select(selected);
+        menu.hidden = true;
+        scan.setAttribute("aria-expanded", "false");
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          menu.hidden = true;
+          scan.setAttribute("aria-expanded", "false");
+        }
+      });
+    </script>
+  </body>
+</html>

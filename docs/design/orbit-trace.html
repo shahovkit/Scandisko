@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Scandisko · Orbit Trace</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #151719; }
+.window {
+  --surface:#1b1e20; --bar:#222629; --line:#373d3e; --text:#f5f3ec;
+  --muted:#acb2af; --copper:#f1b27e; --item:var(--copper);
+  position:relative; isolation:isolate; container-type:inline-size; width:min(584px,100%); height:500px;
+  display:grid; grid-template-rows:50px 64px minmax(0,1fr) 53px 27px; overflow:hidden;
+  border:1px solid #454b4b; border-radius:12px; background:var(--surface); color:var(--text);
+  color-scheme:dark; font:14px/1.38 Inter,"Segoe UI Variable Text","Segoe UI",sans-serif;
+}
+.window [hidden] { display:none!important; }
+.window button { cursor:pointer; font:inherit; color:inherit; border:0; background:none; }
+.window button:focus-visible { outline:2px solid var(--copper); outline-offset:-2px; }
+.defs { width:0; height:0; position:absolute; }
+.icon { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+.toolbar,.location,.status { padding-inline:18px; }
+.toolbar { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); background:var(--bar); }
+.brand { display:flex; align-items:center; gap:8px; font-size:18px; font-weight:625; letter-spacing:-.75px; }
+.brandmark { width:25px; height:25px; color:var(--copper); }
+.window .scan { display:flex; align-items:center; gap:7px; height:30px; padding:0 11px; border-radius:5px; background:var(--copper); color:#2b2019; font-size:12px; font-weight:630; }
+.window .scan:hover { background:#f9c49a; }
+.location { min-width:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:3px; }
+.place { min-width:0; }
+.path { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); overflow:hidden; white-space:nowrap; }
+.path .icon { width:13px; height:13px; }
+.path span { overflow:hidden; text-overflow:ellipsis; }
+h1 { margin:2px 0 0; font:595 25px/1.1 Inter,"Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:-.75px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.window .up { flex:none; font-size:12px; color:#c4c9c5; padding:6px; }
+.window .up:hover { color:var(--copper); }
+.plot { min-height:0; position:relative; }
+.map { display:block; width:100%; height:100%; overflow:visible; }
+.slice { cursor:pointer; }
+.slice:hover { filter:brightness(1.15); }
+.keys { position:absolute; inset:0; pointer-events:none; }
+.window .key {
+  position:absolute; pointer-events:auto; display:flex; flex-direction:column; justify-content:center; height:36px;
+  padding:0 2px; align-items:flex-start; border-radius:3px; text-align:left; white-space:nowrap;
+}
+.window .key.left { align-items:flex-end; text-align:right; }
+.key-name { max-width:100%; text-overflow:ellipsis; overflow:hidden; color:color-mix(in srgb,var(--ink) 68%,#eceee7); font-size:12px; font-weight:550; }
+.key-value { font:11px/1.4 "IBM Plex Mono",Consolas,monospace; color:#a8b0aa; }
+.key[aria-pressed="true"] .key-name { color:var(--ink); }
+.key:hover .key-name { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+.selection { display:flex; gap:9px; align-items:center; min-width:0; margin:0 18px; border-top:1px solid var(--line); }
+.selection .item-icon { display:grid; place-items:center; width:29px; height:29px; flex:none; border-radius:5px; color:var(--item); background:color-mix(in srgb,var(--item) 11%,var(--surface)); }
+.summary { flex:1; min-width:0; }
+.summary .kind { font-size:11px; color:var(--muted); }
+.summary strong { font-size:13px; font-weight:600; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.share { flex:none; color:#c6cbc6; font-size:12px; font-variant-numeric:tabular-nums; }
+.window .open { display:flex; align-items:center; gap:5px; flex:none; height:28px; border:1px solid #535957; border-radius:5px; padding:0 8px; font-size:12px; }
+.open .icon { width:12px; height:12px; }
+.open:hover { background:#2d3334; }
+.status { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); background:#202426; color:var(--muted); font-size:11px; }
+.status .stats { display:flex; align-items:center; gap:6px; }
+.stats .icon { color:#a8c7b0; width:13px; height:13px; }
+.overlay { position:absolute; z-index:2; inset:0; padding:12px; display:grid; place-items:center; background:#101316cb; }
+.picker { width:min(316px,100%); padding:14px; border:1px solid #535755; border-radius:8px; background:#272c2e; box-shadow:0 10px 36px #0006; }
+.picker-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px 6px; font-size:15px; font-weight:600; }
+.picker-head button { width:26px; height:26px; font-size:19px; }
+.window .choice { display:flex; align-items:center; gap:9px; padding:8px 4px; width:100%; border-top:1px solid #3e4445; text-align:left; font-size:13px; }
+.choice .icon { color:var(--copper); } .choice:hover { background:#323738; }
+@container (max-width:430px) {
+  .toolbar,.location,.status { padding-inline:13px; }
+  .plot { display:grid; grid-template-rows:minmax(0,1fr) auto; }
+  .keys { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; padding:0 12px 5px; }
+  .window .key,.window .key.left { position:static; display:grid; grid-template-columns:5px minmax(0,1fr) auto; gap:4px; align-items:center; height:25px; width:auto!important; text-align:left; }
+  .key::before { content:""; width:5px; height:5px; border-radius:50%; background:var(--ink); }
+  .key-name,.key-value { font-size:11px; }
+  .selection { margin-inline:13px; gap:6px; }
+  .selection .item-icon { display:none; }
+  .share { font-size:11px; }
+}
+</style>
+</head>
+<body>
+<main class="window" id="trace-window" aria-label="Orbit Trace">
+<svg class="defs" aria-hidden="true"><defs>
+    <symbol id="trace-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2.2 2.6H19a2 2 0 0 1 2 2v8.9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/></symbol>
+    <symbol id="trace-drive" viewBox="0 0 24 24"><path d="m5 5-3 9v4a1.5 1.5 0 0 0 1.5 1.5h17A1.5 1.5 0 0 0 22 18v-4l-3-9zM2 14h20M16 17h3"/></symbol>
+    <symbol id="trace-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5"/></symbol>
+    <symbol id="trace-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="trace-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></symbol>
+    <symbol id="trace-map" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5m4.5 4.5H21m-12.5 3-3 4"/></symbol>
+    <symbol id="trace-check" viewBox="0 0 24 24"><path d="m4.5 12 4.5 4.5L19.5 6"/></symbol>
+  </defs></svg>
+<header class="toolbar"><div class="brand"><svg class="brandmark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="3.6" transform="rotate(-90 16 16)"><circle cx="16" cy="16" r="12.9" stroke-dasharray="60 22"/><circle cx="16" cy="16" r="7.1" stroke-dasharray="31 15" transform="rotate(42 16 16)"/></g><circle cx="16" cy="16" r="2.1" fill="currentColor"/></svg>Scandisko</div><button id="t-scan" class="scan"><svg class="icon" aria-hidden="true"><use href="#trace-folder"/></svg>Scan folder</button></header>
+<section class="location"><div class="place"><div class="path"><svg aria-hidden="true" class="icon"><use href="#trace-drive"/></svg><span id="t-path"></span></div><h1 id="t-title">Production</h1></div><button class="up" id="t-up" hidden>↑ Up one level</button></section>
+<section class="plot" aria-label="Storage map"><svg class="map" id="t-map" role="img" aria-label="Full-circle sunburst. Each branch is connected to its name and size."></svg><div class="keys" id="t-keys" aria-label="Select a branch"></div></section>
+<section class="selection" aria-label="Selection"><span class="item-icon" id="t-kind-icon"></span><div class="summary"><div id="t-kind" class="kind"></div><strong id="t-name"></strong></div><span class="share" id="t-share"></span><button class="open" id="t-open">Open folder<svg class="icon" aria-hidden="true"><use href="#trace-next"/></svg></button></section>
+<footer class="status"><span class="stats"><svg class="icon" aria-hidden="true"><use href="#trace-check"/></svg><span id="t-stats"></span></span><span>Sample scan</span></footer>
+<div class="overlay" id="t-overlay" hidden><section class="picker" role="dialog" aria-modal="true" aria-label="Choose a sample folder"><div class="picker-head">Choose a sample folder<button id="t-close" aria-label="Close">×</button></div><div id="t-choices"></div></section></div>
+</main>
+<script>
+(() => {
+"use strict";
+// Top-level amounts are illustrative GB on disk. Descendant weights divide their parent's allocation.
+const entries = [
+  ["Footage", 78.6, [
+    ["Camera originals", 52, [
+      ["Camera A", 6, [["A001.mov", 8], ["A002.mov", 5], ["A003.mov", 4], ["A004.mov", 3]]],
+      ["Camera B", 4, [["B001.mov", 5], ["B002.mov", 3], ["B003.mov", 2]]]
+    ]],
+    ["Selects", 27, [["Interviews", 6, [["Interview 01.mov", 5], ["Interview 02.mov", 3]]], ["Cutaways.mov", 4]]],
+    ["Proxies", 14, [["Proxy reel 01.mp4", 6], ["Proxy reel 02.mp4", 4]]],
+    ["Plates", 7, [["Backdrop.mov", 4], ["Tracking.mov", 3]]]
+  ]],
+  ["Renders", 49.2, [
+    ["Composites", 48, [["Scene 01", 5, [["Beauty.mov", 4], ["Matte.mov", 1]]], ["Scene 02", 3, [["Beauty.mov", 2], ["Matte.mov", 1]]]]],
+    ["Final passes", 33, [["Master.exr", 7], ["Specular.exr", 2], ["Depth.exr", 1]]],
+    ["Previews", 19, [["Review.mov", 3], ["Animatic.mp4", 2]]]
+  ]],
+  ["Source files", 29.8, [
+    ["Scenes", 57, [["Assembly", 5, [["Assembly.blend", 4], ["Props.blend", 1]]], ["Environment.blend", 3]]],
+    ["Models", 27, [["Terrain.fbx", 5], ["Vehicle.fbx", 2]]], ["Layouts", 16, [["Stage.psd", 3], ["Title.psd", 2]]]
+  ]],
+  ["Textures", 16.4, [
+    ["Surfaces", 53, [["Concrete.tif", 3], ["Metal.tif", 2], ["Fabric.tif", 1]]],
+    ["Environment", 33, [["Day.exr", 7], ["Night.exr", 3]]], ["Decals", 14, [["Marks.psd", 1]]]
+  ]],
+  ["Audio", 8.7, [
+    ["Field recordings", 64, [["Location A.wav", 3], ["Location B.wav", 2]]],
+    ["Mixes", 36, [["Master.wav", 5], ["Instrumental.wav", 3]]]
+  ]],
+  ["Deliverables", 3.5, [
+    ["Broadcast", 62, [["Master 4K.mov", 1]]], ["Web", 38, [["Wide.mp4", 7], ["Vertical.mp4", 3]]]
+  ]]
+];
+const slash = String.fromCharCode(92);
+function makeNode(name, size, children, parent) {
+  const node = { name, size, parent, children: [], files: 0, folders: 0, depth: 0 };
+  if (children) {
+    const weight = children.reduce((sum, entry) => sum + entry[1], 0);
+    node.children = children.map(([label, part, nested]) => makeNode(label, size * part / weight, nested, node));
+    node.children.sort((a,b) => b.size - a.size);
+    for (const child of node.children) {
+      node.files += child.files + (child.children.length ? 0 : 1);
+      node.folders += child.folders + (child.children.length ? 1 : 0);
+      node.depth = Math.max(node.depth, child.depth + 1);
+    }
+  }
+  return node;
+}
+const root = makeNode("Production", entries.reduce((sum, e) => sum + e[1], 0), entries, null);
+
+
+const app = document.getElementById("trace-window");
+const get = key => app.querySelector("#t-" + key);
+const colors = ["#efad78","#70b6b7","#a5a2d3","#d58f9c","#a9bc86","#8caac6"];
+const ns = "http://www.w3.org/2000/svg";
+let current = root, selected = root.children[0], maxDepth = 4;
+function size(value) { return value >= 1 ? value.toFixed(1)+" GB" : Math.round(value*1024)+" MB"; }
+function tag(parent,name,attrs) {
+  const el=document.createElementNS(ns,name);
+  for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+  parent.append(el);return el;
+}
+function icon(name) {
+  const el=document.createElementNS(ns,"svg");el.setAttribute("class","icon");el.setAttribute("aria-hidden","true");
+  tag(el,"use",{href:"#trace-"+name});return el;
+}
+function branchOf(node) {
+  let branch=node;
+  while(branch.parent && branch.parent!==current) branch=branch.parent;
+  return branch;
+}
+function open(node) {
+  if(!node.children.length) return;
+  current=node; selected=node.children[0]; render();
+}
+function select(node) { selected=node; updateSelection(); draw(); }
+function updateSelection() {
+  const group=branchOf(selected), idx=current.children.indexOf(group);
+  const folder=selected.children.length>0;
+  app.style.setProperty("--item",colors[idx%colors.length]);
+  [...get("keys").children].forEach((key,i)=>key.setAttribute("aria-pressed",String(i===idx)));
+  get("kind-icon").replaceChildren(icon(folder?"folder":"file"));
+  get("kind").textContent=folder?"Selected folder":"Selected file";
+  get("name").textContent=selected.name;
+  const percent=(100*selected.size/current.size).toFixed(1)+"%";
+  get("share").textContent=selected===group ? percent+" of total" : size(selected.size)+" · "+percent;
+  get("open").hidden=!folder;
+  get("open").setAttribute("aria-label","Open "+selected.name);
+}
+function p(r,a) { return [r*Math.cos(a),r*Math.sin(a)]; }
+// Fillet the four corners while preserving the angular allocation of each item.
+function ring(inner,outer,a,b) {
+  b=Math.min(b,a+2*Math.PI-.00001);
+  const corner=Math.min(2,(outer-inner)*.19,(b-a)*inner*.13);
+  const so=a+corner/outer,eo=b-corner/outer,si=a+corner/inner,ei=b-corner/inner;
+  return "M"+p(outer-corner,a)+" Q"+p(outer,a)+" "+p(outer,so)
+    +" A"+outer+" "+outer+" 0 "+(eo-so>Math.PI?1:0)+" 1 "+p(outer,eo)
+    +" Q"+p(outer,b)+" "+p(outer-corner,b)+" L"+p(inner+corner,b)
+    +" Q"+p(inner,b)+" "+p(inner,ei)+" A"+inner+" "+inner+" 0 "+(ei-si>Math.PI?1:0)+" 0 "+p(inner,si)
+    +" Q"+p(inner,a)+" "+p(inner+corner,a)+" Z";
+}
+function svgText(parent,x,y,value,attrs) {
+  const el=tag(parent,"text",{x,y,"text-anchor":"middle","pointer-events":"none",...attrs});el.textContent=value;return el;
+}
+function draw() {
+  const svg=get("map"), {width:w,height:h}=svg.getBoundingClientRect();
+  if(!w || !h) return;
+  const compact=app.clientWidth<=430;
+  const outer=Math.min(h/2-13,compact?w/2-14:w*.225,140);
+  const inner=Math.max(32,.39*outer), depth=Math.min(maxDepth,current.depth);
+  const radii=[inner];
+  for(let i=1;i<=depth;i++)radii.push(inner+(outer-inner)*Math.pow(i/depth,.81));
+  svg.setAttribute("viewBox",[-w/2,-h/2,w,h].join(" "));svg.replaceChildren();
+  const defs=tag(svg,"defs",{}), labels=[], rootArcs=[], allArcs=[];
+  const isSelectedGroup=branchOf(selected);
+  // Center the largest branch on the left. Alternating large and small branches
+  // keeps the six external labels from collecting in one corner of the wheel.
+  const start=Math.PI*(1-current.children[0].size/current.size)+.04;
+  const outerOrder=[];
+  for(let left=0,right=current.children.length-1;left<=right;left++,right--) {
+    outerOrder.push(current.children[left]);
+    if(left!==right) outerOrder.push(current.children[right]);
+  }
+  const guides=tag(svg,"g",{"aria-hidden":"true",fill:"none"});
+  for(const radius of radii.slice(1))tag(guides,"circle",{r:radius,stroke:"#39413f","stroke-width":.6,"stroke-dasharray":"1 5"});
+  for(let i=0;i<80;i++){
+    const a=start+i*2*Math.PI/80,[x1,y1]=p(outer+4,a),[x2,y2]=p(outer+(i%4?6:9),a);
+    tag(guides,"line",{x1,y1,x2,y2,stroke:i%4?"#48504b":"#737971","stroke-width":.8});
+  }
+  let activeArc;
+  function walk(parent,left,span,level,topIndex) {
+    let a=left;
+    const children=level===1?outerOrder:parent.children;
+    children.forEach((node,i)=>{
+      const sweep=span*node.size/parent.size,b=a+sweep;
+      const id=level===1?current.children.indexOf(node):topIndex, tone=colors[id%colors.length];
+      const tint=level===1?0:[7,16,24,10][(i+level)%4];
+      const target=(level+i)%3===0?"#424d54":"#fff1dd";
+      const fill=tint?"color-mix(in srgb,"+tone+" "+(100-tint)+"%,"+target+")":tone;
+      const gap=Math.min(.004,(b-a)*.035);
+      const wedge=tag(svg,"path",{d:ring(radii[level-1]+.65,radii[level]-.65,a+gap,b-gap),fill,class:"slice"});
+      tag(wedge,"title",{}).textContent=node.name+" · "+size(node.size);
+      wedge.onclick=()=>select(node);
+      const arc={node,a,b,r:radii[level],inner:radii[level-1],idx:id,mid:(a+b)/2};
+      allArcs.push(arc);if(level===1)rootArcs.push(arc);
+      if(node===selected)activeArc=arc;
+      const midR=(radii[level-1]+radii[level])/2;
+      if(level===2 && !compact && node.children.length && sweep*midR>node.name.length*5.8+15) {
+        const flip=Math.sin(arc.mid)>0,labelId="trace-curve-"+labels.length;
+        tag(defs,"path",{id:labelId,d:"M"+p(midR,flip?b:a)+" A"+midR+" "+midR+" 0 "+(sweep>Math.PI?1:0)+" "+(flip?0:1)+" "+p(midR,flip?a:b)});
+        labels.push({id:labelId,name:node.name});
+      }
+      if(level<depth&&node.children.length)walk(node,a,sweep,level+1,id);
+      a=b;
+    });
+  }
+  walk(current,start,2*Math.PI,1,0);
+  for(const label of labels) {
+    const text=tag(svg,"text",{fill:"#203033","font-size":10.5,"font-weight":550,"text-anchor":"middle","dominant-baseline":"central","pointer-events":"none"});
+    tag(text,"textPath",{href:"#"+label.id,startOffset:"50%"}).textContent=label.name;
+  }
+  if(activeArc && activeArc.node!==isSelectedGroup) {
+    const {inner:ir,r,a,b}=activeArc;
+    tag(svg,"path",{d:ring(ir+1,r-1,a+.003,b-.003),fill:"none",stroke:"#fff3d9","stroke-width":1.3,"pointer-events":"none"});
+  }
+  const hub=tag(svg,"g",{});
+  tag(hub,"circle",{r:inner-1.6,fill:"#23282a",stroke:"#464d49","stroke-width":.7});
+  if(current.parent){hub.style.cursor="pointer";hub.onclick=()=>open(current.parent);tag(hub,"title",{}).textContent="Up to "+current.parent.name;}
+  const [amount,unit]=size(current.size).split(" ");
+  svgText(hub,0,4,amount,{fill:"#f5f4ed","font-size":inner<38?20:26,"font-weight":575,"letter-spacing":"-1.2"});
+  svgText(hub,0,21,unit+" on disk",{fill:"#b9c2b8","font-size":11.5});
+  if(compact)return;
+  const keys=[...get("keys").children], keyWidth=Math.min(100, w/2-outer-27);
+  for(const side of [-1,1]) {
+    const lane=rootArcs.filter(arc=>(Math.cos(arc.mid)<0?-1:1)===side)
+      .map(arc=>({...arc,ideal:Math.sin(arc.mid)*(outer+11)})).sort((a,b)=>a.ideal-b.ideal);
+    const gap=Math.min(38,(h-42)/Math.max(1,lane.length-1));
+    const bound=h/2-21;
+    for(let i=0;i<lane.length;i++)lane[i].y=Math.max(-bound,lane[i].ideal,i?lane[i-1].y+gap:-bound);
+    for(let i=lane.length-1;i>=0;i--)lane[i].y=Math.min(bound,lane[i].y,i+1<lane.length?lane[i+1].y-gap:bound);
+    for(const arc of lane){
+      const {idx,mid,y,node}=arc, key=keys[idx];
+      const reach=allArcs.reduce((r,n)=>n.idx===idx&&n.a<=mid&&n.b>=mid?Math.max(r,n.r):r,arc.r);
+      const [sx,sy]=p(reach+2.5,mid),[mx,my]=p(outer+11,mid);
+      const end=side*(w/2-16-keyWidth-5);
+      const line=tag(svg,"g",{"pointer-events":"none","aria-hidden":"true"});
+      const bright=node===isSelectedGroup;
+      tag(line,"path",{d:"M"+sx+","+sy+" L"+mx+","+my+" C"+(mx+side*12)+","+my+" "+(end-side*12)+","+y+" "+end+","+y, fill:"none",stroke:bright?colors[idx%colors.length]:"#6b7471","stroke-width":bright?1.2:.85});
+      tag(line,"circle",{cx:sx,cy:sy,r:2,fill:colors[idx%colors.length]});
+      key.classList.toggle("left",side<0);
+      key.style.left=(side<0?16:w-16-keyWidth)+"px";
+      key.style.top=(h/2+y-18)+"px";key.style.width=keyWidth+"px";
+    }
+  }
+}
+function render() {
+  const chain=[];for(let node=current.parent;node;node=node.parent)chain.unshift(node.name);
+  const path=["C:","Workspace",...chain].join(slash);
+  get("path").textContent=path;get("path").title=path;get("title").textContent=current.name;
+  get("up").hidden=!current.parent;
+  get("stats").textContent=current.files+(current.files===1?" file":" files")+" · "+current.folders+(current.folders===1?" folder":" folders");
+  const keys=get("keys");keys.replaceChildren();
+  current.children.forEach((node,i)=>{
+    const key=document.createElement("button");key.className="key";
+    key.style.setProperty("--ink",colors[i%colors.length]);key.title=node.name+" · "+size(node.size);
+    const name=document.createElement("span");name.className="key-name";name.textContent=node.name;
+    const value=document.createElement("span");value.className="key-value";value.textContent=size(node.size);
+    key.append(name,value);key.onclick=()=>select(node);keys.append(key);
+  });
+  updateSelection();draw();
+}
+get("up").onclick=()=>open(current.parent);get("open").onclick=()=>open(selected);
+const overlay=get("overlay");
+function closePicker() { overlay.hidden=true;get("scan").focus(); }
+get("close").onclick=closePicker;get("scan").onclick=()=>{overlay.hidden=false;get("choices").firstElementChild.focus();};
+for(const node of [root,...root.children]){
+  const choice=document.createElement("button");choice.className="choice";
+  choice.append(icon("folder"),node===root?root.name:root.name+" / "+node.name);
+  choice.onclick=()=>{closePicker();open(node);};get("choices").append(choice);
+}
+overlay.onclick=e=>{if(e.target===overlay)closePicker();};
+overlay.onkeydown=e=>{
+  if(e.key==="Escape")closePicker();
+  if(e.key==="Tab"){
+    const items=[...overlay.querySelectorAll("button")];
+    if(e.shiftKey&&e.target===items[0]){e.preventDefault();items.at(-1).focus();}
+    if(!e.shiftKey&&e.target===items.at(-1)){e.preventDefault();items[0].focus();}
+  }
+};
+render();new ResizeObserver(draw).observe(get("map"));
+if(globalThis.Tweak) {
+  const settings={depth:"4"};
+  const tweak=new Tweak({container:app,onChange:()=>{maxDepth=Number(settings.depth);selected=branchOf(selected);updateSelection();draw();}});
+  tweak.addSelect(settings,"depth",{label:"Visible rings",options:["2","3","4"]});
+}
+})();
+</script>
+</body></html>
