@@ -355,3 +355,9 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     CloseHandle(hDir);
     return listing;
 }
+
+// Listings here are not slow per entry the way APFS is (see the macOS
+// backend), so there is nothing to prefetch.
+std::unique_ptr<ScanPrefetch> ScanBackend::prefetch(const QString&) {
+    return nullptr;
+}

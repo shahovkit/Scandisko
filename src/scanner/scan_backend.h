@@ -14,10 +14,19 @@
 // scan_backend_generic.cpp. The shared, platform-independent traversal lives in
 // scan_engine.cpp and talks only to this interface.
 
+// A directory's entry count when the backend doesn't know it.
+static constexpr uint32_t UnknownEntryCount = UINT32_MAX;
+
 struct ScanDirEntry {
     uint32_t nameOffset = 0;   // UTF-8 name: bytes [nameOffset, +nameLength) of
     uint32_t nameLength = 0;   // ScanDirListing::names
     bool isDir = false;
+    // Directories only: how many entries the directory holds, as the listing
+    // of its parent reports it. Only a hint, for choosing what to prefetch
+    // (ScanBackend::prefetch()): on macOS a folder with another image grafted
+    // onto it (system asset folders) reports the empty folder underneath, so
+    // 0 doesn't mean the directory can be skipped.
+    uint32_t entryCount = UnknownEntryCount;
     qint64 size = 0;           // logical size ("real size"), files only
     qint64 allocated = 0;      // space on disk, files only
 };
@@ -63,6 +72,17 @@ enum class ScanStorageKind {
     Network,      // remote share: high latency per request
 };
 
+// Work that warms the filesystem's caches for a directory too big to list
+// quickly on one thread, split so several threads can share it. Listing the
+// directory afterwards then mostly reads cached data.
+class ScanPrefetch {
+public:
+    virtual ~ScanPrefetch() = default;
+    // Does one share of the work. Returns false once there is no work left to
+    // start. Any number of threads may call it at once. Doesn't throw.
+    virtual bool runChunk() = 0;
+};
+
 struct ScanDiskSpace {
     bool valid = false;
     qint64 total = 0;
@@ -105,6 +125,11 @@ public:
     // Thread-safety: after setRoot(), the engine calls this concurrently from
     // several worker threads, so any shared per-scan state must be synchronized.
     ScanDirListing listDirectory(const QString& dirPath);
+
+    // Starts a prefetch of a directory about to be listed (see ScanPrefetch),
+    // or returns null when this backend has nothing to gain from one. Called
+    // concurrently like listDirectory().
+    std::unique_ptr<ScanPrefetch> prefetch(const QString& dirPath);
 
 private:
     struct Impl;

@@ -5,8 +5,10 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <exception>
 #include <memory>
 #include <mutex>
@@ -65,6 +67,12 @@ const char* storageKindName(ScanStorageKind kind) {
 }
 
 const int MaxWorkers = 256;
+
+// A directory with at least this many entries is prefetched by all workers
+// before it is listed (ScanBackend::prefetch()). On APFS a 100,000-entry cache
+// folder took 3-9 s to list on one thread and 1 s this way. A lower threshold
+// (4,000) prefetched 34 folders instead of 6 and made the scan slower.
+const uint32_t PrefetchMinEntries = 16000;
 // Set SCANDISKO_SCAN_THREADS=N to override the count (benchmarking, troubleshooting).
 const char* const WorkerOverrideEnv = "SCANDISKO_SCAN_THREADS";
 
@@ -81,25 +89,36 @@ QString childPath(const QString& dirPath, QByteArrayView utf8Name) {
 struct DirJob {
     QString path;
     NodeIndex node;
+    uint32_t entryCount;   // UnknownEntryCount if the backend didn't say
 };
 
 struct DirResult {
     QString path;
     NodeIndex node;
+    int worker;            // which worker listed it; its subfolders go back there
     ScanDirListing listing;
 };
 
 // Lists directories on a pool of worker threads. The engine thread hands in
 // directories with submit() and collects finished listings with takeResults().
 // Workers never touch the ScanTree; the engine thread is its only writer.
+//
+// Each worker has its own queue. The subfolders of a listing go to the queue
+// of the worker that listed it, which takes the newest first (depth-first), so
+// each worker stays in its own part of the tree. An idle worker takes the
+// oldest entry of another worker's queue: the folder nearest the top, which
+// carries the most work with it. On APFS this was 7% faster than one shared
+// queue, with a third less kernel time, as the workers no longer interleave
+// inside the same folders.
 class ListingPool {
 public:
     ListingPool(ScanBackend& backend, int workerCount, const QAtomicInt& cancelled)
-        : m_backend(backend), m_cancelled(cancelled)
+        : m_backend(backend), m_cancelled(cancelled),
+          m_queues(new WorkerQueue[workerCount]), m_workerCount(workerCount)
     {
         m_threads.reserve(workerCount);
         for (int i = 0; i < workerCount; ++i)
-            m_threads.emplace_back([this] { workerLoop(); });
+            m_threads.emplace_back([this, i] { workerLoop(i); });
     }
 
     // Stops the workers and waits for them. A worker inside listDirectory()
@@ -107,9 +126,9 @@ public:
     ~ListingPool() {
         {
             std::lock_guard<std::mutex> lock(m_mutex);
-            m_stop = true;
+            m_stop.store(true);
         }
-        m_jobReady.notify_all();
+        m_wake.notify_all();
         for (auto& t : m_threads)
             t.join();
     }
@@ -117,19 +136,27 @@ public:
     ListingPool(const ListingPool&) = delete;
     ListingPool& operator=(const ListingPool&) = delete;
 
-    // Queues `jobs` (moved out; the vector is left empty).
-    void submit(std::vector<DirJob>& jobs) {
+    // Queues `jobs` for `worker` (moved out; the vector is left empty).
+    void submit(std::vector<DirJob>& jobs, int worker) {
         if (jobs.empty()) return;
-        // Wake one worker per job (not all of them) to avoid a thundering herd.
-        const size_t wakeups = std::min(jobs.size(), m_threads.size());
+        const long count = static_cast<long>(jobs.size());
         {
-            std::lock_guard<std::mutex> lock(m_mutex);
+            WorkerQueue& q = m_queues[worker];
+            std::lock_guard<std::mutex> lock(q.mutex);
             for (auto& job : jobs)
-                m_jobs.push_back(std::move(job));
+                q.jobs.push_back(std::move(job));
         }
         jobs.clear();
-        for (size_t i = 0; i < wakeups; ++i)
-            m_jobReady.notify_one();
+        {
+            // Under m_mutex, so a worker checking m_queued before it sleeps
+            // can't miss the wake-up.
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_queued.fetch_add(count);
+        }
+        // Wake one worker per job (not all of them) to avoid a thundering herd.
+        const long wakeups = std::min<long>(count, m_workerCount);
+        for (long i = 0; i < wakeups; ++i)
+            m_wake.notify_one();
     }
 
     // Waits up to `timeoutMs` for listings, then moves every finished one into
@@ -145,51 +172,147 @@ public:
     }
 
 private:
-    void workerLoop() {
-        for (;;) {
-            DirJob job;
-            {
-                std::unique_lock<std::mutex> lock(m_mutex);
-                m_jobReady.wait(lock, [this] { return m_stop || !m_jobs.empty(); });
-                if (m_stop) return;
-                // LIFO keeps the traversal roughly depth-first, which keeps the
-                // queue short and nearby directories close together in time.
-                job = std::move(m_jobs.back());
-                m_jobs.pop_back();
-            }
+    struct alignas(64) WorkerQueue {   // own cache line: no false sharing
+        std::mutex mutex;
+        std::deque<DirJob> jobs;
+    };
 
-            DirResult result{std::move(job.path), job.node, {}};
-            try {
-                // After a cancel the engine discards results, so skip the I/O.
+    void workerLoop(int self) {
+        uint32_t seed = 0x9E3779B9u * static_cast<uint32_t>(self + 1);
+        while (!m_stop.load()) {
+            // A prefetch in progress comes first: the scan waits for that
+            // directory, and the sooner it's done the sooner its workers are
+            // free again.
+            if (helpPrefetch())
+                continue;
+            DirJob job;
+            if (!takeJob(self, job, seed)) {
+                std::unique_lock<std::mutex> lock(m_mutex);
+                m_wake.wait(lock, [this] {
+                    return m_stop.load() || m_queued.load() > 0 || !m_prefetches.empty();
+                });
+                continue;
+            }
+            if (!listJob(self, job))
+                return;
+        }
+    }
+
+    // Own queue newest first, else another worker's oldest.
+    bool takeJob(int self, DirJob& job, uint32_t& seed) {
+        {
+            WorkerQueue& q = m_queues[self];
+            std::lock_guard<std::mutex> lock(q.mutex);
+            if (!q.jobs.empty()) {
+                job = std::move(q.jobs.back());
+                q.jobs.pop_back();
+                m_queued.fetch_sub(1);
+                return true;
+            }
+        }
+        if (m_queued.load() <= 0)
+            return false;
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;   // xorshift
+        const int start = static_cast<int>(seed % static_cast<uint32_t>(m_workerCount));
+        for (int k = 0; k < m_workerCount; ++k) {
+            const int victim = (start + k) % m_workerCount;
+            if (victim == self) continue;
+            WorkerQueue& q = m_queues[victim];
+            std::lock_guard<std::mutex> lock(q.mutex);
+            if (!q.jobs.empty()) {
+                job = std::move(q.jobs.front());
+                q.jobs.pop_front();
+                m_queued.fetch_sub(1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Lists one directory and hands the result to the engine. Returns false
+    // after an exception, which ends this worker.
+    bool listJob(int self, DirJob& job) {
+        DirResult result{std::move(job.path), job.node, self, {}};
+        try {
+            // After a cancel the engine discards results, so skip the I/O.
+            if (!m_cancelled.loadAcquire()) {
+                if (job.entryCount != UnknownEntryCount && job.entryCount >= PrefetchMinEntries
+                        && m_workerCount > 1) {
+                    if (std::shared_ptr<ScanPrefetch> p = m_backend.prefetch(result.path)) {
+                        {
+                            std::lock_guard<std::mutex> lock(m_mutex);
+                            m_prefetches.push_back(p);
+                            m_prefetchCount.store(static_cast<int>(m_prefetches.size()));
+                        }
+                        m_wake.notify_all();
+                        runPrefetch(p);
+                    }
+                }
+                // A cancel cuts a prefetch short; don't then list the folder cold.
                 if (!m_cancelled.loadAcquire())
                     result.listing = m_backend.listDirectory(result.path);
-            } catch (...) {
-                {
-                    std::lock_guard<std::mutex> lock(m_mutex);
-                    if (!m_error) m_error = std::current_exception();
-                }
-                m_resultReady.notify_one();
-                return;
             }
-
+        } catch (...) {
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
-                m_results.push_back(std::move(result));
+                if (!m_error) m_error = std::current_exception();
             }
             m_resultReady.notify_one();
+            return false;
         }
+
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_results.push_back(std::move(result));
+        }
+        m_resultReady.notify_one();
+        return true;
+    }
+
+    // Joins a prefetch that still has work to hand out, if there is one.
+    bool helpPrefetch() {
+        if (m_prefetchCount.load() == 0)
+            return false;
+        std::shared_ptr<ScanPrefetch> p;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (m_prefetches.empty())
+                return false;
+            p = m_prefetches.front();
+        }
+        runPrefetch(p);
+        return true;
+    }
+
+    // Works on `p` until it has nothing left to start, then withdraws it so
+    // no other worker picks it up. The worker that started it then lists the
+    // directory, while others may still finish their last chunk.
+    void runPrefetch(const std::shared_ptr<ScanPrefetch>& p) {
+        while (!m_cancelled.loadAcquire() && p->runChunk()) {}
+        std::lock_guard<std::mutex> lock(m_mutex);
+        auto it = std::find(m_prefetches.begin(), m_prefetches.end(), p);
+        if (it != m_prefetches.end())
+            m_prefetches.erase(it);
+        m_prefetchCount.store(static_cast<int>(m_prefetches.size()));
     }
 
     ScanBackend& m_backend;
     const QAtomicInt& m_cancelled;
 
-    std::mutex m_mutex;                      // guards everything below
-    std::condition_variable m_jobReady;
+    std::unique_ptr<WorkerQueue[]> m_queues;
+    const int m_workerCount;
+    // Jobs across all queues. Raised after a push and lowered after a pop, so
+    // it can briefly read low (even below 0); a worker then just looks again.
+    std::atomic<long> m_queued{0};
+    std::atomic<bool> m_stop{false};
+    std::atomic<int> m_prefetchCount{0};     // m_prefetches.size(), read without the lock
+
+    std::mutex m_mutex;                      // guards the members below, and sleeping
+    std::condition_variable m_wake;          // jobs, a prefetch or stop
     std::condition_variable m_resultReady;
-    std::vector<DirJob> m_jobs;
     std::vector<DirResult> m_results;
+    std::vector<std::shared_ptr<ScanPrefetch>> m_prefetches;   // with work left to hand out
     std::exception_ptr m_error;
-    bool m_stop = false;
 
     std::vector<std::thread> m_threads;      // last: started after the rest is ready
 };
@@ -322,9 +445,9 @@ void ScanEngine::run() {
 
             std::vector<DirJob> newJobs;
             std::vector<DirResult> results;
-            newJobs.push_back({target.resolved, target.node});
+            newJobs.push_back({target.resolved, target.node, UnknownEntryCount});
             size_t outstanding = newJobs.size();   // submitted but not yet processed
-            pool.submit(newJobs);
+            pool.submit(newJobs, 0);
 
             while (outstanding > 0) {
                 if (m_cancelled.loadAcquire()) return;   // pool + tree cleaned up by RAII
@@ -350,7 +473,7 @@ void ScanEngine::run() {
                         if (e.isDir) {
                             NodeIndex dirIdx = tree->addNode(r.node, name, ScanNodeKind::Directory,
                                                              0, 0, true);
-                            newJobs.push_back({childPath(r.path, name), dirIdx});
+                            newJobs.push_back({childPath(r.path, name), dirIdx, e.entryCount});
                         } else {
                             // Space on disk drives the chart and progress; the
                             // logical size is kept for the tooltip.
@@ -362,10 +485,12 @@ void ScanEngine::run() {
                                                          QString::fromUtf8(name), e.allocated});
                         }
                     }
+
+                    // Back to the worker that listed the parent (see ListingPool).
+                    outstanding += newJobs.size();
+                    pool.submit(newJobs, r.worker);
                 }
 
-                outstanding += newJobs.size();
-                pool.submit(newJobs);
                 emitProgressFn(ScanPhase::Scanning);
             }
         }

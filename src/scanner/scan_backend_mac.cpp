@@ -4,7 +4,11 @@
 #include <QMutex>
 #include <QSet>
 #include <QPair>
+#include <algorithm>
+#include <atomic>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include <sys/attr.h>
 #include <sys/vnode.h>   // VDIR, VREG, VLNK
@@ -12,6 +16,7 @@
 #include <sys/mount.h>   // statfs
 #include <unistd.h>
 #include <fcntl.h>
+#include <dirent.h>
 #include <cstring>
 #include <cstdio>
 #include <cerrno>
@@ -26,6 +31,11 @@
 // and Data volumes of a volume group share one st_dev anyway. Without this check,
 // scanning "/" walked the whole Data volume twice: once through the firmlinks
 // (/Users, /Applications, /Library...) and again through /System/Volumes/Data.
+//
+// Most of a listing's time goes to reading each entry's inode record. In a
+// folder of 100,000+ entries (browser and Electron caches) one thread does all
+// of that, for 3-9 s, and the rest of the scan finishes long before. prefetch()
+// lets every worker read those records first, in inode order.
 
 struct ScanBackend::Impl {
     dev_t rootDev = 0;
@@ -119,8 +129,9 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     al.commonattr  = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME
                    | ATTR_CMN_DEVID | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID;
     // Link count: 1 for ordinary folders; more for HFS+ directory hard links
-    // (Time Machine backups on HFS+), which must be listed once.
-    al.dirattr     = ATTR_DIR_LINKCOUNT | ATTR_DIR_MOUNTSTATUS;
+    // (Time Machine backups on HFS+), which must be listed once. Entry count:
+    // a hint for prefetch(), see ScanDirEntry::entryCount.
+    al.dirattr     = ATTR_DIR_LINKCOUNT | ATTR_DIR_ENTRYCOUNT | ATTR_DIR_MOUNTSTATUS;
     // ATTR_FILE_TOTALSIZE: logical bytes of all forks (Finder "size").
     // ATTR_FILE_ALLOCSIZE: physical bytes on disk of all forks; matches `du` and
     // Finder "size on disk", and counts sparse files (e.g. VM disk images) by what
@@ -185,6 +196,10 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             if (returned.dirattr & ATTR_DIR_LINKCOUNT)
                 take(field, linkCount);
 
+            uint32_t entryCount = UnknownEntryCount;
+            if (returned.dirattr & ATTR_DIR_ENTRYCOUNT)
+                take(field, entryCount);
+
             uint32_t mountStatus = 0;
             if (returned.dirattr & ATTR_DIR_MOUNTSTATUS)
                 take(field, mountStatus);
@@ -221,9 +236,10 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             // Names arrive as UTF-8, the format the tree stores: copy, don't convert.
             const QByteArrayView name(namePtr);
 
-            if (objtype == VDIR)
+            if (objtype == VDIR) {
                 listing.add(name, true, 0, 0);
-            else
+                listing.entries.back().entryCount = entryCount;
+            } else
                 listing.add(name, false, static_cast<qint64>(totalsize),
                             static_cast<qint64>(allocsize));
         }
@@ -231,4 +247,60 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
 
     close(dirfd);
     return listing;
+}
+
+namespace {
+
+// Reads the inode record of every file in a directory, spread over the threads
+// that call runChunk(). The names come from readdir(), which reads only the
+// directory's own records, and are visited in inode order, which is the order
+// of the records on disk.
+class MacPrefetch : public ScanPrefetch {
+public:
+    static std::unique_ptr<ScanPrefetch> start(const QString& dirPath) {
+        DIR* dir = opendir(dirPath.toUtf8().constData());
+        if (!dir)
+            return nullptr;
+        std::unique_ptr<MacPrefetch> p(new MacPrefetch(dir));
+        while (const struct dirent* e = readdir(dir)) {
+            if (e->d_type != DT_REG)   // folders get listed anyway
+                continue;
+            p->m_files.emplace_back(e->d_ino, static_cast<uint32_t>(p->m_names.size()));
+            p->m_names.append(e->d_name, e->d_namlen);
+            p->m_names.append('\0');
+        }
+        std::sort(p->m_files.begin(), p->m_files.end());
+        return p;
+    }
+
+    ~MacPrefetch() override { closedir(m_dir); }
+
+    bool runChunk() override {
+        const size_t begin = m_next.fetch_add(ChunkSize, std::memory_order_relaxed);
+        if (begin >= m_files.size())
+            return false;
+        const size_t end = std::min(m_files.size(), begin + ChunkSize);
+        const int fd = dirfd(m_dir);
+        for (size_t i = begin; i < end; ++i) {
+            struct stat st;
+            fstatat(fd, m_names.constData() + m_files[i].second, &st, AT_SYMLINK_NOFOLLOW);
+        }
+        return true;
+    }
+
+private:
+    static const size_t ChunkSize = 256;
+
+    explicit MacPrefetch(DIR* dir) : m_dir(dir) {}
+
+    DIR* m_dir;
+    QByteArray m_names;                                    // NUL-terminated names
+    std::vector<std::pair<uint64_t, uint32_t>> m_files;    // (inode, offset in m_names)
+    std::atomic<size_t> m_next{0};
+};
+
+} // namespace
+
+std::unique_ptr<ScanPrefetch> ScanBackend::prefetch(const QString& dirPath) {
+    return MacPrefetch::start(dirPath);
 }
