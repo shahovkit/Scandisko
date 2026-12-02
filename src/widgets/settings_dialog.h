@@ -6,6 +6,7 @@ class AppState;
 class QRadioButton;
 class QLabel;
 class QPushButton;
+class QCheckBox;
 
 class SettingsDialog : public QDialog {
     Q_OBJECT
@@ -27,5 +28,7 @@ private:
     QRadioButton* m_langRu;
 
     QLabel* m_langLabel;
+    QLabel* m_chartLabel;
+    QCheckBox* m_chartLabels;
     QPushButton* m_closeBtn;
 };

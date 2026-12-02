@@ -7,6 +7,7 @@
 #include <QButtonGroup>
 #include <QLabel>
 #include <QPushButton>
+#include <QCheckBox>
 
 SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
     : QDialog(parent), m_state(state)
@@ -37,6 +38,17 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
 
     layout->addSpacing(8);
 
+    // Chart
+    m_chartLabel = new QLabel;
+    m_chartLabel->setStyleSheet("font-weight: 500;");
+    layout->addWidget(m_chartLabel);
+
+    m_chartLabels = new QCheckBox;
+    connect(m_chartLabels, &QCheckBox::toggled, m_state, &AppState::setChartLabels);
+    layout->addWidget(m_chartLabels);
+
+    layout->addSpacing(8);
+
     auto* buttonRow = new QHBoxLayout;
     buttonRow->addStretch();
     m_closeBtn = new QPushButton;
@@ -64,10 +76,13 @@ void SettingsDialog::updateTexts() {
     auto& s = Strings::instance();
     setWindowTitle(s.t("settings.title"));
     m_langLabel->setText(s.t("settings.language"));
+    m_chartLabel->setText(s.t("settings.chart"));
+    m_chartLabels->setText(s.t("settings.chart_labels"));
     m_closeBtn->setText(s.t("actions.close"));
 }
 
 void SettingsDialog::updateSelection() {
     m_langEn->setChecked(m_state->language() == "en");
     m_langRu->setChecked(m_state->language() == "ru");
+    m_chartLabels->setChecked(m_state->chartLabels());
 }

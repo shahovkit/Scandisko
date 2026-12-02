@@ -201,6 +201,10 @@ void Strings::initTranslations() {
     ru["settings.title"] = QString::fromUtf8("Настройки");
     en["settings.language"] = QString::fromUtf8("Language");
     ru["settings.language"] = QString::fromUtf8("Язык");
+    en["settings.chart"] = QString::fromUtf8("Chart");
+    ru["settings.chart"] = QString::fromUtf8("Диаграмма");
+    en["settings.chart_labels"] = QString::fromUtf8("Show file and folder names");
+    ru["settings.chart_labels"] = QString::fromUtf8("Показывать имена файлов и папок");
 
     m_translations["en"] = en;
     m_translations["ru"] = ru;

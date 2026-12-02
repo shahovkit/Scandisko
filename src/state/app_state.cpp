@@ -143,6 +143,12 @@ void AppState::setChartType(ChartType type) {
     emit stateChanged();
 }
 
+void AppState::setChartLabels(bool on) {
+    if (m_chartLabels == on) return;
+    m_chartLabels = on;
+    emit stateChanged();
+}
+
 void AppState::setLanguage(const QString& lang) {
     m_language = lang;
     Strings::instance().setLanguage(lang);

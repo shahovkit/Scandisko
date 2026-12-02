@@ -39,6 +39,8 @@ public:
                  SizeMode mode);
     // Name shown in the center at the top level ("Local Disk (C:)").
     void setRootLabel(const QString& label);
+    // Names on the blocks (off by default).
+    void setShowLabels(bool on);
 
     const ArcSegment* hoveredSegment() const;
     const ArcSegment* segment(int index) const;
@@ -79,6 +81,7 @@ private:
     QPointF chartCenter() const;
     QPainterPath segmentPath(const ArcSegment& seg, QPointF c, double s) const;
     void paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s, bool lit) const;
+    void paintLabel(QPainter& p, const ArcSegment& seg, QPointF c, double s) const;
     void paintTicks(QPainter& p, QPointF c, double s) const;
     void paintCenter(QPainter& p, QPointF c, double s) const;
     bool isRelated(int index, int hovered) const;
@@ -90,6 +93,7 @@ private:
     SizeMode m_mode = SizeMode::OnDisk;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_rootLabel;
+    bool m_showLabels = false;
 
     QVector<ArcSegment> m_segments;
     QVector<ColorKey> m_legendKeys;

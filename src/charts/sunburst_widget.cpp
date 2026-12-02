@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QContextMenuEvent>
 #include <QImage>
+#include <QTextBoundaryFinder>
 #include <cmath>
 #include <algorithm>
 
@@ -96,6 +97,18 @@ bool isSpecial(ScanNodeKind k) {
     return k == ScanNodeKind::FreeSpace || k == ScanNodeKind::Inaccessible;
 }
 
+// Splits text into user-perceived characters so accents and emoji stay whole.
+QStringList graphemes(const QString& text) {
+    QStringList out;
+    QTextBoundaryFinder f(QTextBoundaryFinder::Grapheme, text);
+    int prev = 0;
+    for (int pos = f.toNextBoundary(); pos != -1; pos = f.toNextBoundary()) {
+        out.append(text.mid(prev, pos - prev));
+        prev = pos;
+    }
+    return out;
+}
+
 } // namespace
 
 SunburstWidget::SunburstWidget(QWidget* parent) : QWidget(parent) {
@@ -129,6 +142,13 @@ void SunburstWidget::setData(ScanTree* tree, NodeIndex root,
 void SunburstWidget::setRootLabel(const QString& label) {
     if (m_rootLabel == label) return;
     m_rootLabel = label;
+    update();
+}
+
+void SunburstWidget::setShowLabels(bool on) {
+    if (m_showLabels == on) return;
+    m_showLabels = on;
+    m_cacheValid = false;
     update();
 }
 
@@ -386,6 +406,75 @@ void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c,
     }
 }
 
+void SunburstWidget::paintLabel(QPainter& p, const ArcSegment& seg, QPointF c, double s) const {
+    if (!m_showLabels || seg.depth < 1 || seg.isSmallGroup || seg.name.isEmpty()) return;
+    const double r0 = Rings[seg.depth - 1][0], r1 = Rings[seg.depth - 1][1];
+    const double midR = (r0 + r1) / 2.0 * s;
+    const double thickness = (r1 - r0) * s;
+
+    const double fs = std::clamp(s, 0.7, 1.5);
+    const int px = int(std::lround((seg.depth <= 2 ? 11.5 : 10.5) * fs));
+    if (px < 8) return;
+    QFont font = Theme::font(px, QFont::DemiBold);
+    font.setHintingPreference(QFont::PreferNoHinting);   // smooth at any angle
+    const QFontMetricsF fm(font);
+    if (fm.height() > thickness - 4 * fs) return;
+
+    // Room along the ring's middle, less the rounded corners and a little air.
+    const double room = seg.sweepAngle * midR - 2 * (CornerRadius + 4) * s;
+    if (room < fm.horizontalAdvance(QStringLiteral("MMM"))) return;
+
+    QString text = seg.name;
+    if (fm.horizontalAdvance(text) > room) {
+        text = fm.elidedText(text, Qt::ElideRight, room);
+        // Two characters and an ellipsis say nothing; leave the block blank.
+        if (text.size() < 4) return;
+    }
+    const QStringList chars = graphemes(text);
+    if (chars.isEmpty()) return;
+
+    // Bottom half reads left to right too: run the text counter-clockwise.
+    const double mid = seg.startAngle + seg.sweepAngle / 2.0;
+    const bool flipped = mid > Pi / 2.0 && mid < 3 * Pi / 2.0;
+    const double dir = flipped ? -1.0 : 1.0;
+    const double total = fm.horizontalAdvance(text);
+    double a = mid - dir * total / midR / 2.0;
+
+    // Glyph outlines, filled with antialiasing: rotated drawText snaps glyphs
+    // to the pixel grid and looks jagged.
+    const double baseline = (fm.ascent() - fm.descent()) / 2.0;
+    QPainterPath textPath;
+    for (const QString& ch : chars) {
+        const double w = fm.horizontalAdvance(ch);
+        const double ac = a + dir * w / midR / 2.0;
+        QPainterPath glyph;
+        glyph.addText(-w / 2.0, baseline, font, ch);
+        QTransform t;
+        t.translate(polar(c, midR, ac).x(), polar(c, midR, ac).y());
+        t.rotate(ac * 180.0 / Pi + (flipped ? 180.0 : 0.0));
+        textPath.addPath(t.map(glyph));
+        a += dir * w / midR;
+    }
+    // White text with a soft drop shadow and a thin dark outline, so it reads
+    // on bright and dark blocks alike.
+    const bool free = seg.kind == ScanNodeKind::FreeSpace;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(0, 0, 0, 40), 2.2 * fs, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(textPath.translated(0, 0.9 * fs));
+    // A faint halo: a wide, very light stroke under a narrower, slightly darker one.
+    p.setPen(QPen(QColor(0x05, 0x07, 0x0B, free ? 18 : 28), 2.6 * fs, Qt::SolidLine,
+                  Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(textPath);
+    p.setPen(QPen(QColor(0x05, 0x07, 0x0B, free ? 30 : 45), 1.3 * fs, Qt::SolidLine,
+                  Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(textPath);
+    p.setPen(Qt::NoPen);
+    p.fillPath(textPath, free ? Theme::TextSoft : QColor(255, 255, 255));
+    p.restore();
+}
+
 void SunburstWidget::paintTicks(QPainter& p, QPointF c, double s) const {
     const QPen minor(QColor(0x22, 0x2A, 0x38), 1.0);
     const QPen major(QColor(0x3A, 0x44, 0x58), 1.5);
@@ -494,6 +583,8 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
         cp.setRenderHint(QPainter::Antialiasing);
         for (int i = 1; i < m_segments.size(); ++i)
             paintSegment(cp, m_segments[i], c, s, false);
+        for (int i = 1; i < m_segments.size(); ++i)
+            paintLabel(cp, m_segments[i], c, s);
         m_cacheValid = true;
     }
 
@@ -508,6 +599,9 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
             if (i != hov && isRelated(i, hov))
                 paintSegment(p, m_segments[i], c, s, false);
         paintSegment(p, m_segments[hov], c, s, true);
+        for (int i = 1; i < m_segments.size(); ++i)
+            if (isRelated(i, hov))
+                paintLabel(p, m_segments[i], c, s);
     } else {
         p.drawPixmap(0, 0, m_cache);
     }

@@ -254,7 +254,9 @@ void StatusLine::paintEvent(QPaintEvent*) {
     QFont nameFont = Theme::font(12, QFont::Medium);
     QFont infoFont = Theme::font(12);
     const QFontMetricsF nm(nameFont), im(infoFont);
-    const QString name = nm.elidedText(m_name, Qt::ElideMiddle, std::max(0.0, std::min(maxX - x, maxX * 0.6)));
+    // With nothing after it (a full path) the name may take the whole line.
+    const double nameRoom = m_info.isEmpty() ? maxX - x : std::min(maxX - x, maxX * 0.6);
+    const QString name = nm.elidedText(m_name, Qt::ElideMiddle, std::max(0.0, nameRoom));
     p.setFont(nameFont);
     p.setPen(Theme::Text);
     p.drawText(QRectF(x, 0, maxX - x, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
@@ -472,6 +474,7 @@ void ResultsPage::updateFromState() {
     m_diskBtn->setChecked(!logical);
 
     m_chart->setRootLabel(m_state->targetLabel());
+    m_chart->setShowLabels(m_state->chartLabels());
     m_chart->setData(tree, cur, m_state->expandedSmallGroups(), m_state->sizeMode());
     m_legend->setKeys(m_chart->legendKeys());
 
@@ -512,9 +515,11 @@ void ResultsPage::updateStatus() {
     } else if (seg->isSmallGroup) {
         m_status->set(seg->color, seg->name, QStringLiteral("· ") + sizes + QStringLiteral(" · ") + s.t("status.click_show"));
     } else {
-        QString info = QStringLiteral("· ") + sizes;
-        if (seg->canOpen) info += QStringLiteral(" · ") + s.t("status.click_open");
-        m_status->set(seg->color, seg->name, info);
+        // Name and size are in the chart's center; the status bar says where it is.
+        const QString path = seg->nodeIndex != NoNode
+                                 ? QDir::toNativeSeparators(m_state->tree()->path(seg->nodeIndex))
+                                 : seg->name;
+        m_status->set(seg->color, path, QString());
     }
 }
 

@@ -73,7 +73,7 @@ QScrollBar::handle:vertical:hover { background: #3A4458; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
-QRadioButton { spacing: 8px; }
+QRadioButton, QCheckBox { spacing: 8px; }
 
 QMenu {
     background: #141923; border: 1px solid #2A3242; border-radius: 10px; padding: 5px;

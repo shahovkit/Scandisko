@@ -31,6 +31,8 @@ public:
     NodeIndex selectedNode() const { return m_selectedNode; }
     const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
     QString language() const { return m_language; }
+    // File and folder names drawn on the chart blocks.
+    bool chartLabels() const { return m_chartLabels; }
     qint64 scanDurationMs() const { return m_scanDurationMs; }
     qint64 scanStartTime() const { return m_scanStartTime; }
 
@@ -50,6 +52,7 @@ public slots:
     void setSizeMode(SizeMode mode);
     void setChartType(ChartType type);
     void setLanguage(const QString& lang);
+    void setChartLabels(bool on);
     void selectNode(NodeIndex idx);
     void navigateInto(NodeIndex idx);
     void navigateUp();
@@ -98,6 +101,7 @@ private:
     NodeIndex m_selectedNode = NoNode;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";
+    bool m_chartLabels = false;
 
     ScanEngine* m_scanEngine = nullptr;
 };
