@@ -2,6 +2,7 @@
 #include "scanner/scan_engine.h"
 #include "i18n/strings.h"
 #include "platform/system_info.h"
+#include "platform/file_ops.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
@@ -202,24 +203,32 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
     emit stateChanged();
 }
 
-void AppState::deletePath(NodeIndex idx) {
-    if (!m_tree || idx == NoNode) return;
+void AppState::moveToTrash(NodeIndex idx, quintptr ownerWindow) {
+    removePath(idx, ownerWindow, false);
+}
+
+void AppState::deletePermanently(NodeIndex idx, quintptr ownerWindow) {
+    removePath(idx, ownerWindow, true);
+}
+
+void AppState::removePath(NodeIndex idx, quintptr ownerWindow, bool permanently) {
+    if (!m_tree || idx == NoNode || idx >= m_tree->nodeCount()) return;
 
     // Never a whole drive or the scanned folder itself.
     if (m_tree->isScanRoot(idx)) return;
 
-    QString nodePath = m_tree->path(idx);
-    QFileInfo info(nodePath);
-    bool ok = false;
-    if (info.isDir()) {
-        ok = QDir(nodePath).removeRecursively();
-    } else {
-        ok = QFile::remove(nodePath);
-    }
-    if (ok) {
+    const QString nodePath = m_tree->path(idx);
+    const FileOps::Result result = permanently ? FileOps::deletePermanently(nodePath, ownerWindow)
+                                               : FileOps::moveToTrash(nodePath, ownerWindow);
+    switch (result) {
+    case FileOps::Result::Done:
         deleteNodeFromTree(idx);
-    } else {
+        break;
+    case FileOps::Result::Cancelled:
+        break;   // the user said no in a system dialog
+    case FileOps::Result::Failed:
         emit deleteError(Strings::instance().t("errors.delete_in_use"));
+        break;
     }
 }
 

@@ -157,6 +157,13 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
         p.drawPath(roundedCornerPath({{8, 6}, {8, 4}, {16, 4}, {16, 6}}));
         p.drawPath(roundedCornerPath({{6, 6}, {7, 20}, {17, 20}, {18, 6}}));
         break;
+    case Icon::TrashX:   // trash can with a cross: gone for good
+        p.drawLine(QPointF(3, 6), QPointF(21, 6));
+        p.drawPath(roundedCornerPath({{8, 6}, {8, 4}, {16, 4}, {16, 6}}));
+        p.drawPath(roundedCornerPath({{6, 6}, {7, 20}, {17, 20}, {18, 6}}));
+        p.drawLine(QPointF(9.8, 10.3), QPointF(14.2, 15.7));
+        p.drawLine(QPointF(14.2, 10.3), QPointF(9.8, 15.7));
+        break;
     }
     p.restore();
 }

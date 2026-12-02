@@ -20,7 +20,8 @@ public:
 signals:
     void showInExplorer();
     void copyPath();
-    void deleteRequested();
+    void trashRequested();
+    void deletePermanentlyRequested();
     void closed();
 
 protected:
@@ -32,6 +33,7 @@ private:
     QLabel* m_sizes;
     MenuRow* m_show;
     MenuRow* m_copy;
+    MenuRow* m_trash;
     MenuRow* m_delete;
     QWidget* m_deleteDivider;
 };

@@ -11,7 +11,7 @@ class QPainter;
 // module needed).
 enum class Icon {
     Logo, Settings, Back, Home, Rescan, Plus, ChevronRight, Drive, Folder,
-    Search, Shield, ShieldAlert, External, Copy, Trash,
+    Search, Shield, ShieldAlert, External, Copy, Trash, TrashX,
 };
 
 namespace Icons {

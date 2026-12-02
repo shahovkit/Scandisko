@@ -406,9 +406,15 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     connect(m_menu, &ItemMenu::closed, this, [this]() { m_chart->setMenuSegment(-1); });
     connect(m_menu, &ItemMenu::showInExplorer, this, [this]() { m_state->openInExplorer(m_menuNode); });
     connect(m_menu, &ItemMenu::copyPath, this, [this]() { m_state->copyPath(m_menuNode); });
-    connect(m_menu, &ItemMenu::deleteRequested, this, [this]() {
+    // Both run after the popup has closed.
+    connect(m_menu, &ItemMenu::trashRequested, this, [this]() {
         const NodeIndex n = m_menuNode;
-        // Let the popup close first.
+        QMetaObject::invokeMethod(this, [this, n]() {
+            m_state->moveToTrash(n, static_cast<quintptr>(window()->winId()));
+        }, Qt::QueuedConnection);
+    });
+    connect(m_menu, &ItemMenu::deletePermanentlyRequested, this, [this]() {
+        const NodeIndex n = m_menuNode;
         QMetaObject::invokeMethod(this, [this, n]() { confirmAndDelete(n); }, Qt::QueuedConnection);
     });
 
@@ -537,7 +543,7 @@ void ResultsPage::confirmAndDelete(NodeIndex idx) {
 
     QMessageBox box(QMessageBox::Warning, s.t("delete.confirm_title"), text, QMessageBox::NoButton, this);
     box.setInformativeText(QDir::toNativeSeparators(tree->path(idx)) + "\n\n" + s.t("delete.cannot_undo"));
-    QPushButton* deleteBtn = box.addButton(s.t("actions.delete"), QMessageBox::DestructiveRole);
+    QPushButton* deleteBtn = box.addButton(s.t("actions.delete_permanently_confirm"), QMessageBox::DestructiveRole);
     deleteBtn->setProperty("kind", "danger");
     QPushButton* cancelBtn = box.addButton(s.t("actions.cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(cancelBtn);
@@ -545,5 +551,5 @@ void ResultsPage::confirmAndDelete(NodeIndex idx) {
     box.exec();
 
     if (box.clickedButton() == deleteBtn)
-        m_state->deletePath(idx);
+        m_state->deletePermanently(idx, static_cast<quintptr>(window()->winId()));
 }

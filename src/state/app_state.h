@@ -56,7 +56,11 @@ public slots:
     void navigateToRoot();
     void toggleSmallGroup(NodeIndex parentIdx);
     void deleteNodeFromTree(NodeIndex idx);
-    void deletePath(NodeIndex idx);
+    // To the Recycle Bin / Trash without asking; the system asks when it
+    // cannot recycle the item.
+    void moveToTrash(NodeIndex idx, quintptr ownerWindow);
+    // For good; the caller has asked the user.
+    void deletePermanently(NodeIndex idx, quintptr ownerWindow);
     void openInExplorer(NodeIndex idx);
     void copyPath(NodeIndex idx);
 
@@ -73,6 +77,7 @@ private slots:
 
 private:
     void cancelCurrentScan();
+    void removePath(NodeIndex idx, quintptr ownerWindow, bool permanently);
 
     ScanState m_scanState = ScanState::Idle;
     QString m_scanError;

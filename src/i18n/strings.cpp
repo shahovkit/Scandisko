@@ -173,8 +173,12 @@ void Strings::initTranslations() {
     ru["actions.copy_path"] = QString::fromUtf8("Копировать путь");
     en["actions.delete"] = QString::fromUtf8("Delete");
     ru["actions.delete"] = QString::fromUtf8("Удалить");
-    en["actions.delete_ellipsis"] = QString::fromUtf8("Delete…");
-    ru["actions.delete_ellipsis"] = QString::fromUtf8("Удалить…");
+    en["actions.delete_tip"] = QString::fromUtf8("Move to the Recycle Bin");
+    en["actions.delete_permanently"] = QString::fromUtf8("Permanently delete…");
+    en["actions.delete_permanently_confirm"] = QString::fromUtf8("Delete permanently");
+    ru["actions.delete_tip"] = QString::fromUtf8("Переместить в корзину");
+    ru["actions.delete_permanently"] = QString::fromUtf8("Удалить навсегда…");
+    ru["actions.delete_permanently_confirm"] = QString::fromUtf8("Удалить навсегда");
     en["actions.cancel"] = QString::fromUtf8("Cancel");
     ru["actions.cancel"] = QString::fromUtf8("Отмена");
     en["actions.close"] = QString::fromUtf8("Close");

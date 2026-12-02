@@ -53,7 +53,8 @@ ItemMenu::ItemMenu(QWidget* parent)
 
     auto* show = m_show = new MenuRow(Icon::External, false);
     auto* copy = m_copy = new MenuRow(Icon::Copy, false);
-    auto* del = m_delete = new MenuRow(Icon::Trash, true);
+    auto* trash = m_trash = new MenuRow(Icon::Trash, false);
+    auto* del = m_delete = new MenuRow(Icon::TrashX, true);
     layout->addWidget(show);
     layout->addWidget(copy);
     m_deleteDivider = new QWidget;
@@ -61,11 +62,13 @@ ItemMenu::ItemMenu(QWidget* parent)
     dl->setContentsMargins(0, 4, 0, 4);
     dl->addWidget(divider());
     layout->addWidget(m_deleteDivider);
+    layout->addWidget(trash);
     layout->addWidget(del);
 
     connect(show, &QAbstractButton::clicked, this, [this]() { hide(); emit showInExplorer(); });
     connect(copy, &QAbstractButton::clicked, this, [this]() { hide(); emit copyPath(); });
-    connect(del, &QAbstractButton::clicked, this, [this]() { hide(); emit deleteRequested(); });
+    connect(trash, &QAbstractButton::clicked, this, [this]() { hide(); emit trashRequested(); });
+    connect(del, &QAbstractButton::clicked, this, [this]() { hide(); emit deletePermanentlyRequested(); });
 }
 
 void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint& globalPos) {
@@ -82,7 +85,9 @@ void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint&
     m_show->setText(s.t("actions.show_in_file_manager"));
 #endif
     m_copy->setText(s.t("actions.copy_path"));
-    m_delete->setText(s.t("actions.delete_ellipsis"));
+    m_trash->setText(s.t("actions.delete"));
+    m_trash->setToolTip(s.t("actions.delete_tip"));
+    m_delete->setText(s.t("actions.delete_permanently"));
     adjustSize();
 
     QPoint pos = globalPos;
@@ -97,6 +102,7 @@ void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint&
 
 void ItemMenu::setDeleteVisible(bool visible) {
     m_deleteDivider->setVisible(visible);
+    m_trash->setVisible(visible);
     m_delete->setVisible(visible);
 }
 

@@ -46,6 +46,7 @@ set(SOURCES
     src/state/app_state.cpp
     ${SCAN_BACKEND_SOURCE}
     src/platform/system_info.cpp
+    src/platform/file_ops.cpp
     src/widgets/theme.cpp
     src/widgets/icons.cpp
     src/widgets/main_window.cpp
@@ -67,6 +68,7 @@ set(HEADERS
     src/scanner/scan_backend.h
     src/state/app_state.h
     src/platform/system_info.h
+    src/platform/file_ops.h
     src/widgets/theme.h
     src/widgets/icons.h
     src/widgets/main_window.h
@@ -102,8 +104,9 @@ target_link_libraries(Scandisko PRIVATE Qt6::Widgets)
 
 if(WIN32)
     set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
-    # dwmapi: dark title bar; shell32/advapi32: restart as administrator.
-    target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32)
+    # dwmapi: dark title bar; shell32/advapi32: restart as administrator;
+    # ole32/uuid: Explorer's delete (IFileOperation).
+    target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32 ole32 uuid)
 endif()
 
 if(APPLE)
