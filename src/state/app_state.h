@@ -20,7 +20,9 @@ public:
     // State accessors
     ScanState scanState() const { return m_scanState; }
     QString scanError() const { return m_scanError; }
-    QString targetPath() const { return m_targetPath; }
+    // First scan target; targetPaths() lists all of them (several drives).
+    QString targetPath() const { return m_targetPaths.value(0); }
+    QStringList targetPaths() const { return m_targetPaths; }
     ScanProgress progress() const { return m_progress; }
     ScanTree* tree() const { return m_tree; }
 
@@ -41,6 +43,7 @@ public:
 
 public slots:
     void startScan(const QString& path);
+    void startScan(const QStringList& paths);
     void cancelScan();
     // Leave the results and go back to the drive list.
     void resetToIdle();
@@ -74,7 +77,7 @@ private:
     ScanState m_scanState = ScanState::Idle;
     QString m_scanError;
     QString m_jobId;
-    QString m_targetPath;
+    QStringList m_targetPaths;
     QString m_targetLabel;
     SizeMode m_sizeMode = SizeMode::OnDisk;
     qint64 m_fileCount = 0;

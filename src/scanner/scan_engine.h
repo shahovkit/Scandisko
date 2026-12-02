@@ -3,6 +3,7 @@
 #include <QThread>
 #include <QAtomicInt>
 #include <QString>
+#include <QStringList>
 #include "models/scan_tree.h"
 #include "models/scan_progress.h"
 
@@ -10,7 +11,8 @@ class ScanEngine : public QThread {
     Q_OBJECT
 
 public:
-    explicit ScanEngine(const QString& targetPath, const QString& jobId, QObject* parent = nullptr);
+    // Several paths are scanned into one tree under an unnamed root.
+    explicit ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent = nullptr);
     ~ScanEngine() override;
 
     void cancel();
@@ -24,7 +26,7 @@ protected:
     void run() override;
 
 private:
-    QString m_targetPath;
+    QStringList m_targetPaths;
     QString m_jobId;
     QAtomicInt m_cancelled{0};
 

@@ -16,7 +16,7 @@ static const QHash<QString, ColorKey>& extKeyMap() {
         addAll(ColorKey::Archive,    {"zip","tar","gz","7z","rar","bz2","xz","zst","cab","iso","dmg","tgz","vhdx","vhd","vmdk","wim","esd"});
         addAll(ColorKey::Document,   {"pdf","doc","docx","xls","xlsx","ppt","pptx","odt","ods","odp","txt","rtf","csv","epub"});
         addAll(ColorKey::Code,       {"js","ts","py","java","cpp","c","h","cs","go","rs","rb","php","html","css","json","xml","yaml","yml","toml","tsx","jsx","sh","bat","ps1","sql","md","vue","svelte","swift","kt"});
-        addAll(ColorKey::Executable, {"exe","dll","so","dylib","bin","msi","app","com","sys","drv"});
+        addAll(ColorKey::Executable, {"exe","dll","so","dylib","msi","app","com","sys","drv"});
         addAll(ColorKey::Database,   {"db","sqlite","sqlite3","mdb","accdb","dbf"});
         addAll(ColorKey::Font,       {"ttf","otf","woff","woff2","eot"});
     }
@@ -24,6 +24,14 @@ static const QHash<QString, ColorKey>& extKeyMap() {
 }
 
 ColorKey fileColorKey(const QString& name) {
+    // Windows memory files (paging, hibernation, app swap) end in .sys like
+    // drivers do, but they hold no code.
+    static const QStringList memoryFiles = {
+        QStringLiteral("pagefile.sys"), QStringLiteral("hiberfil.sys"), QStringLiteral("swapfile.sys"),
+    };
+    if (memoryFiles.contains(name, Qt::CaseInsensitive))
+        return ColorKey::Other;
+
     const int dot = name.lastIndexOf(u'.');
     if (dot <= 0) return ColorKey::Other;
     return extKeyMap().value(name.mid(dot + 1).toLower(), ColorKey::Other);

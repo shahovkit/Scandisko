@@ -15,13 +15,16 @@ int main(int argc, char* argv[]) {
     MainWindow window(&state);
     window.show();
 
-    // "--scan <path>": start scanning right away (used when the app restarts
-    // itself as administrator).
+    // "--scan <path> [<path>...]": start scanning right away (used when the
+    // app restarts itself as administrator).
     const QStringList args = app.arguments();
     const qsizetype at = args.indexOf(QStringLiteral("--scan"));
-    if (at >= 0 && at + 1 < args.size()) {
-        const QString path = args.at(at + 1);
-        QTimer::singleShot(0, &state, [&state, path]() { state.startScan(path); });
+    if (at >= 0) {
+        QStringList paths;
+        for (qsizetype i = at + 1; i < args.size() && !args.at(i).startsWith(QLatin1String("--")); ++i)
+            paths << args.at(i);
+        if (!paths.isEmpty())
+            QTimer::singleShot(0, &state, [&state, paths]() { state.startScan(paths); });
     }
 
     return app.exec();

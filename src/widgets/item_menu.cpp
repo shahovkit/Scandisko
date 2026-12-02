@@ -56,9 +56,11 @@ ItemMenu::ItemMenu(QWidget* parent)
     auto* del = m_delete = new MenuRow(Icon::Trash, true);
     layout->addWidget(show);
     layout->addWidget(copy);
-    layout->addSpacing(4);
-    layout->addWidget(divider());
-    layout->addSpacing(4);
+    m_deleteDivider = new QWidget;
+    auto* dl = new QVBoxLayout(m_deleteDivider);
+    dl->setContentsMargins(0, 4, 0, 4);
+    dl->addWidget(divider());
+    layout->addWidget(m_deleteDivider);
     layout->addWidget(del);
 
     connect(show, &QAbstractButton::clicked, this, [this]() { hide(); emit showInExplorer(); });
@@ -84,6 +86,11 @@ void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint&
     }
     move(pos);
     show();
+}
+
+void ItemMenu::setDeleteVisible(bool visible) {
+    m_deleteDivider->setVisible(visible);
+    m_delete->setVisible(visible);
 }
 
 void ItemMenu::paintEvent(QPaintEvent*) {

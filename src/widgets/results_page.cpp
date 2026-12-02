@@ -389,7 +389,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     connect(m_sizeBtn, &QAbstractButton::clicked, this, [this]() { m_state->setSizeMode(SizeMode::Logical); });
     connect(m_diskBtn, &QAbstractButton::clicked, this, [this]() { m_state->setSizeMode(SizeMode::OnDisk); });
     connect(m_rescanBtn, &QAbstractButton::clicked, this, [this]() {
-        if (!m_state->targetPath().isEmpty()) m_state->startScan(m_state->targetPath());
+        if (!m_state->targetPaths().isEmpty()) m_state->startScan(m_state->targetPaths());
     });
     connect(m_settingsBtn, &QAbstractButton::clicked, this, &ResultsPage::settingsRequested);
     connect(m_newScanBtn, &QPushButton::clicked, m_state, &AppState::resetToIdle);
@@ -443,7 +443,9 @@ void ResultsPage::updateFromState() {
     QVector<NodeIndex> nodes;
     for (NodeIndex n = cur; n != NoNode; n = tree->parent(n)) {
         QString name = tree->name(n);
-        if (n == tree->root()) name = QDir::toNativeSeparators(m_state->targetPath());
+        if (n == tree->root())
+            name = tree->hasVirtualRoot() ? m_state->targetLabel()
+                                          : QDir::toNativeSeparators(m_state->targetPath());
         names.prepend(name);
         nodes.prepend(n);
     }
@@ -505,6 +507,8 @@ void ResultsPage::showItemMenu(int segmentIndex, const QPoint& globalPos) {
         return;
     }
     m_menuNode = seg->nodeIndex;
+    // A whole drive (or the scanned folder) can be shown or copied, not deleted.
+    m_menu->setDeleteVisible(m_state->tree() && !m_state->tree()->isScanRoot(m_menuNode));
     const QString sizeLine = Strings::instance().t(
         "menu.sizes", {{"size", formatSize(seg->logicalSize)}, {"on_disk", formatSize(seg->size)}});
     m_menu->popup(seg->name, sizeLine, globalPos);
@@ -512,7 +516,7 @@ void ResultsPage::showItemMenu(int segmentIndex, const QPoint& globalPos) {
 
 void ResultsPage::confirmAndDelete(NodeIndex idx) {
     ScanTree* tree = m_state->tree();
-    if (!tree || idx == NoNode || idx >= tree->nodeCount()) return;
+    if (!tree || idx == NoNode || idx >= tree->nodeCount() || tree->isScanRoot(idx)) return;
 
     auto& s = Strings::instance();
     const bool isDir = tree->kind(idx) == ScanNodeKind::Directory;

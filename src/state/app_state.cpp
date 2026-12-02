@@ -33,6 +33,11 @@ void AppState::cancelCurrentScan() {
 }
 
 void AppState::startScan(const QString& path) {
+    startScan(QStringList{path});
+}
+
+void AppState::startScan(const QStringList& paths) {
+    if (paths.isEmpty()) return;
     cancelCurrentScan();
 
     delete m_tree;
@@ -43,8 +48,10 @@ void AppState::startScan(const QString& path) {
     m_progress = ScanProgress();
     m_expandedSmallGroups.clear();
 
-    m_targetPath = path;
-    m_targetLabel = SystemInfo::displayNameForPath(path);
+    m_targetPaths = paths;
+    m_targetLabel = paths.size() == 1
+        ? SystemInfo::displayNameForPath(paths.first())
+        : Strings::instance().t("drives.count", {{"count", QString::number(paths.size())}});
     m_fileCount = 0;
     m_skippedFolders = 0;
     m_jobId = QString::number(QDateTime::currentMSecsSinceEpoch());
@@ -52,7 +59,7 @@ void AppState::startScan(const QString& path) {
     m_scanDurationMs = 0;
     m_scanState = ScanState::Scanning;
 
-    m_scanEngine = new ScanEngine(path, m_jobId);
+    m_scanEngine = new ScanEngine(paths, m_jobId);
     connect(m_scanEngine, &ScanEngine::progressUpdated, this, &AppState::onProgressUpdated);
     connect(m_scanEngine, &ScanEngine::scanCompleted, this, &AppState::onScanCompleted);
     connect(m_scanEngine, &ScanEngine::scanError, this, &AppState::onScanError);
@@ -197,6 +204,9 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
 
 void AppState::deletePath(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
+
+    // Never a whole drive or the scanned folder itself.
+    if (m_tree->isScanRoot(idx)) return;
 
     QString nodePath = m_tree->path(idx);
     QFileInfo info(nodePath);

@@ -92,7 +92,7 @@ void MainWindow::onLanguageChanged() {
 void MainWindow::restartAsAdmin() {
     QStringList args;
     if (!m_state->targetPath().isEmpty() && m_state->scanState() == ScanState::Completed)
-        args << QStringLiteral("--scan") << m_state->targetPath();
+        args << QStringLiteral("--scan") << m_state->targetPaths();
     if (SystemInfo::restartElevated(args))
         qApp->quit();
 }

@@ -15,6 +15,7 @@ public:
     explicit ItemMenu(QWidget* parent = nullptr);
 
     void popup(const QString& name, const QString& sizeLine, const QPoint& globalPos);
+    void setDeleteVisible(bool visible);
 
 signals:
     void showInExplorer();
@@ -32,6 +33,7 @@ private:
     MenuRow* m_show;
     MenuRow* m_copy;
     MenuRow* m_delete;
+    QWidget* m_deleteDivider;
 };
 
 // One row of ItemMenu.

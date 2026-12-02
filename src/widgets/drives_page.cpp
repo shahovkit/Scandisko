@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <QLabel>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
@@ -71,13 +72,8 @@ void DriveCard::setSelected(bool on) {
 void DriveCard::enterEvent(QEnterEvent* e) { m_hover = true; update(); QAbstractButton::enterEvent(e); }
 void DriveCard::leaveEvent(QEvent* e) { m_hover = false; update(); QAbstractButton::leaveEvent(e); }
 
-void DriveCard::mouseDoubleClickEvent(QMouseEvent* e) {
-    if (e->button() == Qt::LeftButton) emit activated();
-}
-
 void DriveCard::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
-        emit clicked();
         emit activated();
         return;
     }
@@ -120,6 +116,26 @@ void DriveCard::paintEvent(QPaintEvent*) {
     p.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
     Icons::paint(p, Icon::Drive, QRectF(tile.center().x() - 8.5, tile.center().y() - 8.5, 17, 17),
                  QColor(0xC3, 0xCA, 0xD7), 1.7);
+
+    // Pick mark on the tile's corner: an empty ring, filled with a tick when picked.
+    const QRectF mark(tile.right() - 11, tile.top() - 5, 16, 16);
+    if (m_selected) {
+        p.setPen(QPen(Theme::CardOn, 2));
+        p.setBrush(Theme::Accent);
+        p.drawEllipse(mark);
+        QPen tick(Theme::OnAccent, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        p.setPen(tick);
+        p.setBrush(Qt::NoBrush);
+        QPainterPath t;
+        t.moveTo(mark.left() + 4.5, mark.center().y() + 0.2);
+        t.lineTo(mark.left() + 7, mark.center().y() + 2.6);
+        t.lineTo(mark.right() - 4, mark.center().y() - 2.4);
+        p.drawPath(t);
+    } else {
+        p.setPen(QPen(m_hover ? QColor(0x5A, 0x66, 0x80) : QColor(0x3A, 0x44, 0x58), 1.5));
+        p.setBrush(m_hover ? Theme::CardHover : Theme::Card);
+        p.drawEllipse(mark.adjusted(1, 1, -1, -1));
+    }
 
     // Usage ring
     const QRectF ring(right - 44, pad, 44, 44);
@@ -412,57 +428,79 @@ void DrivesPage::refresh() {
     int i = 0;
     for (const auto& v : vols) {
         auto* card = new DriveCard(v, m_gridHost);
-        connect(card, &QAbstractButton::clicked, this, [this, root = v.rootPath]() { select(root); });
-        connect(card, &DriveCard::activated, this, [this, root = v.rootPath]() {
-            select(root);
-            startSelected();
-        });
+        connect(card, &QAbstractButton::clicked, this, [this, root = v.rootPath]() { toggle(root); });
+        // Enter: scan just this drive.
+        connect(card, &DriveCard::activated, this, [this, root = v.rootPath]() { m_state->startScan(root); });
         m_grid->addWidget(card, i / 2, i % 2);
         m_cards.append(card);
         ++i;
     }
 
-    // Keep the selection when the drive is still there; else the system drive.
-    bool found = false;
+    // Keep the picked drives that are still there; else the last scan's drives;
+    // else the first (system) drive.
+    QStringList kept;
     for (DriveCard* c : m_cards)
-        if (c->volume().rootPath == m_selectedRoot) found = true;
-    if (!found) {
-        // A previous scan's target when it was a drive.
-        m_selectedRoot.clear();
-        for (DriveCard* c : m_cards)
-            if (QDir::cleanPath(c->volume().rootPath) == QDir::cleanPath(QDir::fromNativeSeparators(m_state->targetPath())))
-                m_selectedRoot = c->volume().rootPath;
-        if (m_selectedRoot.isEmpty() && !m_cards.isEmpty())
-            m_selectedRoot = m_cards.first()->volume().rootPath;
+        if (m_selected.contains(c->volume().rootPath)) kept << c->volume().rootPath;
+    if (kept.isEmpty()) {
+        for (const QString& target : m_state->targetPaths())
+            for (DriveCard* c : m_cards)
+                if (QDir::cleanPath(c->volume().rootPath) == QDir::cleanPath(QDir::fromNativeSeparators(target)))
+                    kept << c->volume().rootPath;
     }
-    select(m_selectedRoot);
+    if (kept.isEmpty() && !m_cards.isEmpty())
+        kept << m_cards.first()->volume().rootPath;
+    m_selected = QSet<QString>(kept.begin(), kept.end());
+    updateSelection();
 }
 
-void DrivesPage::select(const QString& rootPath) {
-    m_selectedRoot = rootPath;
-    for (DriveCard* c : m_cards) c->setSelected(c->volume().rootPath == rootPath);
+void DrivesPage::toggle(const QString& rootPath) {
+    if (m_selected.contains(rootPath)) m_selected.remove(rootPath);
+    else m_selected.insert(rootPath);
+    updateSelection();
+}
+
+void DrivesPage::updateSelection() {
+    for (DriveCard* c : m_cards) c->setSelected(m_selected.contains(c->volume().rootPath));
     updateActionBar();
+}
+
+QList<const SystemInfo::Volume*> DrivesPage::selectedVolumes() const {
+    // In card order, so the scan and the chart follow the list.
+    QList<const SystemInfo::Volume*> out;
+    for (DriveCard* c : m_cards)
+        if (m_selected.contains(c->volume().rootPath)) out << &c->volume();
+    return out;
 }
 
 void DrivesPage::updateActionBar() {
     auto& s = Strings::instance();
-    const SystemInfo::Volume* sel = nullptr;
-    for (DriveCard* c : m_cards)
-        if (c->volume().rootPath == m_selectedRoot) sel = &c->volume();
-    if (sel) {
-        m_selectedLabel->setText(sel->name + QStringLiteral(" · ") + formatSize(sel->total));
-        m_scanBtn->setText(s.t("drives.scan_button", {{"drive", sel->shortName}}));
+    const auto sel = selectedVolumes();
+    if (sel.size() == 1) {
+        m_selectedLabel->setText(sel[0]->name + QStringLiteral(" · ") + formatSize(sel[0]->total));
+        m_scanBtn->setText(s.t("drives.scan_button", {{"drive", sel[0]->shortName}}));
+        m_scanBtn->setEnabled(true);
+    } else if (sel.size() > 1) {
+        QStringList names;
+        qint64 total = 0;
+        for (const auto* v : sel) {
+            names << v->shortName;
+            total += v->total;
+        }
+        m_selectedLabel->setText(names.join(QStringLiteral(", ")) + QStringLiteral(" · ") + formatSize(total));
+        m_scanBtn->setText(s.t("drives.scan_many", {{"count", QString::number(sel.size())}}));
         m_scanBtn->setEnabled(true);
     } else {
-        m_selectedLabel->setText(s.t("drives.none"));
+        m_selectedLabel->setText(s.t(m_cards.isEmpty() ? "drives.none" : "drives.pick"));
         m_scanBtn->setText(s.t("toolbar.scan"));
         m_scanBtn->setEnabled(false);
     }
 }
 
 void DrivesPage::startSelected() {
-    if (!m_selectedRoot.isEmpty())
-        m_state->startScan(m_selectedRoot);
+    QStringList roots;
+    for (const auto* v : selectedVolumes()) roots << v->rootPath;
+    if (!roots.isEmpty())
+        m_state->startScan(roots);
 }
 
 void DrivesPage::chooseFolder() {

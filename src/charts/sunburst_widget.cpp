@@ -425,9 +425,17 @@ void SunburstWidget::paintCenter(QPainter& p, QPointF c, double s) const {
     } else if (atTop) {
         label = m_rootLabel.isEmpty() ? root.name : m_rootLabel;
         big = formatSize(value(root));
+        // Free space sits under the root, or under each drive of a multi-drive scan.
         qint64 freeBytes = -1;
-        for (NodeIndex ch = m_tree->firstChild(m_rootIdx); ch != NoNode; ch = m_tree->nextSibling(ch))
-            if (m_tree->kind(ch) == ScanNodeKind::FreeSpace) freeBytes = nodeValue(*m_tree, ch, m_mode);
+        auto addFree = [&](NodeIndex parent) {
+            for (NodeIndex ch = m_tree->firstChild(parent); ch != NoNode; ch = m_tree->nextSibling(ch))
+                if (m_tree->kind(ch) == ScanNodeKind::FreeSpace)
+                    freeBytes = std::max<qint64>(freeBytes, 0) + nodeValue(*m_tree, ch, m_mode);
+        };
+        addFree(m_rootIdx);
+        if (m_tree->hasVirtualRoot())
+            for (NodeIndex d = m_tree->firstChild(m_rootIdx); d != NoNode; d = m_tree->nextSibling(d))
+                addFree(d);
         if (freeBytes >= 0)
             sub = str.t("center.used_free", {{"used", formatSize(value(root) - freeBytes)},
                                              {"free", formatSize(freeBytes)}});

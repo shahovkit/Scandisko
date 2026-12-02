@@ -101,8 +101,11 @@ QString ScanTree::path(NodeIndex idx) const {
         cur = m_nodes[cur].parent;
     }
 
-    // Root name is the full root path (e.g. "C:\\" or "/")
+    // Root name is the full root path (e.g. "C:\\" or "/"). A scan of several
+    // drives has an unnamed root above them, which is not part of any path.
     if (chain.isEmpty()) return {};
+    if (chain.size() > 1 && m_nodes[chain.last()].nameLength == 0)
+        chain.removeLast();
 
     QString result = name(chain.last());
     for (int i = chain.size() - 2; i >= 0; --i) {

@@ -33,8 +33,8 @@ void Strings::initTranslations() {
     ru["toolbar.settings"] = QString::fromUtf8("Настройки");
     en["drives.eyebrow"] = QString::fromUtf8("New scan");
     ru["drives.eyebrow"] = QString::fromUtf8("Новое сканирование");
-    en["drives.select"] = QString::fromUtf8("Select a drive to scan");
-    ru["drives.select"] = QString::fromUtf8("Выберите диск для сканирования");
+    en["drives.select"] = QString::fromUtf8("Select drives to scan");
+    ru["drives.select"] = QString::fromUtf8("Выберите диски для сканирования");
     en["drives.free_of"] = QString::fromUtf8("{free} free of {total}");
     ru["drives.free_of"] = QString::fromUtf8("{free} свободно из {total}");
     en["drives.local_disk"] = QString::fromUtf8("Local Disk");
@@ -60,7 +60,13 @@ void Strings::initTranslations() {
     en["drives.scan_button"] = QString::fromUtf8("Scan {drive}");
     ru["drives.scan_button"] = QString::fromUtf8("Сканировать {drive}");
     en["drives.none"] = QString::fromUtf8("No drives found");
+    en["drives.pick"] = QString::fromUtf8("Pick one or more drives");
+    en["drives.scan_many"] = QString::fromUtf8("Scan {count} drives");
+    en["drives.count"] = QString::fromUtf8("{count} drives");
     ru["drives.none"] = QString::fromUtf8("Диски не найдены");
+    ru["drives.pick"] = QString::fromUtf8("Выберите один или несколько дисков");
+    ru["drives.scan_many"] = QString::fromUtf8("Сканировать диски: {count}");
+    ru["drives.count"] = QString::fromUtf8("Дисков: {count}");
     en["admin.note"] = QString::fromUtf8("Protected system folders need administrator rights. Totals may be lower than Windows reports.");
     ru["admin.note"] = QString::fromUtf8("Для защищённых системных папок нужны права администратора. Итоги могут быть меньше, чем показывает Windows.");
     en["admin.restart"] = QString::fromUtf8("Restart as administrator");

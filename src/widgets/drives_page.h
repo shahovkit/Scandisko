@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QSet>
 #include <QWidget>
 #include "platform/system_info.h"
 
@@ -21,13 +22,12 @@ public:
     QSize minimumSizeHint() const override { return {220, 114}; }
 
 signals:
-    void activated();   // double-click / Enter
+    void activated();   // Enter: scan this drive alone
 
 protected:
     void paintEvent(QPaintEvent*) override;
     void enterEvent(QEnterEvent*) override;
     void leaveEvent(QEvent*) override;
-    void mouseDoubleClickEvent(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
 
 private:
@@ -67,7 +67,9 @@ signals:
     void restartAsAdminRequested();
 
 private:
-    void select(const QString& rootPath);
+    void toggle(const QString& rootPath);
+    void updateSelection();
+    QList<const SystemInfo::Volume*> selectedVolumes() const;
     void startSelected();
     void chooseFolder();
     void updateActionBar();
@@ -86,5 +88,5 @@ private:
     QLabel* m_readyLabel;
     QLabel* m_selectedLabel;
     QPushButton* m_scanBtn;
-    QString m_selectedRoot;
+    QSet<QString> m_selected;   // root paths of the picked drives
 };

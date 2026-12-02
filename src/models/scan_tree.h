@@ -90,6 +90,15 @@ public:
     // Root is always index 0 (if tree is non-empty)
     NodeIndex root() const { return m_nodes.isEmpty() ? NoNode : 0; }
 
+    // A scan of several drives puts them under an unnamed root.
+    bool hasVirtualRoot() const { return !m_nodes.isEmpty() && m_nodes[0].nameLength == 0; }
+    // The top folder of a scan: the root, or a drive under the unnamed root.
+    // These are never deleted from disk.
+    bool isScanRoot(NodeIndex idx) const {
+        const NodeIndex p = m_nodes[idx].parent;
+        return p == NoNode || (p == 0 && hasVirtualRoot());
+    }
+
 private:
     NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
                         int64_t logicalSize, bool accessible);

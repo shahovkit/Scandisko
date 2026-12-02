@@ -189,8 +189,8 @@ private:
 
 } // namespace
 
-ScanEngine::ScanEngine(const QString& targetPath, const QString& jobId, QObject* parent)
-    : QThread(parent), m_targetPath(targetPath), m_jobId(jobId)
+ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent)
+    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId)
 {
 }
 
@@ -218,37 +218,64 @@ void ScanEngine::insertTopFile(QVector<TopFileEntry>& topFiles, const TopFileEnt
 // back here, its children are appended to the tree, and its subdirectories are
 // queued for the workers.
 void ScanEngine::run() {
-    ScanBackend backend;
+    // One backend per target: each anchors its own per-volume state (mount
+    // boundary, hard-link dedup by file ID, which is only unique per volume).
+    struct Target {
+        std::unique_ptr<ScanBackend> backend;
+        QString resolved;
+        bool driveRoot = false;
+        ScanDiskSpace space;
+        NodeIndex node = NoNode;
+        QStringList inaccessibleDirs;
+    };
+    std::vector<Target> targets;
+    for (const QString& path : m_targetPaths) {
+        Target t;
+        t.backend = std::make_unique<ScanBackend>();
+        t.resolved = t.backend->normalizeRoot(path);
+        t.driveRoot = t.backend->isDriveRoot(t.resolved);
+        if (t.driveRoot)
+            t.space = t.backend->queryDiskSpace(t.resolved);
+        t.backend->setRoot(t.resolved);
+        targets.push_back(std::move(t));
+    }
+    if (targets.empty()) {
+        emit scanError(QStringLiteral("Nothing to scan"));
+        return;
+    }
 
-    QString resolved = backend.normalizeRoot(m_targetPath);
-    backend.setRoot(resolved);
+    // Progress estimate: the used space of every drive, when all are known.
+    qint64 estimatedTotalBytes = 0;
+    for (const Target& t : targets) {
+        if (!t.driveRoot || !t.space.valid) {
+            estimatedTotalBytes = -1;
+            break;
+        }
+        estimatedTotalBytes += t.space.total - t.space.free;
+    }
+
+    auto rootNameOf = [](const QString& resolved) {
+        QString name = QFileInfo(resolved).fileName();
+        return name.isEmpty() ? resolved : name;
+    };
+
+    // One target is the tree's root. Several hang under an unnamed root, which
+    // ScanTree::path() leaves out.
+    auto tree = std::make_unique<ScanTree>();
+    NodeIndex rootIdx;
+    if (targets.size() == 1) {
+        rootIdx = tree->addNode(NoNode, rootNameOf(targets[0].resolved), ScanNodeKind::Directory, 0, true);
+        targets[0].node = rootIdx;
+    } else {
+        rootIdx = tree->addNode(NoNode, QString(), ScanNodeKind::Directory, 0, true);
+        for (Target& t : targets)
+            t.node = tree->addNode(rootIdx, rootNameOf(t.resolved), ScanNodeKind::Directory, 0, true);
+    }
 
     int itemsProcessed = 0;
     qint64 bytesAccounted = 0;
-    QString currentPath = resolved;
+    QString currentPath = targets[0].resolved;
     QVector<TopFileEntry> topFiles;
-
-    bool driveRoot = backend.isDriveRoot(resolved);
-    ScanDiskSpace space;
-    if (driveRoot)
-        space = backend.queryDiskSpace(resolved);
-    qint64 estimatedTotalBytes = (driveRoot && space.valid)
-                                     ? (space.total - space.free) : -1;
-
-    QString rootName = QFileInfo(resolved).fileName();
-    if (rootName.isEmpty()) rootName = resolved;
-
-    auto tree = std::make_unique<ScanTree>();
-    NodeIndex rootIdx = tree->addNode(NoNode, rootName, ScanNodeKind::Directory, 0, true);
-
-    QStringList inaccessibleDirs;
-
-    const ScanStorageKind storage = backend.storageKind(resolved);
-    const int overrideWorkers = qEnvironmentVariableIntValue(WorkerOverrideEnv);
-    const int workerCount = overrideWorkers > 0 ? std::min(overrideWorkers, MaxWorkers)
-                                                : workersFor(storage);
-    qCDebug(lcScan) << "scan" << resolved << "storage:" << storageKindName(storage)
-                    << "workers:" << workerCount << (overrideWorkers > 0 ? "(override)" : "");
 
     QElapsedTimer scanTimer;
     scanTimer.start();
@@ -272,13 +299,23 @@ void ScanEngine::run() {
         emit progressUpdated(p);
     };
 
+    const int overrideWorkers = qEnvironmentVariableIntValue(WorkerOverrideEnv);
+
     try {
-        {
-            ListingPool pool(backend, workerCount, m_cancelled);
+        // Drives are scanned one after another; each one's folders are listed
+        // in parallel, sized for that drive's storage.
+        for (Target& target : targets) {
+            const ScanStorageKind storage = target.backend->storageKind(target.resolved);
+            const int workerCount = overrideWorkers > 0 ? std::min(overrideWorkers, MaxWorkers)
+                                                        : workersFor(storage);
+            qCDebug(lcScan) << "scan" << target.resolved << "storage:" << storageKindName(storage)
+                            << "workers:" << workerCount << (overrideWorkers > 0 ? "(override)" : "");
+
+            ListingPool pool(*target.backend, workerCount, m_cancelled);
 
             std::vector<DirJob> newJobs;
             std::vector<DirResult> results;
-            newJobs.push_back({resolved, rootIdx});
+            newJobs.push_back({target.resolved, target.node});
             size_t outstanding = newJobs.size();   // submitted but not yet processed
             pool.submit(newJobs);
 
@@ -295,7 +332,7 @@ void ScanEngine::run() {
 
                     if (!r.listing.accessible) {
                         tree->node(r.node).setAccessible(false);
-                        inaccessibleDirs.append(r.path);
+                        target.inaccessibleDirs.append(r.path);
                         continue;
                     }
 
@@ -332,23 +369,35 @@ void ScanEngine::run() {
         // which rollUpSizes() relies on.
         tree->rollUpSizes();
 
-        // Drive root: add free-space and inaccessible nodes
-        if (driveRoot && space.valid) {
-            qint64 scannedSize = tree->size(rootIdx);
-            qint64 occupied = space.total - space.free;
+        // Drive roots: add free-space and inaccessible nodes, and size the
+        // drive as its capacity.
+        for (Target& t : targets) {
+            if (!t.driveRoot || !t.space.valid) continue;
+            const qint64 scannedSize = tree->size(t.node);
+            const qint64 occupied = t.space.total - t.space.free;
 
-            NodeIndex freeIdx = tree->prependChild(rootIdx, QStringLiteral("Free"),
-                                                   ScanNodeKind::FreeSpace, space.free, true);
+            NodeIndex freeIdx = tree->prependChild(t.node, QStringLiteral("Free"),
+                                                   ScanNodeKind::FreeSpace, t.space.free, true);
 
             qint64 inaccessibleSize = std::max(occupied - scannedSize, qint64(0));
             inaccessibleSize = std::min(inaccessibleSize, occupied);
-            NodeIndex inaccIdx = tree->insertAfter(rootIdx, freeIdx,
+            NodeIndex inaccIdx = tree->insertAfter(t.node, freeIdx,
                                                    QStringLiteral("[Inaccessible]"),
                                                    ScanNodeKind::Inaccessible, inaccessibleSize, false);
-            tree->setInaccessibleDirs(inaccIdx, inaccessibleDirs);
+            tree->setInaccessibleDirs(inaccIdx, t.inaccessibleDirs);
 
             // The drive's capacity: no separate real size to show for it.
-            tree->setSizes(rootIdx, space.total, space.total);
+            tree->setSizes(t.node, t.space.total, t.space.total);
+        }
+
+        // Several targets: the unnamed root is the sum of its drives.
+        if (targets.size() > 1) {
+            qint64 size = 0, logical = 0;
+            for (const Target& t : targets) {
+                size += tree->size(t.node);
+                logical += tree->logicalSize(t.node);
+            }
+            tree->setSizes(rootIdx, size, logical);
         }
 
         // Final progress
@@ -359,7 +408,7 @@ void ScanEngine::run() {
             p.itemsProcessed = itemsProcessed;
             p.bytesAccounted = bytesAccounted;
             p.estimatedTotalBytes = estimatedTotalBytes;
-            p.currentPath = resolved;
+            p.currentPath = targets.back().resolved;
             p.topFiles = topFiles;
             p.percent = (estimatedTotalBytes > 0) ? 1.0 : -1.0;
             emit progressUpdated(p);
