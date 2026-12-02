@@ -41,7 +41,7 @@ int usedPercent(const SystemInfo::Volume& v) {
     return static_cast<int>(std::lround(100.0 * used / v.total));
 }
 
-QWidget* makeBar(QWidget* parent, bool top) {
+QFrame* makeBar(QWidget* parent, bool top) {
     auto* bar = new QFrame(parent);
     bar->setObjectName(QStringLiteral("bar"));
     bar->setStyleSheet(QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
@@ -270,17 +270,23 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     root->setSpacing(0);
 
     // Toolbar
-    auto* toolbar = makeBar(this, false);
+    auto* toolbar = m_toolbar = makeBar(this, false);
     toolbar->setFixedHeight(44);
     auto* tl = new QHBoxLayout(toolbar);
     tl->setContentsMargins(16, 0, 8, 0);
     tl->setSpacing(10);
+#ifdef Q_OS_MACOS
+    // macOS shows the app's name in the menu bar and keeps Settings in the app
+    // menu, so this bar is just the window's title bar.
+    tl->addStretch();
+#else
     tl->addWidget(new LogoMark(true));
     tl->addStretch();
     auto* settingsBtn = new IconButton(Icon::Settings, 32, 15);
     connect(settingsBtn, &QAbstractButton::clicked, this, &DrivesPage::settingsRequested);
     settingsBtn->setObjectName(QStringLiteral("settings"));
     tl->addWidget(settingsBtn);
+#endif
     root->addWidget(toolbar);
 
     // Content
@@ -342,7 +348,7 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     m_accessNote->setStyleSheet(QStringLiteral(
         "QFrame#accessNote { background: #15130E; border: 1px solid #3A3020; border-radius: 10px; }"));
     auto* al = new QHBoxLayout(m_accessNote);
-    al->setContentsMargins(14, 10, 10, 10);
+    al->setContentsMargins(16, 14, 16, 14);
     al->setSpacing(12);
     auto* shield = new QLabel;
     shield->setPixmap(Icons::make(Icon::ShieldAlert, Theme::Warn, 18, 1.8).pixmap(18, 18));

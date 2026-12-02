@@ -9,6 +9,7 @@ class AppState;
 class SunburstWidget;
 class IconButton;
 class ItemMenu;
+class QFrame;
 class QLabel;
 class QPushButton;
 
@@ -82,6 +83,9 @@ class ResultsPage : public QWidget {
 public:
     explicit ResultsPage(AppState* state, QWidget* parent = nullptr);
 
+    // The bar along the top; the main window fits it to the title bar.
+    QFrame* toolbar() const { return m_toolbar; }
+
     void updateFromState();
 
     // Re-check whether protected folders can be reached (e.g. after Full Disk
@@ -93,6 +97,7 @@ signals:
     void accessFixRequested();   // the status bar's button: see SystemInfo::accessFix()
 
 private:
+    QFrame* m_toolbar;
     void updateTexts();
     void updateStatus();
     void showItemMenu(int segmentIndex, const QPoint& globalPos);

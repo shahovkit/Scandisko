@@ -102,6 +102,13 @@ target_include_directories(Scandisko PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(Scandisko PRIVATE Qt6::Widgets)
 
+if(APPLE)
+    # Title bar integration (Objective-C++, AppKit).
+    enable_language(OBJCXX)
+    target_sources(Scandisko PRIVATE src/platform/mac_window.mm src/platform/mac_window.h)
+    target_link_libraries(Scandisko PRIVATE "-framework AppKit")
+endif()
+
 if(WIN32)
     set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
     # dwmapi: dark title bar; shell32/advapi32: restart as administrator;

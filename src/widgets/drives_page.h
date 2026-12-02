@@ -59,6 +59,9 @@ class DrivesPage : public QWidget {
 public:
     explicit DrivesPage(AppState* state, QWidget* parent = nullptr);
 
+    // The bar along the top; the main window fits it to the title bar.
+    QFrame* toolbar() const { return m_toolbar; }
+
     // Re-enumerate volumes and refresh all texts.
     void refresh();
 
@@ -74,6 +77,7 @@ signals:
     void accessFixRequested();   // the note's button: see SystemInfo::accessFix()
 
 private:
+    QFrame* m_toolbar;
     void toggle(const QString& rootPath);
     void updateSelection();
     QList<const SystemInfo::Volume*> selectedVolumes() const;

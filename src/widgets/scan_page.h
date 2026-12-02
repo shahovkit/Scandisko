@@ -5,6 +5,7 @@
 #include <QWidget>
 
 class AppState;
+class QFrame;
 class QLabel;
 class QPushButton;
 
@@ -70,6 +71,9 @@ class ScanPage : public QWidget {
 public:
     explicit ScanPage(AppState* state, QWidget* parent = nullptr);
 
+    // The bar along the top; the main window fits it to the title bar.
+    QFrame* toolbar() const { return m_toolbar; }
+
     void updateFromState();
 
 protected:
@@ -78,6 +82,7 @@ protected:
     void resizeEvent(QResizeEvent*) override;
 
 private:
+    QFrame* m_toolbar;
     void updatePathText();
 
     AppState* m_state;

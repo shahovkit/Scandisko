@@ -5,9 +5,16 @@
 #include "settings_dialog.h"
 #include "state/app_state.h"
 #include "i18n/strings.h"
+#include "platform/mac_window.h"
 #include "platform/system_info.h"
+#include <QAction>
 #include <QApplication>
+#include <QFrame>
+#include <QLayout>
+#include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QMouseEvent>
 #include <QResizeEvent>
 #include <QStackedWidget>
 #include <QTimer>
@@ -36,6 +43,8 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
     setWindowTitle("Scandisko");
     // The window keeps a fixed client shape; maximizing would break it.
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
+    // macOS: no separate title bar; the window buttons sit in the toolbars.
+    const MacWindow::TitleBar titleBar = MacWindow::useToolbarTitleBar(this);
     setMinimumSize(560, 560 + ExtraHeight);
     resize(760, 760 + ExtraHeight);
 
@@ -47,6 +56,32 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
     m_pages->addWidget(m_scanPage);
     m_pages->addWidget(m_resultsPage);
     setCentralWidget(m_pages);
+
+    if (titleBar.height > 0) {
+        // Each page's toolbar takes the title bar's place: as tall as it, so
+        // its buttons line up with the window buttons, and starting past them.
+        // Text buttons get the compact height of title bar controls.
+        const int gap = 12;
+        for (QFrame* bar : {m_drivesPage->toolbar(), m_scanPage->toolbar(), m_resultsPage->toolbar()}) {
+            bar->setFixedHeight(titleBar.height);
+            bar->layout()->setContentsMargins(titleBar.leftInset + gap, 0, gap, 0);
+            for (QPushButton* b : bar->findChildren<QPushButton*>(Qt::FindDirectChildrenOnly)) {
+                b->setProperty("compact", true);   // see the style sheet in theme.cpp
+                b->setFixedHeight(titleBar.height - 14);
+            }
+            bar->installEventFilter(this);
+        }
+    }
+
+#ifdef Q_OS_MACOS
+    // Settings live in the app menu (Scandisko > Settings…, ⌘,) rather than
+    // in the window. Qt moves the action there and hides the menu holding it.
+    auto* settingsAction = new QAction(this);
+    settingsAction->setMenuRole(QAction::PreferencesRole);
+    settingsAction->setShortcut(QKeySequence::Preferences);
+    connect(settingsAction, &QAction::triggered, this, &MainWindow::openSettings);
+    menuBar()->addMenu(QString())->addAction(settingsAction);
+#endif
 
     connect(m_drivesPage, &DrivesPage::settingsRequested, this, &MainWindow::openSettings);
     connect(m_resultsPage, &ResultsPage::settingsRequested, this, &MainWindow::openSettings);
@@ -170,6 +205,16 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
     }
 #endif
     return QMainWindow::nativeEvent(eventType, message, result);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // A press on a toolbar that no control inside it took (empty space, the
+    // logo, a label) moves the window, as the title bar it replaces would.
+    if (event->type() == QEvent::MouseButtonPress
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton
+            && MacWindow::startWindowDrag(this))
+        return true;
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event) {

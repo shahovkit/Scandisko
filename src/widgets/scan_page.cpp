@@ -221,13 +221,14 @@ ScanPage::ScanPage(AppState* state, QWidget* parent)
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    auto* toolbar = new QFrame;
+    auto* toolbar = m_toolbar = new QFrame;
     toolbar->setObjectName(QStringLiteral("bar"));
     toolbar->setStyleSheet(QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-bottom: 1px solid #1A202B; }"));
     toolbar->setFixedHeight(44);
     auto* tl = new QHBoxLayout(toolbar);
     tl->setContentsMargins(16, 0, 8, 0);
     tl->setSpacing(10);
+#ifndef Q_OS_MACOS   // macOS shows the app's name in the menu bar
     tl->addWidget(new LogoMark(true));
     auto* sep = new QWidget;
     sep->setFixedSize(1, 14);
@@ -235,6 +236,7 @@ ScanPage::ScanPage(AppState* state, QWidget* parent)
     tl->addSpacing(2);
     tl->addWidget(sep);
     tl->addSpacing(2);
+#endif
     m_pulse = new PulseDot;
     tl->addWidget(m_pulse);
     tl->addSpacing(-2);

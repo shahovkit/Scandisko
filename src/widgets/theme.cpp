@@ -48,6 +48,7 @@ QPushButton:hover { background: #1B2231; border-color: #3A4458; }
 QPushButton:pressed { background: #10151E; }
 QPushButton:disabled { color: #5A6375; border-color: #1E2533; }
 QPushButton:focus { outline: none; }
+QPushButton[compact="true"] { min-height: 0; padding: 0 10px; border-radius: 6px; }
 QPushButton[kind="primary"] {
     background: #8B9BFF; color: #0A0D12; border: 0; font-weight: 700;
 }

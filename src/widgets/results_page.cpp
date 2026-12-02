@@ -147,8 +147,13 @@ void BreadcrumbBar::mouseMoveEvent(QMouseEvent* e) {
 void BreadcrumbBar::mousePressEvent(QMouseEvent* e) {
     if (e->button() != Qt::LeftButton) return;
     const auto items = layoutItems();
-    for (const auto& it : items)
-        if (it.rect.contains(e->position()) && !it.isLast) emit crumbClicked(it.node);
+    for (const auto& it : items) {
+        if (it.rect.contains(e->position()) && !it.isLast) {
+            emit crumbClicked(it.node);
+            return;
+        }
+    }
+    e->ignore();   // not on a link: to the toolbar, which drags the window
 }
 
 void BreadcrumbBar::leaveEvent(QEvent*) {
@@ -279,13 +284,15 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     root->setSpacing(0);
 
     // Toolbar
-    auto* toolbar = makeBar(false);
+    auto* toolbar = m_toolbar = makeBar(false);
     toolbar->setFixedHeight(44);
     auto* tl = new QHBoxLayout(toolbar);
     tl->setContentsMargins(12, 0, 8, 0);
     tl->setSpacing(4);
+#ifndef Q_OS_MACOS   // macOS shows the app's name in the menu bar
     tl->addWidget(new LogoMark(false));
     tl->addSpacing(6);
+#endif
     m_backBtn = new IconButton(Icon::Back, 30, 16);
     m_homeBtn = new IconButton(Icon::Home, 30, 15);
     tl->addWidget(m_backBtn);
@@ -328,6 +335,9 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     m_settingsBtn = new IconButton(Icon::Settings, 30, 15);
     tl->addWidget(m_rescanBtn);
     tl->addWidget(m_settingsBtn);
+#ifdef Q_OS_MACOS
+    m_settingsBtn->hide();   // in the app menu: Scandisko > Settings…
+#endif
     m_newScanBtn = new QPushButton;
     m_newScanBtn->setProperty("kind", "primary");
     m_newScanBtn->setIcon(Icons::make(Icon::Plus, Theme::OnAccent, 13, 2.4));
@@ -353,7 +363,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     auto* status = makeBar(true);
     status->setFixedHeight(32);
     auto* stl = new QHBoxLayout(status);
-    stl->setContentsMargins(14, 0, 6, 0);
+    stl->setContentsMargins(14, 0, 14, 0);
     stl->setSpacing(10);
     m_status = new StatusLine;
     stl->addWidget(m_status, 1);
