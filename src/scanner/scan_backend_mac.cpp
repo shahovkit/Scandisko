@@ -16,11 +16,16 @@
 #include <cstdio>
 #include <cerrno>
 
-// macOS backend: getattrlistbulk enumeration (name + type + size + inode + devid
-// in one syscall, the closest analog to Windows' FIND_FIRST_EX_LARGE_FETCH),
-// statfs for volume space, st_dev mount-boundary enforcement so "/" does not
-// descend into other volumes/firmlinks, and (dev, inode) dedup so hard links and
-// APFS clones are counted once.
+// macOS backend: getattrlistbulk enumeration (name, type, sizes, link count and
+// file ID in one syscall, the closest analog to Windows' FIND_FIRST_EX_LARGE_FETCH),
+// statfs for volume space, and a mount boundary so "/" stays on its own volume.
+// Anything with more than one link is counted once, by (devid, fileid).
+//
+// Mount points are recognized by ATTR_DIR_MOUNTSTATUS, not by device ID: the
+// listing reports a mount point with its parent's device, and on APFS the System
+// and Data volumes of a volume group share one st_dev anyway. Without this check,
+// scanning "/" walked the whole Data volume twice: once through the firmlinks
+// (/Users, /Applications, /Library...) and again through /System/Volumes/Data.
 
 struct ScanBackend::Impl {
     dev_t rootDev = 0;
@@ -28,7 +33,18 @@ struct ScanBackend::Impl {
     // listDirectory() runs on several worker threads at once; seenMutex guards
     // the dedup set. rootDev* are written once in setRoot() before workers start.
     QMutex seenMutex;
-    QSet<QPair<quint32, quint64>> seen;   // (devid, fileid) of counted files
+    // (devid, fileid) of counted objects with more than one link. Only those can
+    // be reached twice, so ordinary files never take the lock.
+    QSet<QPair<quint32, quint64>> seen;
+
+    // True the first time a multiply-linked object is reached in this scan.
+    bool firstSighting(dev_t devid, uint64_t fileid) {
+        const QPair<quint32, quint64> key(static_cast<quint32>(devid), fileid);
+        QMutexLocker lock(&seenMutex);
+        const qsizetype before = seen.size();
+        seen.insert(key);
+        return seen.size() != before;
+    }
 };
 
 ScanBackend::ScanBackend() : d(std::make_unique<Impl>()) {}
@@ -102,11 +118,14 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     al.bitmapcount = ATTR_BIT_MAP_COUNT;
     al.commonattr  = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME
                    | ATTR_CMN_DEVID | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID;
+    // Link count: 1 for ordinary folders; more for HFS+ directory hard links
+    // (Time Machine backups on HFS+), which must be listed once.
+    al.dirattr     = ATTR_DIR_LINKCOUNT | ATTR_DIR_MOUNTSTATUS;
     // ATTR_FILE_TOTALSIZE: logical bytes of all forks (Finder "size").
     // ATTR_FILE_ALLOCSIZE: physical bytes on disk of all forks; matches `du` and
     // Finder "size on disk", and counts sparse files (e.g. VM disk images) by what
     // they actually occupy.
-    al.fileattr    = ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
+    al.fileattr    = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
 
     // One buffer per worker thread, reused for every directory. Kept off the
     // stack: secondary threads on macOS get only 512 KB of stack by default.
@@ -114,66 +133,72 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     thread_local std::unique_ptr<char[]> bufHolder(new char[BufSize]);
     char* buf = bufHolder.get();
 
+    // Fields are packed on 4-byte boundaries, so 8-byte values may be misaligned:
+    // copy them out rather than dereferencing a cast pointer.
+    auto take = [](const char*& field, auto& value) {
+        memcpy(&value, field, sizeof(value));
+        field += sizeof(value);
+    };
+
     for (;;) {
         int count = getattrlistbulk(dirfd, &al, buf, BufSize, 0);
         if (count <= 0)
             break;   // 0 == done, -1 == error (treat remainder as unreadable)
 
-        char* entry = buf;
+        const char* entry = buf;
         for (int i = 0; i < count; ++i) {
-            char* field = entry;
-            uint32_t length = *reinterpret_cast<uint32_t*>(field);
-            field += sizeof(uint32_t);
+            const char* field = entry;
+            uint32_t length = 0;
+            take(field, length);
+            entry += length;
 
-            attribute_set_t returned = *reinterpret_cast<attribute_set_t*>(field);
-            field += sizeof(attribute_set_t);
+            // Only the attributes listed in `returned` are present, in the order
+            // of their bits: common, then directory, then file attributes.
+            attribute_set_t returned;
+            take(field, returned);
 
             uint32_t err = 0;
-            if (returned.commonattr & ATTR_CMN_ERROR) {
-                err = *reinterpret_cast<uint32_t*>(field);
-                field += sizeof(uint32_t);
-            }
+            if (returned.commonattr & ATTR_CMN_ERROR)
+                take(field, err);
 
             const char* namePtr = nullptr;
             if (returned.commonattr & ATTR_CMN_NAME) {
-                attrreference_t ref = *reinterpret_cast<attrreference_t*>(field);
+                attrreference_t ref;
+                memcpy(&ref, field, sizeof(ref));
                 namePtr = field + ref.attr_dataoffset;
-                field += sizeof(attrreference_t);
+                field += sizeof(ref);
             }
 
             dev_t devid = 0;
-            if (returned.commonattr & ATTR_CMN_DEVID) {
-                devid = *reinterpret_cast<dev_t*>(field);
-                field += sizeof(dev_t);
-            }
+            if (returned.commonattr & ATTR_CMN_DEVID)
+                take(field, devid);
 
             fsobj_type_t objtype = VNON;
-            if (returned.commonattr & ATTR_CMN_OBJTYPE) {
-                objtype = *reinterpret_cast<fsobj_type_t*>(field);
-                field += sizeof(fsobj_type_t);
-            }
+            if (returned.commonattr & ATTR_CMN_OBJTYPE)
+                take(field, objtype);
 
             uint64_t fileid = 0;
-            if (returned.commonattr & ATTR_CMN_FILEID) {
-                fileid = *reinterpret_cast<uint64_t*>(field);
-                field += sizeof(uint64_t);
-            }
+            if (returned.commonattr & ATTR_CMN_FILEID)
+                take(field, fileid);
 
-            // File attributes follow the common ones, in bit order:
-            // TOTALSIZE (0x2) before ALLOCSIZE (0x4).
+            uint32_t linkCount = 1;
+            if (returned.dirattr & ATTR_DIR_LINKCOUNT)
+                take(field, linkCount);
+
+            uint32_t mountStatus = 0;
+            if (returned.dirattr & ATTR_DIR_MOUNTSTATUS)
+                take(field, mountStatus);
+
+            if (returned.fileattr & ATTR_FILE_LINKCOUNT)
+                take(field, linkCount);
+
             off_t totalsize = 0;
-            if (returned.fileattr & ATTR_FILE_TOTALSIZE) {
-                totalsize = *reinterpret_cast<off_t*>(field);
-                field += sizeof(off_t);
-            }
+            if (returned.fileattr & ATTR_FILE_TOTALSIZE)
+                take(field, totalsize);
 
             off_t allocsize = 0;
-            if (returned.fileattr & ATTR_FILE_ALLOCSIZE) {
-                allocsize = *reinterpret_cast<off_t*>(field);
-                field += sizeof(off_t);
-            }
-
-            entry += length;
+            if (returned.fileattr & ATTR_FILE_ALLOCSIZE)
+                take(field, allocsize);
 
             // Skip entries we couldn't read, and anything that isn't a plain
             // file or directory (symlinks, devices, sockets...).
@@ -182,31 +207,25 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             if (objtype != VDIR && objtype != VREG)
                 continue;
 
-            // Mount boundary: a different device means a separate volume or a
-            // firmlink — don't cross it.
+            // Mount boundary: another volume is mounted here (or the entry is on
+            // another device), so don't descend.
+            if (objtype == VDIR && (mountStatus & DIR_MNTSTATUS_MNTPOINT))
+                continue;
             if (d->rootDevValid && devid != d->rootDev)
+                continue;
+
+            // Hard links: count each file, and list each directory, once.
+            if (linkCount > 1 && !d->firstSighting(devid, fileid))
                 continue;
 
             // Names arrive as UTF-8, the format the tree stores: copy, don't convert.
             const QByteArrayView name(namePtr);
 
-            if (objtype == VDIR) {
+            if (objtype == VDIR)
                 listing.add(name, true, 0, 0);
-            } else {
-                // Dedup hard links / clones: count each physical file once.
-                QPair<quint32, quint64> key(static_cast<quint32>(devid), fileid);
-                bool firstSighting;
-                {
-                    QMutexLocker lock(&d->seenMutex);
-                    const qsizetype before = d->seen.size();
-                    d->seen.insert(key);
-                    firstSighting = d->seen.size() != before;
-                }
-                if (!firstSighting)
-                    continue;
+            else
                 listing.add(name, false, static_cast<qint64>(totalsize),
                             static_cast<qint64>(allocsize));
-            }
         }
     }
 

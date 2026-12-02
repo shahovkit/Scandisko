@@ -43,8 +43,14 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
 
     connect(m_drivesPage, &DrivesPage::settingsRequested, this, &MainWindow::openSettings);
     connect(m_resultsPage, &ResultsPage::settingsRequested, this, &MainWindow::openSettings);
-    connect(m_drivesPage, &DrivesPage::restartAsAdminRequested, this, &MainWindow::restartAsAdmin);
-    connect(m_resultsPage, &ResultsPage::restartAsAdminRequested, this, &MainWindow::restartAsAdmin);
+    connect(m_drivesPage, &DrivesPage::accessFixRequested, this, &MainWindow::fixAccess);
+    connect(m_resultsPage, &ResultsPage::accessFixRequested, this, &MainWindow::fixAccess);
+    // Coming back from System Settings: Full Disk Access may have been turned on.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) {
+        if (s != Qt::ApplicationActive) return;
+        m_drivesPage->updateAccessNote();
+        m_resultsPage->updateAccess();
+    });
 
     connect(m_state, &AppState::scanStateChanged, this, &MainWindow::showPageForState);
     connect(m_state, &AppState::stateChanged, this, &MainWindow::onStateChanged);
@@ -87,6 +93,14 @@ void MainWindow::onLanguageChanged() {
     m_drivesPage->refresh();
     m_scanPage->updateFromState();
     m_resultsPage->updateFromState();
+}
+
+void MainWindow::fixAccess() {
+    switch (SystemInfo::accessFix()) {
+    case SystemInfo::AccessFix::None:                break;
+    case SystemInfo::AccessFix::RestartAsAdmin:      restartAsAdmin(); break;
+    case SystemInfo::AccessFix::GrantFullDiskAccess: SystemInfo::openFullDiskAccessSettings(); break;
+    }
 }
 
 void MainWindow::restartAsAdmin() {

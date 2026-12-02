@@ -367,13 +367,13 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     skl->addWidget(warnIcon);
     skl->addWidget(m_skippedText);
     stl->addWidget(m_skipped);
-    m_adminBtn = new QPushButton;
-    m_adminBtn->setProperty("kind", "warn");
-    m_adminBtn->setFont(Theme::font(11, QFont::DemiBold));
-    m_adminBtn->setStyleSheet(QStringLiteral(
+    m_accessBtn = new QPushButton;
+    m_accessBtn->setProperty("kind", "warn");
+    m_accessBtn->setFont(Theme::font(11, QFont::DemiBold));
+    m_accessBtn->setStyleSheet(QStringLiteral(
         "QPushButton { min-height: 20px; max-height: 20px; padding: 0 9px; border-radius: 6px; }"));
-    m_adminBtn->setCursor(Qt::PointingHandCursor);
-    stl->addWidget(m_adminBtn);
+    m_accessBtn->setCursor(Qt::PointingHandCursor);
+    stl->addWidget(m_accessBtn);
     root->addWidget(status);
 
     m_menu = new ItemMenu(this);
@@ -393,7 +393,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     });
     connect(m_settingsBtn, &QAbstractButton::clicked, this, &ResultsPage::settingsRequested);
     connect(m_newScanBtn, &QPushButton::clicked, m_state, &AppState::resetToIdle);
-    connect(m_adminBtn, &QPushButton::clicked, this, &ResultsPage::restartAsAdminRequested);
+    connect(m_accessBtn, &QPushButton::clicked, this, &ResultsPage::accessFixRequested);
 
     connect(m_chart, &SunburstWidget::navigateInto, m_state, &AppState::navigateInto);
     connect(m_chart, &SunburstWidget::navigateUp, m_state, &AppState::navigateUp);
@@ -426,7 +426,17 @@ void ResultsPage::updateTexts() {
     m_sizeBtn->setToolTip(s.t("results.size_tip"));
     m_diskBtn->setToolTip(s.t("results.on_disk_tip"));
     m_newScanBtn->setText(s.t("results.new_scan"));
-    m_adminBtn->setText(s.t("admin.restart"));
+}
+
+void ResultsPage::updateAccess() {
+    auto& s = Strings::instance();
+    m_accessFix = SystemInfo::accessFix();
+    switch (m_accessFix) {
+    case SystemInfo::AccessFix::None:                break;
+    case SystemInfo::AccessFix::RestartAsAdmin:      m_accessBtn->setText(s.t("admin.restart")); break;
+    case SystemInfo::AccessFix::GrantFullDiskAccess: m_accessBtn->setText(s.t("fda.open")); break;
+    }
+    m_accessBtn->setVisible(m_state->skippedFolders() > 0 && m_accessFix != SystemInfo::AccessFix::None);
 }
 
 void ResultsPage::updateFromState() {
@@ -464,7 +474,7 @@ void ResultsPage::updateFromState() {
                                                                              : QLocale(QLocale::English);
     m_skippedText->setText(Strings::instance().t("status.skipped", {{"count", loc.toString(skipped)}}));
     m_skipped->setVisible(skipped > 0);
-    m_adminBtn->setVisible(skipped > 0 && SystemInfo::canElevate() && !SystemInfo::isElevated());
+    updateAccess();
 
     updateStatus();
 }
@@ -486,8 +496,10 @@ void ResultsPage::updateStatus() {
                                          : s.t("status.sizes", {{"size", size}, {"on_disk", onDisk}});
     if (seg->kind == ScanNodeKind::Inaccessible) {
         QString info = QStringLiteral("· ") + onDisk;
-        if (SystemInfo::canElevate() && !SystemInfo::isElevated())
+        if (m_accessFix == SystemInfo::AccessFix::RestartAsAdmin)
             info += QStringLiteral(" · ") + s.t("status.run_as_admin");
+        else if (m_accessFix == SystemInfo::AccessFix::GrantFullDiskAccess)
+            info += QStringLiteral(" · ") + s.t("status.allow_fda");
         m_status->set(Theme::Warn, s.t("legend.inaccessible"), info);
     } else if (seg->kind == ScanNodeKind::FreeSpace) {
         m_status->set(QColor(0x2A, 0x33, 0x44), s.t("legend.free"), QStringLiteral("· ") + onDisk);

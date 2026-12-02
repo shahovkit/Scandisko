@@ -71,6 +71,10 @@ void Strings::initTranslations() {
     ru["admin.note"] = QString::fromUtf8("Для защищённых системных папок нужны права администратора. Итоги могут быть меньше, чем показывает Windows.");
     en["admin.restart"] = QString::fromUtf8("Restart as administrator");
     ru["admin.restart"] = QString::fromUtf8("Перезапустить от имени администратора");
+    en["fda.note"] = QString::fromUtf8("Without Full Disk Access, macOS will ask before the scan reads protected folders such as Desktop, Documents, Photos, Music and other apps' data. Folders you don't allow are skipped. Allow Full Disk Access to scan everything without these questions.");
+    ru["fda.note"] = QString::fromUtf8("Без «Доступа ко всему диску» macOS будет спрашивать разрешение, прежде чем сканирование прочитает защищённые папки: Рабочий стол, Документы, Фото, Музыку, данные других приложений. Папки без разрешения пропускаются. Включите «Доступ ко всему диску», чтобы сканировать всё без этих вопросов.");
+    en["fda.open"] = QString::fromUtf8("Open System Settings");
+    ru["fda.open"] = QString::fromUtf8("Открыть Системные настройки");
     en["scan.title"] = QString::fromUtf8("Scanning {name}");
     ru["scan.title"] = QString::fromUtf8("Сканирование: {name}");
     en["scan.items"] = QString::fromUtf8("Items");
@@ -149,6 +153,8 @@ void Strings::initTranslations() {
     ru["status.sizes"] = QString::fromUtf8("{size} · {on_disk} на диске");
     en["status.run_as_admin"] = QString::fromUtf8("run as administrator to see these files");
     ru["status.run_as_admin"] = QString::fromUtf8("запустите от имени администратора, чтобы увидеть эти файлы");
+    en["status.allow_fda"] = QString::fromUtf8("allow Full Disk Access to see these files");
+    ru["status.allow_fda"] = QString::fromUtf8("включите «Доступ ко всему диску», чтобы увидеть эти файлы");
     en["status.click_open"] = QString::fromUtf8("click to open");
     ru["status.click_open"] = QString::fromUtf8("нажмите, чтобы открыть");
     en["status.click_show"] = QString::fromUtf8("click to show them");

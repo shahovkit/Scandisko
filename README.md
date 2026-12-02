@@ -84,6 +84,23 @@ To launch:
 open build-mac/Scandisko.app
 ```
 
+### Full Disk Access
+
+Without **Full Disk Access**, macOS asks for consent the first time a scan
+enters each kind of protected folder (Desktop, Documents, Downloads, Photos,
+Music, other apps' data) and silently blocks others (Mail, Safari...). macOS
+offers no public way to tell beforehand which folders will ask, so Scandisko
+doesn't try to guess. Folders you don't allow count as skipped folders on the
+results page, and on a drive their space is part of **Inaccessible**.
+
+The drives page shows a note with an **Open System Settings** button while the
+app lacks it: turn Scandisko on under *Privacy & Security → Full Disk Access*
+(add it with **+** if it isn't listed).
+
+macOS ties the grant to the app's code signature. An ad-hoc signature changes
+with every build, so after rebuilding, remove Scandisko from the list with
+**−** and add it again.
+
 ---
 
 ## Build — Windows

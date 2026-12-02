@@ -62,9 +62,13 @@ public:
     // Re-enumerate volumes and refresh all texts.
     void refresh();
 
+    // Show or hide the note about reaching protected folders (administrator
+    // rights on Windows, Full Disk Access on macOS).
+    void updateAccessNote();
+
 signals:
     void settingsRequested();
-    void restartAsAdminRequested();
+    void accessFixRequested();   // the note's button: see SystemInfo::accessFix()
 
 private:
     void toggle(const QString& rootPath);
@@ -81,9 +85,9 @@ private:
     QGridLayout* m_grid;
     QList<DriveCard*> m_cards;
     FolderButton* m_folderBtn;
-    QFrame* m_adminNote;
-    QLabel* m_adminText;
-    QPushButton* m_adminBtn;
+    QFrame* m_accessNote;
+    QLabel* m_accessText;
+    QPushButton* m_accessBtn;
     QLabel* m_error;
     QLabel* m_readyLabel;
     QLabel* m_selectedLabel;

@@ -30,6 +30,9 @@ const int ProgressIntervalMs = 200;
 //  - SSD/NVMe: throughput plateaus at about one thread per core and stays flat
 //    up to 32 threads on 2, 4 and 16 cores (within ~4%). Surplus threads just
 //    wait in the kernel, and they help when the directory data isn't cached.
+//  - SSD on macOS (APFS): 6-8 threads are fastest, and more get slower, because
+//    APFS serializes the metadata reads a listing waits on. Scanning "/" on an
+//    M4 Pro: 8 threads 13.5-14.0 s, 14 threads 17.3-17.7 s, 32 threads 21.8 s.
 //  - Network shares: per-request latency is high; throughput keeps improving
 //    up to 64 threads (SMB measured), and real networks are slower still.
 //  - Spinning disks: parallel access makes the heads thrash.
@@ -39,7 +42,11 @@ const int ProgressIntervalMs = 200;
 // ---------------------------------------------------------------------------
 int workersFor(ScanStorageKind kind) {
     switch (kind) {
+#ifdef Q_OS_MACOS
+    case ScanStorageKind::SolidState: return 8;
+#else
     case ScanStorageKind::SolidState: return 32;
+#endif
     case ScanStorageKind::Network:    return 64;
     case ScanStorageKind::Rotational: return 1;   // still overlaps I/O with tree building
     case ScanStorageKind::Unknown:    break;

@@ -20,6 +20,15 @@
 #include <dwmapi.h>
 #endif
 
+#ifdef Q_OS_MACOS
+#include <QDesktopServices>
+#include <QFile>
+#include <QUrl>
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 namespace SystemInfo {
 
 namespace {
@@ -46,6 +55,30 @@ QString driveLetter(const QString& rootPath) {
 #endif
     return {};
 }
+
+#ifdef Q_OS_MACOS
+// macOS never prompts for Full Disk Access, so trying to open a file only it
+// unlocks tells whether the app has it, without showing a dialog. The user's
+// privacy database is such a file on every Mac; Safari's folder is a fallback.
+bool hasFullDiskAccess() {
+    const QString home = QDir::homePath();
+    const QString probes[] = {
+        home + QStringLiteral("/Library/Application Support/com.apple.TCC/TCC.db"),
+        home + QStringLiteral("/Library/Safari"),
+    };
+    for (const QString& path : probes) {
+        const int fd = open(QFile::encodeName(path).constData(), O_RDONLY);
+        if (fd >= 0) {
+            close(fd);
+            return true;
+        }
+        if (errno == EPERM)   // what the privacy check answers
+            return false;
+        // Missing or otherwise unreadable: this probe tells nothing.
+    }
+    return true;   // nothing to judge by: don't nag
+}
+#endif
 
 VolumeKind kindOf(const QStorageInfo& vol) {
 #ifdef Q_OS_WIN
@@ -170,6 +203,21 @@ bool restartElevated(const QStringList& args) {
 #else
     Q_UNUSED(args);
     return false;
+#endif
+}
+
+AccessFix accessFix() {
+#ifdef Q_OS_MACOS
+    return hasFullDiskAccess() ? AccessFix::None : AccessFix::GrantFullDiskAccess;
+#else
+    return canElevate() && !isElevated() ? AccessFix::RestartAsAdmin : AccessFix::None;
+#endif
+}
+
+void openFullDiskAccessSettings() {
+#ifdef Q_OS_MACOS
+    QDesktopServices::openUrl(QUrl(QStringLiteral(
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")));
 #endif
 }
 

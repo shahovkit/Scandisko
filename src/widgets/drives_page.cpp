@@ -336,33 +336,33 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     cl->addWidget(m_folderBtn);
     cl->addSpacing(14);
 
-    // Administrator note (Windows, not elevated)
-    m_adminNote = new QFrame;
-    m_adminNote->setObjectName(QStringLiteral("adminNote"));
-    m_adminNote->setStyleSheet(QStringLiteral(
-        "QFrame#adminNote { background: #15130E; border: 1px solid #3A3020; border-radius: 10px; }"));
-    auto* al = new QHBoxLayout(m_adminNote);
+    // Protected-folders note: administrator rights (Windows), Full Disk Access (macOS)
+    m_accessNote = new QFrame;
+    m_accessNote->setObjectName(QStringLiteral("accessNote"));
+    m_accessNote->setStyleSheet(QStringLiteral(
+        "QFrame#accessNote { background: #15130E; border: 1px solid #3A3020; border-radius: 10px; }"));
+    auto* al = new QHBoxLayout(m_accessNote);
     al->setContentsMargins(14, 10, 10, 10);
     al->setSpacing(12);
     auto* shield = new QLabel;
     shield->setPixmap(Icons::make(Icon::ShieldAlert, Theme::Warn, 18, 1.8).pixmap(18, 18));
     shield->setFixedSize(18, 18);
     al->addWidget(shield);
-    m_adminText = new QLabel;
-    m_adminText->setWordWrap(true);
-    m_adminText->setFont(Theme::font(12));
-    m_adminText->setStyleSheet(QStringLiteral("color: #D9CDB6; background: transparent; border: 0;"));
-    al->addWidget(m_adminText, 1);
-    m_adminBtn = new QPushButton;
-    m_adminBtn->setProperty("kind", "warn");
-    m_adminBtn->setIcon(Icons::make(Icon::Shield, QColor(0xF5, 0xD7, 0xA6), 13, 2.0));
-    m_adminBtn->setIconSize(QSize(13, 13));
-    m_adminBtn->setFixedHeight(30);
-    m_adminBtn->setFont(Theme::font(12, QFont::DemiBold));
-    m_adminBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_adminBtn, &QPushButton::clicked, this, &DrivesPage::restartAsAdminRequested);
-    al->addWidget(m_adminBtn);
-    cl->addWidget(m_adminNote);
+    m_accessText = new QLabel;
+    m_accessText->setWordWrap(true);
+    m_accessText->setFont(Theme::font(12));
+    m_accessText->setStyleSheet(QStringLiteral("color: #D9CDB6; background: transparent; border: 0;"));
+    al->addWidget(m_accessText, 1);
+    m_accessBtn = new QPushButton;
+    m_accessBtn->setProperty("kind", "warn");
+    m_accessBtn->setIcon(Icons::make(Icon::Shield, QColor(0xF5, 0xD7, 0xA6), 13, 2.0));
+    m_accessBtn->setIconSize(QSize(13, 13));
+    m_accessBtn->setFixedHeight(30);
+    m_accessBtn->setFont(Theme::font(12, QFont::DemiBold));
+    m_accessBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_accessBtn, &QPushButton::clicked, this, &DrivesPage::accessFixRequested);
+    al->addWidget(m_accessBtn);
+    cl->addWidget(m_accessNote);
 
     cl->addStretch(1);
     scroll->setWidget(content);
@@ -404,11 +404,9 @@ void DrivesPage::refresh() {
     auto& s = Strings::instance();
     m_eyebrow->setText(s.t("drives.eyebrow"));
     m_title->setText(s.t("drives.select"));
-    m_adminText->setText(s.t("admin.note"));
-    m_adminBtn->setText(s.t("admin.restart"));
     m_readyLabel->setText(s.t("drives.ready"));
     m_folderBtn->update();
-    m_adminNote->setVisible(SystemInfo::canElevate() && !SystemInfo::isElevated());
+    updateAccessNote();
 
     if (m_state->scanState() == ScanState::Error) {
         m_error->setText(s.t("errors.scan_failed", {{"message", m_state->scanError()}}));
@@ -451,6 +449,24 @@ void DrivesPage::refresh() {
         kept << m_cards.first()->volume().rootPath;
     m_selected = QSet<QString>(kept.begin(), kept.end());
     updateSelection();
+}
+
+void DrivesPage::updateAccessNote() {
+    auto& s = Strings::instance();
+    switch (SystemInfo::accessFix()) {
+    case SystemInfo::AccessFix::None:
+        m_accessNote->hide();
+        return;
+    case SystemInfo::AccessFix::RestartAsAdmin:
+        m_accessText->setText(s.t("admin.note"));
+        m_accessBtn->setText(s.t("admin.restart"));
+        break;
+    case SystemInfo::AccessFix::GrantFullDiskAccess:
+        m_accessText->setText(s.t("fda.note"));
+        m_accessBtn->setText(s.t("fda.open"));
+        break;
+    }
+    m_accessNote->show();
 }
 
 void DrivesPage::toggle(const QString& rootPath) {

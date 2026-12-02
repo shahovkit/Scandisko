@@ -22,6 +22,7 @@ private:
     int minimumSquareSide() const;
 
     void openSettings();
+    void fixAccess();
     void restartAsAdmin();
     void showPageForState();
     void onStateChanged();

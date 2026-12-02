@@ -4,8 +4,8 @@
 #include <QString>
 #include <QStringList>
 
-// Volume list for the drives page, and process elevation (Windows
-// "Run as administrator"). Other platforms report no elevation support.
+// Volume list for the drives page, process elevation (Windows "Run as
+// administrator") and Full Disk Access (macOS).
 namespace SystemInfo {
 
 enum class VolumeKind { System, Local, Removable, Network, Optical };
@@ -32,6 +32,18 @@ bool isElevated();
 // Relaunch this executable elevated with `args`. Returns true when the new
 // process started (the caller should then quit); false if the user declined.
 bool restartElevated(const QStringList& args);
+
+// What the user can do so scans reach protected folders, if anything.
+enum class AccessFix {
+    None,
+    RestartAsAdmin,        // Windows, not elevated
+    GrantFullDiskAccess,   // macOS without Full Disk Access: it asks about each
+                           // protected folder and hides others (Mail, Safari...)
+};
+AccessFix accessFix();
+
+// Open System Settings at Privacy & Security > Full Disk Access (macOS only).
+void openFullDiskAccessSettings();
 
 // Dark window title bar on Windows 10/11; no-op elsewhere.
 void useDarkTitleBar(void* nativeWindowHandle);

@@ -3,6 +3,7 @@
 #include <QWidget>
 #include "charts/chart_colors.h"
 #include "models/scan_tree.h"
+#include "platform/system_info.h"
 
 class AppState;
 class SunburstWidget;
@@ -83,9 +84,13 @@ public:
 
     void updateFromState();
 
+    // Re-check whether protected folders can be reached (e.g. after Full Disk
+    // Access was turned on) and update the skipped-folders button.
+    void updateAccess();
+
 signals:
     void settingsRequested();
-    void restartAsAdminRequested();
+    void accessFixRequested();   // the status bar's button: see SystemInfo::accessFix()
 
 private:
     void updateTexts();
@@ -107,7 +112,8 @@ private:
     StatusLine* m_status;
     QWidget* m_skipped;
     QLabel* m_skippedText;
-    QPushButton* m_adminBtn;
+    QPushButton* m_accessBtn;
+    SystemInfo::AccessFix m_accessFix = SystemInfo::AccessFix::None;
     ItemMenu* m_menu;
     NodeIndex m_menuNode = NoNode;
 };

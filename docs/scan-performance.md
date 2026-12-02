@@ -16,7 +16,7 @@ Steps 1 and 2 are implemented (sections 1 and 2 and the `childCount` fix below).
 - **Same results:** both engines found the same files, folders, inaccessible folders and byte totals, and the same size for every top-level folder.
 - **Cancel:** stops within 3–7 ms.
 - **`childCount` bug confirmed:** C: has a folder with 69,839 entries, which the old 16-bit `childCount` stored incorrectly. The old engine reported 18,566 as the largest child count, the new one 69,839.
-- **Not yet tested:** a spinning hard drive (no HDD available) and the macOS build (not compiled here). The Linux backend compiles.
+- **Not yet tested:** a spinning hard drive (no HDD available). The Linux backend compiles. macOS was measured later; see "macOS" below.
 
 Step 3 is also implemented (section 3), together with a switch to **space on disk**:
 
@@ -82,13 +82,46 @@ The difference before the fix, 10.94 GB, equals the space of the duplicate links
 
 **Known limitation: which folder a shared file is shown in varies between scans.** The first name the scan reaches keeps the file and the others are left out, and with folders listed in parallel that order changes between runs. Totals stay the same, but over three scans `WinSxS` showed 2.36–2.43 GB and one EdgeWebView version folder varied by 511 MB. macOS has the same behavior.
 
+### macOS
+
+_Measured 2026-12-02 on an M4 Pro MacBook Pro (14 cores, 48 GB), macOS 26.3.1, APFS. The internal drive holds about 2.8M files and 500k folders (392 GB). CrowdStrike Falcon was running._
+
+| Scan of `/` | Time |
+|---|---|
+| Before | 36.7–38.0 s |
+| After | 13.3–15.7 s (**about 2.6x faster**) |
+
+The background load on the Mac varied between runs, so old and new were run alternately. Both found the same files and bytes; the "after" scan lists 500k folders instead of 832k.
+
+**The Data volume was scanned twice.** On APFS the System volume (`/`) and the Data volume (`/System/Volumes/Data`) form a volume group and report the same `st_dev`, so the backend's device-ID check didn't stop at the Data volume's mount point. Also, `getattrlistbulk` reports a mount point with its parent's device ID, so that check never caught any mount point. Scanning `/` reached the Data volume through the firmlinks (`/Users`, `/Applications`, `/Library`, `/private`, ...) and again through `/System/Volumes/Data`. Hard-link dedup hid the duplicate files, but every folder of the Data volume was listed twice, and whether a file appeared under `/Users/...` or `/System/Volumes/Data/Users/...` depended on which listing got there first.
+
+**Fix (`scan_backend_mac.cpp`):** the listing also asks for `ATTR_DIR_MOUNTSTATUS`, and folders with `DIR_MNTSTATUS_MNTPOINT` are skipped. This also stops the scan at `/dev`, `/System/Volumes/Preboot`, `VM`, `Update` and the like, which were opened before but contributed nothing. Firmlinks aren't mount points, so `/Users` and the rest are still scanned. A few folders exist only at the Data volume's root (`.Spotlight-V100`, `.fseventsd`, `.DocumentRevisions-V100`, `MobileSoftwareUpdate`); scanning `/` no longer reaches them, so their space is part of `[Inaccessible]`. Most of them were unreadable anyway.
+
+**Threads: 8 instead of 32.** APFS serializes the metadata reads a listing waits on, so more threads only add contention:
+
+| Threads | `/` (default settings, busy Mac) | Data volume only (raw listing, quiet Mac) |
+|---|---|---|
+| 4 | 17.1–17.6 s | — |
+| 6 | 13.6–13.9 s | — |
+| 8 | 13.5–14.0 s | 13.2 s |
+| 10 | 14.8–18.3 s | — |
+| 14 / 16 | 17.3–17.7 s | 15.0 s |
+| 32 | 21.8 s | 15.4 s |
+| 64 / 128 | — | 15.6–16.3 s |
+
+**Hard links:** the listing now also returns each entry's link count, and only entries with more than one link go through the shared dedup set. Before, every file took the set's lock and the set grew to about 2.8M entries; now ordinary files never touch it. Folders with more than one link (HFS+ directory hard links, used by Time Machine on HFS+ disks) are deduplicated too, so each is listed once. APFS clones have their own file IDs and are still counted at full size each; the old comment claiming they were counted once was wrong.
+
+**What limits the speed now: reading metadata from the SSD.** During a full scan the SSD serves 35,000–50,000 random 4 KB reads per second, even on repeated scans: APFS doesn't keep the metadata of a whole 3M-entry volume cached. Smaller folders do stay cached (`/Applications` took 2.1 s the first time, then 0.6 s). Per entry, listing a cached folder costs 0.65–0.76 µs; requesting fewer attributes makes no measurable difference, because APFS reads each entry's inode record either way. The engine adds about 5% on top of the raw listing.
+
+**Do not use `searchfs()`.** APFS reports `VOL_CAP_INT_SEARCHFS`, and a catalog search would avoid opening folders, much like reading the MFT on Windows. Running one over `/System/Volumes/Data` panicked the kernel ("Taking non-sleepable RW lock with preemption enabled", in `com.apple.filesystems.apfs`) and restarted the Mac.
+
 ## Choosing the number of threads
 
 The thread count is chosen from the **type of storage** being scanned, detected when the scan starts (`ScanBackend::storageKind()`). It is not based on the core count.
 
 | Detected storage | Threads | How it is detected |
 |---|---|---|
-| SSD / NVMe | 32 | Windows: the drive reports no seek penalty. Linux: `rotational` = 0. macOS: volumes of the boot disk. |
+| SSD / NVMe | 32 (8 on macOS) | Windows: the drive reports no seek penalty. Linux: `rotational` = 0. macOS: volumes of the boot disk. |
 | Network share | 64 | Windows: UNC path or mapped drive. Linux: nfs/cifs/sshfs and similar. macOS: not a local mount. |
 | Spinning hard drive | 1 | Windows: the drive reports a seek penalty. Linux: `rotational` = 1. |
 | Unknown | 8 | Detection failed, for example behind a USB bridge or under `/Volumes/` on macOS. |
@@ -183,7 +216,7 @@ Many parallel reads can make a hard drive slower because the read head jumps aro
 
 ### macOS and Linux
 
-The same design applies. On macOS, the shared `Impl::seen` set (hard-link and clone dedup) would need a mutex, or the dedup could move into the builder thread.
+The same design applies. On macOS, the shared `Impl::seen` set (hard-link dedup) would need a mutex, or the dedup could move into the builder thread. (Done; see "macOS" under "Implementation status".)
 
 ## 3. Smaller gains
 
