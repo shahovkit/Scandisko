@@ -73,7 +73,14 @@ void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint&
     m_name->setToolTip(name);
     m_sizes->setText(sizeLine);
     auto& s = Strings::instance();
+    // Named after the platform's file manager (see AppState::openInExplorer()).
+#if defined(Q_OS_WIN)
     m_show->setText(s.t("actions.show_in_explorer"));
+#elif defined(Q_OS_MACOS)
+    m_show->setText(s.t("actions.show_in_finder"));
+#else
+    m_show->setText(s.t("actions.show_in_file_manager"));
+#endif
     m_copy->setText(s.t("actions.copy_path"));
     m_delete->setText(s.t("actions.delete_ellipsis"));
     adjustSize();

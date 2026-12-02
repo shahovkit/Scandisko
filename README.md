@@ -4,7 +4,7 @@ A cross-platform disk-usage scanner built with **Qt 6 / C++17**. It scans a
 drive or folder and visualizes where space is used with an interactive
 **sunburst chart**: pick a drive (or folder), watch the scan, then drill into
 the chart, which is colored by folder and file type. Right-click an item to show
-it in Explorer, copy its path, or delete it.
+it in Explorer (Finder on macOS), copy its path, or delete it.
 
 Backends are selected per platform at configure time:
 

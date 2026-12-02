@@ -71,8 +71,8 @@ void Strings::initTranslations() {
     ru["admin.note"] = QString::fromUtf8("Для защищённых системных папок нужны права администратора. Итоги могут быть меньше, чем показывает Windows.");
     en["admin.restart"] = QString::fromUtf8("Restart as administrator");
     ru["admin.restart"] = QString::fromUtf8("Перезапустить от имени администратора");
-    en["fda.note"] = QString::fromUtf8("Without Full Disk Access, macOS will ask before the scan reads protected folders such as Desktop, Documents, Photos, Music and other apps' data. Folders you don't allow are skipped. Allow Full Disk Access to scan everything without these questions.");
-    ru["fda.note"] = QString::fromUtf8("Без «Доступа ко всему диску» macOS будет спрашивать разрешение, прежде чем сканирование прочитает защищённые папки: Рабочий стол, Документы, Фото, Музыку, данные других приложений. Папки без разрешения пропускаются. Включите «Доступ ко всему диску», чтобы сканировать всё без этих вопросов.");
+    en["fda.note"] = QString::fromUtf8("Without Full Disk Access, macOS will ask about protected folders, and some will be skipped.");
+    ru["fda.note"] = QString::fromUtf8("Без «Доступа ко всему диску» macOS будет спрашивать о защищённых папках, а часть из них будет пропущена.");
     en["fda.open"] = QString::fromUtf8("Open System Settings");
     ru["fda.open"] = QString::fromUtf8("Открыть Системные настройки");
     en["scan.title"] = QString::fromUtf8("Scanning {name}");
@@ -165,6 +165,10 @@ void Strings::initTranslations() {
     ru["menu.sizes"] = QString::fromUtf8("{size} · {on_disk} на диске");
     en["actions.show_in_explorer"] = QString::fromUtf8("Show in Explorer");
     ru["actions.show_in_explorer"] = QString::fromUtf8("Показать в проводнике");
+    en["actions.show_in_finder"] = QString::fromUtf8("Show in Finder");
+    ru["actions.show_in_finder"] = QString::fromUtf8("Показать в Finder");
+    en["actions.show_in_file_manager"] = QString::fromUtf8("Show in file manager");
+    ru["actions.show_in_file_manager"] = QString::fromUtf8("Показать в файловом менеджере");
     en["actions.copy_path"] = QString::fromUtf8("Copy path");
     ru["actions.copy_path"] = QString::fromUtf8("Копировать путь");
     en["actions.delete"] = QString::fromUtf8("Delete");

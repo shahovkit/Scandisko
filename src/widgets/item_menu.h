@@ -7,7 +7,7 @@ class QLabel;
 class MenuRow;
 
 // Right-click menu for a chart item: name and sizes on top, then
-// Show in Explorer / Copy path / Delete…
+// Show in Explorer (Finder on macOS) / Copy path / Delete…
 class ItemMenu : public QWidget {
     Q_OBJECT
 
