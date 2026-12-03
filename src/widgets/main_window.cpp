@@ -16,6 +16,7 @@
 #include <QPushButton>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QScreen>
 #include <QStackedWidget>
 #include <QTimer>
 #include <cmath>
@@ -187,6 +188,14 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         else
             w = qMax(clientW, clientH - extra);
 
+        // Never taller than the monitor's work area. Windows clamps the
+        // height to its max track size on its own; the client shape would
+        // then break and resizeEvent() would fight the drag (twitching).
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), &mi))
+            w = qMin(w, (mi.rcWork.bottom - mi.rcWork.top) - frameH - extra);
+
         w = qMax(w, static_cast<int>(std::ceil(minimumClientWidth() * dpr)));
         const int h = w + extra;
 
@@ -237,6 +246,12 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
         const int dw = std::abs(s.width() - old.width());
         const int dh = std::abs(s.height() - old.height());
         w = dw > dh ? s.width() : dh > dw ? fromH : qMin(s.width(), fromH);
+    }
+    // Same cap as in WM_SIZING: a size the screen can't hold would be
+    // clamped by the system and this would retry it forever.
+    if (const QScreen* sc = screen()) {
+        const int frameH = frameGeometry().height() - height();
+        w = qMin(w, sc->availableGeometry().height() - frameH - ExtraHeight);
     }
     w = qMax(w, minimumClientWidth());
     const QSize target(w, w + ExtraHeight);
