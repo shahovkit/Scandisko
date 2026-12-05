@@ -57,6 +57,10 @@ QFrame* makeBar(bool top) {
 
 // --- BreadcrumbBar ---
 
+void ResultsPage::setDiscoTime(double seconds) {
+    m_chart->setDiscoTime(seconds);
+}
+
 BreadcrumbBar::BreadcrumbBar(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -176,16 +180,16 @@ void LegendWidget::setKeys(const QVector<ColorKey>& keys) {
     update();
 }
 
-double LegendWidget::itemWidth(int i) const {
-    return 7 + 9 + 6 + QFontMetricsF(Theme::font(12)).horizontalAdvance(keyLabel(m_keys[i])) + 7;
+double LegendWidget::itemWidth(ColorKey key) {
+    return 7 + 9 + 6 + QFontMetricsF(Theme::font(12)).horizontalAdvance(keyLabel(key)) + 7;
 }
 
-QVector<QVector<int>> LegendWidget::rows(int width) const {
+QVector<QVector<int>> LegendWidget::rows(const QVector<ColorKey>& keys, int width) {
     const double maxW = std::min(width, 720);
     QVector<QVector<int>> out;
     double x = 0;
-    for (int i = 0; i < m_keys.size(); ++i) {
-        const double w = itemWidth(i);
+    for (int i = 0; i < keys.size(); ++i) {
+        const double w = itemWidth(keys[i]);
         if (out.isEmpty() || (x + w > maxW && !out.last().isEmpty())) {
             out.append(QVector<int>());
             x = 0;
@@ -196,8 +200,10 @@ QVector<QVector<int>> LegendWidget::rows(int width) const {
     return out;
 }
 
-int LegendWidget::heightForWidth(int w) const {
-    return static_cast<int>(rows(w).size()) * 22;
+int LegendWidget::reservedHeight(int width) {
+    QVector<ColorKey> every;
+    for (int k = 0; k < static_cast<int>(ColorKey::Count); ++k) every.append(static_cast<ColorKey>(k));
+    return static_cast<int>(rows(every, width).size()) * 22;
 }
 
 QSize LegendWidget::sizeHint() const {
@@ -209,10 +215,12 @@ void LegendWidget::paintEvent(QPaintEvent*) {
     p.setRenderHint(QPainter::Antialiasing);
     const QFont f = Theme::font(12);
     p.setFont(f);
-    double y = 0;
-    for (const auto& row : rows(width())) {
+    const auto lines = rows(m_keys, width());
+    // Centered in the room kept for every kind.
+    double y = std::floor((height() - lines.size() * 22) / 2.0);
+    for (const auto& row : lines) {
         double rowW = -2;
-        for (int i : row) rowW += itemWidth(i) + 2;
+        for (int i : row) rowW += itemWidth(m_keys[i]) + 2;
         double x = (width() - rowW) / 2.0;
         for (int i : row) {
             const ColorKey key = m_keys[i];
@@ -224,9 +232,9 @@ void LegendWidget::paintEvent(QPaintEvent*) {
                 p.setBrush(keyColor(key));
             p.drawRoundedRect(sw, 3, 3);
             p.setPen(QColor(0xAE, 0xB7, 0xC6));
-            p.drawText(QRectF(sw.right() + 6, y, itemWidth(i), 22), Qt::AlignLeft | Qt::AlignVCenter,
+            p.drawText(QRectF(sw.right() + 6, y, itemWidth(key), 22), Qt::AlignLeft | Qt::AlignVCenter,
                        keyLabel(key));
-            x += itemWidth(i) + 2;
+            x += itemWidth(key) + 2;
         }
         y += 22;
     }
@@ -351,8 +359,8 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
 
     // Chart + key
     auto* body = new QVBoxLayout;
-    body->setContentsMargins(16, 10, 16, 8);
-    body->setSpacing(6);
+    body->setContentsMargins(ChartFrame::Left, ChartFrame::Top, ChartFrame::Right, ChartFrame::Bottom);
+    body->setSpacing(ChartFrame::LegendGap);
     m_chart = new SunburstWidget;
     body->addWidget(m_chart, 1);
     m_legend = new LegendWidget;
@@ -361,7 +369,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
 
     // Status bar
     auto* status = makeBar(true);
-    status->setFixedHeight(32);
+    status->setFixedHeight(ChartFrame::StatusBar);
     auto* stl = new QHBoxLayout(status);
     stl->setContentsMargins(14, 0, 14, 0);
     stl->setSpacing(10);

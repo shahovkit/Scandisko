@@ -31,6 +31,14 @@ void Strings::initTranslations() {
     ru["toolbar.cancel"] = QString::fromUtf8("Отмена");
     en["toolbar.settings"] = QString::fromUtf8("Settings");
     ru["toolbar.settings"] = QString::fromUtf8("Настройки");
+    en["window.minimize"] = QString::fromUtf8("Minimize");
+    ru["window.minimize"] = QString::fromUtf8("Свернуть");
+    en["window.maximize"] = QString::fromUtf8("Maximize");
+    ru["window.maximize"] = QString::fromUtf8("Развернуть");
+    en["window.restore"] = QString::fromUtf8("Restore Down");
+    ru["window.restore"] = QString::fromUtf8("Свернуть в окно");
+    en["window.close"] = QString::fromUtf8("Close");
+    ru["window.close"] = QString::fromUtf8("Закрыть");
     en["drives.eyebrow"] = QString::fromUtf8("New scan");
     ru["drives.eyebrow"] = QString::fromUtf8("Новое сканирование");
     en["drives.select"] = QString::fromUtf8("Select drives to scan");
@@ -205,6 +213,12 @@ void Strings::initTranslations() {
     ru["settings.chart"] = QString::fromUtf8("Диаграмма");
     en["settings.chart_labels"] = QString::fromUtf8("Show file and folder names");
     ru["settings.chart_labels"] = QString::fromUtf8("Показывать имена файлов и папок");
+    en["settings.scan"] = QString::fromUtf8("Scan");
+    ru["settings.scan"] = QString::fromUtf8("Сканирование");
+    en["settings.scan_music"] = QString::fromUtf8("Play music during scans");
+    ru["settings.scan_music"] = QString::fromUtf8("Музыка во время сканирования");
+    en["settings.endless_scan"] = QString::fromUtf8("Endless scan (temporary): the scan screen stays until Cancel");
+    ru["settings.endless_scan"] = QString::fromUtf8("Бесконечное сканирование (временно): экран сканирования до отмены");
 
     m_translations["en"] = en;
     m_translations["ru"] = ru;

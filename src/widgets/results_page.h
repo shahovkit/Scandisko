@@ -40,22 +40,35 @@ private:
     int m_hover = -1;
 };
 
+// Where the results chart sits on its page, below the toolbar: margins round
+// it, then under it the legend and the status bar. The scan page puts its
+// dial in the same place, so the animation turns into the chart.
+struct ChartFrame {
+    static constexpr int Left = 16, Top = 10, Right = 16, Bottom = 8;
+    static constexpr int LegendGap = 6;    // chart to legend
+    static constexpr int StatusBar = 32;   // the bar along the foot
+};
+
 // Color key under the chart: swatch + label per kind shown, wrapped and centered.
+// It always takes the height every kind would need, so the chart above stays
+// put whichever kinds a folder has.
 class LegendWidget : public QWidget {
     Q_OBJECT
 public:
     explicit LegendWidget(QWidget* parent = nullptr);
     void setKeys(const QVector<ColorKey>& keys);
     bool hasHeightForWidth() const override { return true; }
-    int heightForWidth(int w) const override;
+    int heightForWidth(int w) const override { return reservedHeight(w); }
     QSize sizeHint() const override;
+    // The legend's height at `width`.
+    static int reservedHeight(int width);
 
 protected:
     void paintEvent(QPaintEvent*) override;
 
 private:
-    QVector<QVector<int>> rows(int width) const;
-    double itemWidth(int i) const;
+    static QVector<QVector<int>> rows(const QVector<ColorKey>& keys, int width);
+    static double itemWidth(ColorKey key);
 
     QVector<ColorKey> m_keys;
 };
@@ -87,6 +100,7 @@ public:
     QFrame* toolbar() const { return m_toolbar; }
 
     void updateFromState();
+    void setDiscoTime(double seconds);
 
     // Re-check whether protected folders can be reached (e.g. after Full Disk
     // Access was turned on) and update the skipped-folders button.

@@ -15,7 +15,8 @@ NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_
     n.setAccessible(accessible);
     n.size = size;
     m_nodes.append(n);
-    m_lastChild.append(NoNode);
+    if (m_building)
+        m_lastChild.append(NoNode);
     m_logicalSize.append(logicalSize);
     return idx;
 }
@@ -25,11 +26,21 @@ void ScanTree::linkAsLastChild(NodeIndex parent, NodeIndex idx) {
     if (parent == NoNode)
         return;
     Node& p = m_nodes[parent];
-    if (p.firstChild == NoNode)
+    if (p.firstChild == NoNode) {
         p.firstChild = idx;
-    else
-        m_nodes[m_lastChild[parent]].nextSibling = idx;
-    m_lastChild[parent] = idx;
+    } else {
+        NodeIndex last;
+        if (m_building) {
+            last = m_lastChild[parent];
+        } else {
+            last = p.firstChild;
+            while (m_nodes[last].nextSibling != NoNode)
+                last = m_nodes[last].nextSibling;
+        }
+        m_nodes[last].nextSibling = idx;
+    }
+    if (m_building)
+        m_lastChild[parent] = idx;
     p.childCount++;
 }
 
@@ -56,6 +67,14 @@ void ScanTree::rollUpSizes() {
     }
 }
 
+void ScanTree::finishBuilding() {
+    m_building = false;
+    m_lastChild = QVector<NodeIndex>();   // clear() would keep the capacity
+    m_nodes.squeeze();
+    m_names.squeeze();
+    m_logicalSize.squeeze();
+}
+
 NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind,
                                  int64_t size, bool accessible) {
     NodeIndex idx = allocNode(name.toUtf8(), kind, size, size, accessible);
@@ -63,7 +82,7 @@ NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNode
 
     if (parent != NoNode) {
         Node& p = m_nodes[parent];
-        if (p.firstChild == NoNode)
+        if (m_building && p.firstChild == NoNode)
             m_lastChild[parent] = idx;
         m_nodes[idx].nextSibling = p.firstChild;
         p.firstChild = idx;
@@ -80,7 +99,7 @@ NodeIndex ScanTree::insertAfter(NodeIndex parent, NodeIndex afterSibling, const 
     if (parent != NoNode) {
         m_nodes[idx].nextSibling = m_nodes[afterSibling].nextSibling;
         m_nodes[afterSibling].nextSibling = idx;
-        if (m_lastChild[parent] == afterSibling)
+        if (m_building && m_lastChild[parent] == afterSibling)
             m_lastChild[parent] = idx;
         m_nodes[parent].childCount++;
     }
@@ -148,7 +167,7 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         if (prev != NoNode)
             m_nodes[prev].nextSibling = m_nodes[idx].nextSibling;
     }
-    if (m_lastChild[parentIdx] == idx)
+    if (m_building && m_lastChild[parentIdx] == idx)
         m_lastChild[parentIdx] = prev;
     p.childCount--;
 
@@ -173,7 +192,8 @@ void ScanTree::removeSubtree(NodeIndex idx) {
             child = m_nodes[child].nextSibling;
         }
         m_nodes[cur].firstChild = NoNode;
-        m_lastChild[cur] = NoNode;
+        if (m_building)
+            m_lastChild[cur] = NoNode;
         m_nodes[cur].nextSibling = NoNode;
         m_nodes[cur].childCount = 0;
         m_nodes[cur].size = 0;

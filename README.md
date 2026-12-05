@@ -73,7 +73,7 @@ The result is **`build-mac/Scandisko.app`**.
   warning. The app then runs on any Apple-Silicon Mac without Qt installed.
 - The signature is **ad-hoc** (local use). Distributing to other machines
   cleanly through Gatekeeper requires a Developer ID certificate + notarization.
-- An app icon is picked up automatically if `resources/AppIcon.icns` exists.
+- An app icon is picked up automatically if `resources/Disco.icns` exists.
 
 > **Do not run the `deploy` target twice concurrently** — two `macdeployqt`
 > passes on the same bundle corrupt its code signature.

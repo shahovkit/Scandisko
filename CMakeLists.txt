@@ -41,17 +41,21 @@ set(SOURCES
     src/i18n/strings.cpp
     src/charts/chart_colors.cpp
     src/charts/sunburst_widget.cpp
+    src/charts/disco_ball_mirrors.cpp
     src/models/scan_tree.cpp
     src/scanner/scan_engine.cpp
     src/state/app_state.cpp
     ${SCAN_BACKEND_SOURCE}
     src/platform/system_info.cpp
     src/platform/file_ops.cpp
+    src/platform/frame_timer.cpp
     src/widgets/theme.cpp
     src/widgets/icons.cpp
     src/widgets/main_window.cpp
     src/widgets/drives_page.cpp
     src/widgets/scan_page.cpp
+    src/widgets/ray_tuner.cpp
+    src/widgets/ray_keys.cpp
     src/widgets/results_page.cpp
     src/widgets/item_menu.cpp
     src/widgets/settings_dialog.cpp
@@ -64,25 +68,29 @@ set(HEADERS
     src/i18n/strings.h
     src/charts/chart_colors.h
     src/charts/sunburst_widget.h
+    src/charts/disco_ball_mirrors.h
     src/scanner/scan_engine.h
     src/scanner/scan_backend.h
     src/state/app_state.h
     src/platform/system_info.h
     src/platform/file_ops.h
+    src/platform/frame_timer.h
     src/widgets/theme.h
     src/widgets/icons.h
     src/widgets/main_window.h
     src/widgets/drives_page.h
     src/widgets/scan_page.h
+    src/widgets/ray_tuner.h
+    src/widgets/ray_keys.h
     src/widgets/results_page.h
     src/widgets/item_menu.h
     src/widgets/settings_dialog.h
 )
 
 # On macOS, build a proper .app bundle rather than a bare Unix executable.
-set(MACOSX_ICON_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/resources/AppIcon.icns)
+set(MACOSX_ICON_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/resources/Disco.icns)
 if(APPLE AND EXISTS ${MACOSX_ICON_SOURCE})
-    set(MACOSX_ICON_FILE AppIcon.icns)
+    set(MACOSX_ICON_FILE Disco.icns)
     set_source_files_properties(${MACOSX_ICON_SOURCE} PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources)
     list(APPEND SOURCES ${MACOSX_ICON_SOURCE})
@@ -91,6 +99,9 @@ endif()
 # Windows application icon (embedded in the .exe via .rc resource file).
 if(WIN32)
     set(WIN_ICON_RC ${CMAKE_CURRENT_SOURCE_DIR}/resources/app.rc)
+    # Resource compilers do not reliably track files referenced by .rc files.
+    set_source_files_properties(${WIN_ICON_RC} PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/disco.ico")
 endif()
 
 # Qt resource file (embeds icon.png for use as window icon at runtime).
@@ -110,10 +121,27 @@ if(APPLE)
 endif()
 
 if(WIN32)
+    # Title bar removal and the window buttons that replace it.
+    target_sources(Scandisko PRIVATE
+        src/platform/win_window.cpp src/platform/win_window.h
+        src/widgets/caption_buttons.cpp src/widgets/caption_buttons.h
+        src/platform/scan_music_win.cpp src/platform/scan_music.h)
+endif()
+
+if(WIN32)
     set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
     # dwmapi: dark title bar; shell32/advapi32: restart as administrator;
-    # ole32/uuid: Explorer's delete (IFileOperation).
-    target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32 ole32 uuid)
+    # ole32/uuid: Explorer's delete (IFileOperation);
+    # mfplat/mfreadwrite/mfuuid/shlwapi/oleaut32: scan music and its equaliser
+    # (Media Foundation media engine and source reader).
+    target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32 ole32 uuid
+                          mfplat mfreadwrite mfuuid shlwapi oleaut32)
+    if(MSVC)
+        # Windows "N" editions have no Media Foundation unless the Media Feature
+        # Pack is installed; delay-loading lets the app start silent there.
+        target_link_options(Scandisko PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+        target_link_libraries(Scandisko PRIVATE delayimp)
+    endif()
 endif()
 
 if(APPLE)

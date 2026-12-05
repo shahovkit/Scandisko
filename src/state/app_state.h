@@ -33,6 +33,12 @@ public:
     QString language() const { return m_language; }
     // File and folder names drawn on the chart blocks.
     bool chartLabels() const { return m_chartLabels; }
+    // TEMPORARY: scans never finish; the scan screen and music play on until
+    // Cancel, to watch the rays.
+    bool endlessScan() const { return m_endlessScan; }
+    // Music during scans, with the scan rays following it; off by default,
+    // when the rays sparkle at random.
+    bool scanMusic() const { return m_scanMusic; }
     qint64 scanDurationMs() const { return m_scanDurationMs; }
     qint64 scanStartTime() const { return m_scanStartTime; }
 
@@ -53,6 +59,8 @@ public slots:
     void setChartType(ChartType type);
     void setLanguage(const QString& lang);
     void setChartLabels(bool on);
+    void setEndlessScan(bool on);
+    void setScanMusic(bool on);
     void selectNode(NodeIndex idx);
     void navigateInto(NodeIndex idx);
     void navigateUp();
@@ -102,6 +110,8 @@ private:
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";
     bool m_chartLabels = false;
+    bool m_endlessScan = false;
+    bool m_scanMusic = false;
 
     ScanEngine* m_scanEngine = nullptr;
 };

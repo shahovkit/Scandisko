@@ -60,7 +60,7 @@ void AppState::startScan(const QStringList& paths) {
     m_scanDurationMs = 0;
     m_scanState = ScanState::Scanning;
 
-    m_scanEngine = new ScanEngine(paths, m_jobId);
+    m_scanEngine = new ScanEngine(paths, m_jobId, m_endlessScan);
     connect(m_scanEngine, &ScanEngine::progressUpdated, this, &AppState::onProgressUpdated);
     connect(m_scanEngine, &ScanEngine::scanCompleted, this, &AppState::onScanCompleted);
     connect(m_scanEngine, &ScanEngine::scanError, this, &AppState::onScanError);
@@ -146,6 +146,18 @@ void AppState::setChartType(ChartType type) {
 void AppState::setChartLabels(bool on) {
     if (m_chartLabels == on) return;
     m_chartLabels = on;
+    emit stateChanged();
+}
+
+void AppState::setScanMusic(bool on) {
+    if (m_scanMusic == on) return;
+    m_scanMusic = on;
+    emit stateChanged();
+}
+
+void AppState::setEndlessScan(bool on) {
+    if (m_endlessScan == on) return;
+    m_endlessScan = on;
     emit stateChanged();
 }
 

@@ -78,6 +78,12 @@ public:
     // index order, which holds as long as only addNode() has been used.
     void rollUpSizes();
 
+    // Call once the scan has added its last node. Returns the room the arrays
+    // grew into but didn't fill (they grow by doubling, so up to half of each)
+    // and frees m_lastChild, which only makes building fast. Every operation
+    // still works afterwards; appending a child just walks the sibling chain.
+    void finishBuilding();
+
     // Overwrite a node's own sizes (no ancestor update).
     void setSizes(NodeIndex idx, int64_t size, int64_t logicalSize) {
         m_nodes[idx].size = size;
@@ -109,8 +115,10 @@ private:
 
     // Last child of each node (parallel to m_nodes), so appending a child is
     // O(1) instead of a walk along the sibling chain. Kept outside Node to
-    // preserve its 32-byte layout.
+    // preserve its 32-byte layout. Only kept while building (see
+    // finishBuilding()); empty afterwards.
     QVector<NodeIndex> m_lastChild;
+    bool m_building = true;
 
     // Logical ("real") size of each node, parallel to m_nodes; Node::size holds
     // the space on disk. Also kept outside Node for its 32-byte layout.

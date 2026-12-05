@@ -12,7 +12,10 @@ class ScanEngine : public QThread {
 
 public:
     // Several paths are scanned into one tree under an unnamed root.
-    explicit ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent = nullptr);
+    // TEMPORARY `endless`: once listed, the scan waits for cancel() instead of
+    // completing, to keep the scan screen and its music playing.
+    explicit ScanEngine(const QStringList& targetPaths, const QString& jobId, bool endless = false,
+                        QObject* parent = nullptr);
     ~ScanEngine() override;
 
     void cancel();
@@ -28,7 +31,6 @@ protected:
 private:
     QStringList m_targetPaths;
     QString m_jobId;
+    bool m_endless = false;
     QAtomicInt m_cancelled{0};
-
-    void insertTopFile(QVector<TopFileEntry>& topFiles, const TopFileEntry& entry) const;
 };

@@ -9,7 +9,7 @@
 #include <mutex>
 #include <string>
 #include <type_traits>
-#include <unordered_set>
+#include <vector>
 #include <windows.h>
 #include <winioctl.h>
 
@@ -30,37 +30,84 @@ struct FileId {
     bool operator==(const FileId& o) const { return low == o.low && high == o.high; }
 };
 
-struct FileIdHash {
-    size_t operator()(const FileId& id) const {
-        // splitmix64 finalizer: NTFS IDs are sequential record numbers, so mix
-        // them before they pick a shard and a bucket.
-        uint64_t x = id.low ^ (id.high * 0x9E3779B97F4A7C15ull);
-        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-        x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-        return static_cast<size_t>(x ^ (x >> 31));
+uint64_t hashFileId(const FileId& id) {
+    // splitmix64 finalizer: NTFS IDs are sequential record numbers, so mix
+    // them before they pick a shard and a slot.
+    uint64_t x = id.low ^ (id.high * 0x9E3779B97F4A7C15ull);
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
+// A set of keys in one flat array (open addressing, linear probing): no
+// allocation per key, unlike std::unordered_set's ~70-80 bytes per entry. An
+// all-zero key marks an empty slot, so it can't be stored. Not thread-safe.
+template <typename Key>
+class FlatIdSet {
+public:
+    // True if `key` wasn't in the set yet. `hash` must be hashFileId() of it.
+    bool insert(const Key& key, uint64_t hash) {
+        // Kept at most 3/4 full, so probe runs stay short.
+        if ((m_count + 1) * 4 > m_slots.size() * 3)
+            grow();
+        const size_t mask = m_slots.size() - 1;
+        for (size_t i = static_cast<size_t>(hash) & mask;; i = (i + 1) & mask) {
+            Key& slot = m_slots[i];
+            if (slot == Key{}) {
+                slot = key;
+                ++m_count;
+                return true;
+            }
+            if (slot == key)
+                return false;
+        }
     }
+
+private:
+    void grow() {
+        std::vector<Key> old = std::move(m_slots);
+        m_slots.assign(old.empty() ? 256 : old.size() * 2, Key{});
+        const size_t mask = m_slots.size() - 1;
+        for (const Key& key : old) {
+            if (key == Key{}) continue;
+            size_t i = static_cast<size_t>(hashOf(key)) & mask;
+            while (!(m_slots[i] == Key{}))
+                i = (i + 1) & mask;
+            m_slots[i] = key;
+        }
+    }
+
+    static uint64_t hashOf(uint64_t low) { return hashFileId({low, 0}); }
+    static uint64_t hashOf(const FileId& id) { return hashFileId(id); }
+
+    std::vector<Key> m_slots;   // size is 0 or a power of two
+    size_t m_count = 0;
 };
 
 // File IDs counted so far, split into shards with a lock each so the worker
 // threads rarely wait on each other. The listing doesn't say how many links a
-// file has, so every file's ID is kept.
+// file has, so every file's ID is kept: about 11-21 bytes per file on NTFS,
+// whose IDs fit in 64 bits and go in the narrow table.
 class SeenFileIds {
 public:
-    // True the first time `id` is passed in this scan.
+    // True the first time `id` is passed in this scan. `id` must not be zero.
     bool insert(const FileId& id) {
-        const size_t h = FileIdHash()(id);
-        Shard& shard = m_shards[h % ShardCount];
+        const uint64_t h = hashFileId(id);
+        // The top bits pick the shard and the low bits the slot, so a shard's
+        // keys still spread over all of its slots.
+        Shard& shard = m_shards[h >> (64 - ShardBits)];
         std::lock_guard<std::mutex> lock(shard.mutex);
-        return shard.ids.insert(id).second;
+        return id.high == 0 ? shard.narrow.insert(id.low, h) : shard.wide.insert(id, h);
     }
 
 private:
-    static const size_t ShardCount = 64;
+    static const int ShardBits = 6;
     struct Shard {
         std::mutex mutex;
-        std::unordered_set<FileId, FileIdHash> ids;
+        FlatIdSet<uint64_t> narrow;   // NTFS
+        FlatIdSet<FileId> wide;       // ReFS
     };
-    std::array<Shard, ShardCount> m_shards;
+    std::array<Shard, size_t(1) << ShardBits> m_shards;
 };
 
 } // namespace

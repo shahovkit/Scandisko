@@ -49,6 +49,21 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
 
     layout->addSpacing(8);
 
+    // Scan
+    m_scanLabel = new QLabel;
+    m_scanLabel->setStyleSheet("font-weight: 500;");
+    layout->addWidget(m_scanLabel);
+
+    m_scanMusic = new QCheckBox;
+    connect(m_scanMusic, &QCheckBox::toggled, m_state, &AppState::setScanMusic);
+    layout->addWidget(m_scanMusic);
+
+    m_endlessScan = new QCheckBox;
+    connect(m_endlessScan, &QCheckBox::toggled, m_state, &AppState::setEndlessScan);
+    layout->addWidget(m_endlessScan);
+
+    layout->addSpacing(8);
+
     auto* buttonRow = new QHBoxLayout;
     buttonRow->addStretch();
     m_closeBtn = new QPushButton;
@@ -78,6 +93,9 @@ void SettingsDialog::updateTexts() {
     m_langLabel->setText(s.t("settings.language"));
     m_chartLabel->setText(s.t("settings.chart"));
     m_chartLabels->setText(s.t("settings.chart_labels"));
+    m_scanLabel->setText(s.t("settings.scan"));
+    m_scanMusic->setText(s.t("settings.scan_music"));
+    m_endlessScan->setText(s.t("settings.endless_scan"));
     m_closeBtn->setText(s.t("actions.close"));
 }
 
@@ -85,4 +103,6 @@ void SettingsDialog::updateSelection() {
     m_langEn->setChecked(m_state->language() == "en");
     m_langRu->setChecked(m_state->language() == "ru");
     m_chartLabels->setChecked(m_state->chartLabels());
+    m_scanMusic->setChecked(m_state->scanMusic());
+    m_endlessScan->setChecked(m_state->endlessScan());
 }

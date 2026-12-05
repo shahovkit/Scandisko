@@ -12,6 +12,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -21,7 +22,6 @@ Q_LOGGING_CATEGORY(lcScan, "scandisko.scan", QtInfoMsg)
 
 namespace {
 
-const int TopFilesCount = 20;
 const int ProgressIntervalMs = 200;
 
 // ---------------------------------------------------------------------------
@@ -319,8 +319,8 @@ private:
 
 } // namespace
 
-ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent)
-    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId)
+ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, bool endless, QObject* parent)
+    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId), m_endless(endless)
 {
 }
 
@@ -331,16 +331,6 @@ ScanEngine::~ScanEngine() {
 
 void ScanEngine::cancel() {
     m_cancelled.storeRelease(1);
-}
-
-void ScanEngine::insertTopFile(QVector<TopFileEntry>& topFiles, const TopFileEntry& entry) const {
-    if (topFiles.size() < TopFilesCount || entry.size > topFiles.last().size) {
-        topFiles.append(entry);
-        std::sort(topFiles.begin(), topFiles.end(),
-                  [](const TopFileEntry& a, const TopFileEntry& b) { return a.size > b.size; });
-        if (topFiles.size() > TopFilesCount)
-            topFiles.removeLast();
-    }
 }
 
 // Runs on the engine thread, which is the only thread that builds the tree.
@@ -405,7 +395,6 @@ void ScanEngine::run() {
     int itemsProcessed = 0;
     qint64 bytesAccounted = 0;
     QString currentPath = targets[0].resolved;
-    QVector<TopFileEntry> topFiles;
 
     QElapsedTimer scanTimer;
     scanTimer.start();
@@ -423,7 +412,6 @@ void ScanEngine::run() {
         p.bytesAccounted = bytesAccounted;
         p.estimatedTotalBytes = estimatedTotalBytes;
         p.currentPath = currentPath;
-        p.topFiles = topFiles;
         if (estimatedTotalBytes > 0)
             p.percent = std::min(static_cast<double>(bytesAccounted) / estimatedTotalBytes, 1.0);
         emit progressUpdated(p);
@@ -441,20 +429,22 @@ void ScanEngine::run() {
             qCDebug(lcScan) << "scan" << target.resolved << "storage:" << storageKindName(storage)
                             << "workers:" << workerCount << (overrideWorkers > 0 ? "(override)" : "");
 
-            ListingPool pool(*target.backend, workerCount, m_cancelled);
+            // In an optional so it can be stopped before the backend it uses is freed.
+            std::optional<ListingPool> pool;
+            pool.emplace(*target.backend, workerCount, m_cancelled);
 
             std::vector<DirJob> newJobs;
             std::vector<DirResult> results;
             newJobs.push_back({target.resolved, target.node, UnknownEntryCount});
             size_t outstanding = newJobs.size();   // submitted but not yet processed
-            pool.submit(newJobs, 0);
+            pool->submit(newJobs, 0);
 
             while (outstanding > 0) {
                 if (m_cancelled.loadAcquire()) return;   // pool + tree cleaned up by RAII
 
                 // A timeout returns an empty batch, so progress (and cancel) is
                 // still serviced while a single huge directory is being listed.
-                pool.takeResults(results, ProgressIntervalMs);
+                pool->takeResults(results, ProgressIntervalMs);
 
                 for (auto& r : results) {
                     --outstanding;
@@ -480,22 +470,32 @@ void ScanEngine::run() {
                             tree->addNode(r.node, name, ScanNodeKind::File,
                                           e.allocated, e.size, true);
                             bytesAccounted += e.allocated;
-                            if (topFiles.size() < TopFilesCount || e.allocated > topFiles.last().size)
-                                insertTopFile(topFiles, {childPath(r.path, name),
-                                                         QString::fromUtf8(name), e.allocated});
                         }
                     }
 
                     // Back to the worker that listed the parent (see ListingPool).
                     outstanding += newJobs.size();
-                    pool.submit(newJobs, r.worker);
+                    pool->submit(newJobs, r.worker);
                 }
 
                 emitProgressFn(ScanPhase::Scanning);
             }
+
+            // This drive is listed. Free its backend now, and with it the set
+            // of file IDs seen for hard links (several MB on a big drive),
+            // instead of keeping it through the other drives and the results.
+            pool.reset();
+            target.backend.reset();
         }
         qCDebug(lcScan) << "listing done in" << scanTimer.elapsed() << "ms,"
                         << tree->nodeCount() << "nodes";
+
+        // TEMPORARY endless mode: the scan screen stays, music and all, until
+        // the scan is cancelled; it never goes on to the results.
+        if (m_endless) {
+            while (!m_cancelled.loadAcquire()) QThread::msleep(50);
+            return;
+        }
 
         // Roll folder sizes up. Every node so far was added after its parent,
         // which rollUpSizes() relies on.
@@ -532,6 +532,10 @@ void ScanEngine::run() {
             tree->setSizes(rootIdx, size, logical);
         }
 
+        // No more nodes: return the arrays' unused room (about 30 MB on a
+        // 600k-item drive) before the tree is handed to the results.
+        tree->finishBuilding();
+
         // Final progress
         {
             ScanProgress p;
@@ -541,8 +545,7 @@ void ScanEngine::run() {
             p.bytesAccounted = bytesAccounted;
             p.estimatedTotalBytes = estimatedTotalBytes;
             p.currentPath = targets.back().resolved;
-            p.topFiles = topFiles;
-            p.percent = (estimatedTotalBytes > 0) ? 1.0 : -1.0;
+                p.percent = (estimatedTotalBytes > 0) ? 1.0 : -1.0;
             emit progressUpdated(p);
         }
 

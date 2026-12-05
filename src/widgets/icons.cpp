@@ -42,24 +42,9 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
 
     switch (icon) {
     case Icon::Logo: {
-        p.setPen(Qt::NoPen);
-        p.setBrush(color);
-        p.drawEllipse(QPointF(12, 12), 2.6, 2.6);
-        p.setBrush(Qt::NoBrush);
-        QPen arc(color, 2.2, Qt::SolidLine, Qt::RoundCap);
-        p.setPen(arc);
-        QPainterPath inner;
-        inner.arcMoveTo(QRectF(5.5, 5.5, 13, 13), 90);
-        inner.arcTo(QRectF(5.5, 5.5, 13, 13), 90, -270);
-        p.drawPath(inner);
-        QColor faded = color;
-        faded.setAlphaF(0.55);
-        arc.setColor(faded);
-        p.setPen(arc);
-        QPainterPath outer;
-        outer.arcMoveTo(QRectF(1.8, 1.8, 20.4, 20.4), 90);
-        outer.arcTo(QRectF(1.8, 1.8, 20.4, 20.4), 90, -270);
-        p.drawPath(outer);
+        const QPixmap mark(":/disco-mark.png");
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawPixmap(QRectF(0, 0, 24, 24), mark, mark.rect());
         break;
     }
     case Icon::Settings:

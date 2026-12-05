@@ -30,5 +30,8 @@ private:
     QLabel* m_langLabel;
     QLabel* m_chartLabel;
     QCheckBox* m_chartLabels;
+    QLabel* m_scanLabel;
+    QCheckBox* m_scanMusic;
+    QCheckBox* m_endlessScan;
     QPushButton* m_closeBtn;
 };

@@ -1,5 +1,6 @@
 #include "sunburst_widget.h"
 #include "chart_colors.h"
+#include "disco_ball.h"
 #include "i18n/strings.h"
 #include "widgets/theme.h"
 #include <QPainter>
@@ -406,32 +407,32 @@ void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c,
     }
 }
 
-void SunburstWidget::paintLabel(QPainter& p, const ArcSegment& seg, QPointF c, double s) const {
-    if (!m_showLabels || seg.depth < 1 || seg.isSmallGroup || seg.name.isEmpty()) return;
+SunburstWidget::Label SunburstWidget::makeLabel(const ArcSegment& seg, QPointF c, double s, qreal dpr) const {
+    if (seg.depth < 1 || seg.isSmallGroup || seg.name.isEmpty()) return {};
     const double r0 = Rings[seg.depth - 1][0], r1 = Rings[seg.depth - 1][1];
     const double midR = (r0 + r1) / 2.0 * s;
     const double thickness = (r1 - r0) * s;
 
     const double fs = std::clamp(s, 0.7, 1.5);
     const int px = int(std::lround((seg.depth <= 2 ? 11.5 : 10.5) * fs));
-    if (px < 8) return;
+    if (px < 8) return {};
     QFont font = Theme::font(px, QFont::DemiBold);
     font.setHintingPreference(QFont::PreferNoHinting);   // smooth at any angle
     const QFontMetricsF fm(font);
-    if (fm.height() > thickness - 4 * fs) return;
+    if (fm.height() > thickness - 4 * fs) return {};
 
     // Room along the ring's middle, less the rounded corners and a little air.
     const double room = seg.sweepAngle * midR - 2 * (CornerRadius + 4) * s;
-    if (room < fm.horizontalAdvance(QStringLiteral("MMM"))) return;
+    if (room < fm.horizontalAdvance(QStringLiteral("MMM"))) return {};
 
     QString text = seg.name;
     if (fm.horizontalAdvance(text) > room) {
         text = fm.elidedText(text, Qt::ElideRight, room);
         // Two characters and an ellipsis say nothing; leave the block blank.
-        if (text.size() < 4) return;
+        if (text.size() < 4) return {};
     }
     const QStringList chars = graphemes(text);
-    if (chars.isEmpty()) return;
+    if (chars.isEmpty()) return {};
 
     // Bottom half reads left to right too: run the text counter-clockwise.
     const double mid = seg.startAngle + seg.sweepAngle / 2.0;
@@ -455,11 +456,21 @@ void SunburstWidget::paintLabel(QPainter& p, const ArcSegment& seg, QPointF c, d
         textPath.addPath(t.map(glyph));
         a += dir * w / midR;
     }
+    // Room for the strokes below, and the shadow under them.
+    const QRectF bounds = textPath.boundingRect().adjusted(-2 * fs, -2 * fs, 2 * fs, 3 * fs);
+    const QRect device = QRectF(bounds.topLeft() * dpr, bounds.size() * dpr).toAlignedRect();
+    Label label;
+    label.at = device.topLeft();
+    label.image = QImage(device.size(), QImage::Format_ARGB32_Premultiplied);
+    label.image.fill(Qt::transparent);
+    QPainter p(&label.image);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.translate(-QPointF(device.topLeft()));
+    p.scale(dpr, dpr);
+
     // White text with a soft drop shadow and a thin dark outline, so it reads
     // on bright and dark blocks alike.
     const bool free = seg.kind == ScanNodeKind::FreeSpace;
-    p.save();
-    p.setRenderHint(QPainter::Antialiasing);
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(QColor(0, 0, 0, 40), 2.2 * fs, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawPath(textPath.translated(0, 0.9 * fs));
@@ -472,7 +483,15 @@ void SunburstWidget::paintLabel(QPainter& p, const ArcSegment& seg, QPointF c, d
     p.drawPath(textPath);
     p.setPen(Qt::NoPen);
     p.fillPath(textPath, free ? Theme::TextSoft : QColor(255, 255, 255));
-    p.restore();
+    return label;
+}
+
+void SunburstWidget::blit(QPainter& p, QPoint at, const QImage& image, qreal dpr) const {
+    // In device pixels, the image lands on whole pixels and is copied, not resampled.
+    const QTransform logical = p.worldTransform();
+    p.setWorldTransform(QTransform::fromScale(1 / dpr, 1 / dpr));
+    p.drawImage(at, image);
+    p.setWorldTransform(logical);
 }
 
 void SunburstWidget::paintTicks(QPainter& p, QPointF c, double s) const {
@@ -486,7 +505,7 @@ void SunburstWidget::paintTicks(QPainter& p, QPointF c, double s) const {
     }
 }
 
-void SunburstWidget::paintCenter(QPainter& p, QPointF c, double s) const {
+void SunburstWidget::paintCenterDisc(QPainter& p, QPointF c, double s) const {
     const double R = CenterRadius * s;
     QRadialGradient g(QPointF(c.x(), c.y() - 0.2 * R), 1.09 * R);
     g.setColorAt(0, QColor(0x15, 0x1A, 0x25));
@@ -494,10 +513,17 @@ void SunburstWidget::paintCenter(QPainter& p, QPointF c, double s) const {
     p.setPen(Qt::NoPen);
     p.setBrush(g);
     p.drawEllipse(c, R, R);
+    p.save();
+    p.setOpacity(0.16);
+    paintDiscoBall(p, c, s, m_discoTime);
+    p.restore();
     p.setPen(QPen(QColor(0x1E, 0x25, 0x33), 1));
     p.setBrush(Qt::NoBrush);
     p.drawEllipse(c, R - 0.5, R - 0.5);
+}
 
+void SunburstWidget::paintCenterText(QPainter& p, QPointF c, double s) const {
+    const double R = CenterRadius * s;
     if (m_segments.isEmpty()) return;
     auto& str = Strings::instance();
     const ArcSegment& root = m_segments[0];
@@ -564,6 +590,12 @@ void SunburstWidget::paintCenter(QPainter& p, QPointF c, double s) const {
                mS.elidedText(sub, Qt::ElideRight, wSub));
 }
 
+void SunburstWidget::setDiscoTime(double seconds) {
+    m_discoTime = seconds;
+    m_centerDisc = QImage();
+    update();
+}
+
 void SunburstWidget::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -583,9 +615,29 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
         cp.setRenderHint(QPainter::Antialiasing);
         for (int i = 1; i < m_segments.size(); ++i)
             paintSegment(cp, m_segments[i], c, s, false);
-        for (int i = 1; i < m_segments.size(); ++i)
-            paintLabel(cp, m_segments[i], c, s);
+        m_labels.clear();
+        if (m_showLabels) {
+            m_labels.resize(m_segments.size());
+            for (int i = 1; i < m_segments.size(); ++i) {
+                m_labels[i] = makeLabel(m_segments[i], c, s, dpr);
+                if (!m_labels[i].image.isNull()) blit(cp, m_labels[i].at, m_labels[i].image, dpr);
+            }
+        }
+        m_centerDisc = QImage();
         m_cacheValid = true;
+    }
+    if (m_centerDisc.isNull()) {
+        const double r = 114 * s + 1;   // the ball's glow reaches a little past the disc
+        const QRect device = QRectF((c.x() - r) * dpr, (c.y() - r) * dpr, 2 * r * dpr, 2 * r * dpr)
+                                 .toAlignedRect();
+        m_centerDisc = QImage(device.size(), QImage::Format_ARGB32_Premultiplied);
+        m_centerDisc.fill(Qt::transparent);
+        QPainter q(&m_centerDisc);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.translate(-QPointF(device.topLeft()));
+        q.scale(dpr, dpr);
+        paintCenterDisc(q, c, s);
+        m_centerDiscAt = device.topLeft();
     }
 
     const int hov = m_menuIndex >= 0 ? m_menuIndex : m_hoveredIndex;
@@ -599,14 +651,15 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
             if (i != hov && isRelated(i, hov))
                 paintSegment(p, m_segments[i], c, s, false);
         paintSegment(p, m_segments[hov], c, s, true);
-        for (int i = 1; i < m_segments.size(); ++i)
-            if (isRelated(i, hov))
-                paintLabel(p, m_segments[i], c, s);
+        for (int i = 1; i < m_labels.size(); ++i)
+            if (!m_labels[i].image.isNull() && isRelated(i, hov))
+                blit(p, m_labels[i].at, m_labels[i].image, dpr);
     } else {
         p.drawPixmap(0, 0, m_cache);
     }
 
-    paintCenter(p, c, s);
+    blit(p, m_centerDiscAt, m_centerDisc, dpr);
+    paintCenterText(p, c, s);
 }
 
 // --- Input ---

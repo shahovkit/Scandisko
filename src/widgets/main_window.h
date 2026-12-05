@@ -17,7 +17,7 @@ public:
 protected:
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
     void resizeEvent(QResizeEvent* event) override;
-    bool eventFilter(QObject* watched, QEvent* event) override;   // toolbar drags
+    bool eventFilter(QObject* watched, QEvent* event) override;   // toolbar drags, window menu
 
 private:
     int minimumClientWidth() const;

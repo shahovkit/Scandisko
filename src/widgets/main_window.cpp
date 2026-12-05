@@ -7,6 +7,8 @@
 #include "i18n/strings.h"
 #include "platform/mac_window.h"
 #include "platform/system_info.h"
+#include "platform/win_window.h"
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QFrame>
@@ -19,9 +21,11 @@
 #include <QScreen>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QWindow>
 #include <cmath>
 
 #ifdef Q_OS_WIN
+#include "caption_buttons.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -74,6 +78,20 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
         }
     }
 
+#ifdef Q_OS_WIN
+    // Windows: no title bar either. Each toolbar runs to the top edge and ends
+    // with the window buttons; the native frame stays around the rest.
+    for (QFrame* bar : {m_drivesPage->toolbar(), m_scanPage->toolbar(), m_resultsPage->toolbar()}) {
+        auto* l = static_cast<QBoxLayout*>(bar->layout());
+        QMargins m = l->contentsMargins();
+        m.setRight(0);
+        l->setContentsMargins(m);
+        l->addSpacing(4);
+        l->addWidget(new CaptionButtons);
+        bar->installEventFilter(this);
+    }
+#endif
+
 #ifdef Q_OS_MACOS
     // Settings live in the app menu (Scandisko > Settings…, ⌘,) rather than
     // in the window. Qt moves the action there and hides the menu holding it.
@@ -103,6 +121,7 @@ MainWindow::MainWindow(AppState* state, QWidget* parent)
     });
 
     SystemInfo::useDarkTitleBar(reinterpret_cast<void*>(winId()));
+    WinWindow::removeTitleBar(this);
     showPageForState();
 }
 
@@ -122,6 +141,7 @@ void MainWindow::showPageForState() {
         m_pages->setCurrentWidget(m_scanPage);
         break;
     case ScanState::Completed:
+        m_resultsPage->setDiscoTime(m_scanPage->animationSeconds());
         m_resultsPage->updateFromState();
         m_pages->setCurrentWidget(m_resultsPage);
         break;
@@ -212,6 +232,8 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         *result = TRUE;
         return true;
     }
+    if (WinWindow::handleNativeEvent(message, result))
+        return true;
 #endif
     return QMainWindow::nativeEvent(eventType, message, result);
 }
@@ -220,9 +242,30 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     // A press on a toolbar that no control inside it took (empty space, the
     // logo, a label) moves the window, as the title bar it replaces would.
     if (event->type() == QEvent::MouseButtonPress
-            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton
-            && MacWindow::startWindowDrag(this))
-        return true;
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+#ifdef Q_OS_WIN
+        // Through Windows' own move loop: Snap and Aero Shake work as usual.
+        if (windowHandle() && windowHandle()->startSystemMove())
+            return true;
+#else
+        if (MacWindow::startWindowDrag(this))
+            return true;
+#endif
+    }
+#ifdef Q_OS_WIN
+    // A right-click there opens the window menu, unless it was on a button.
+    if (event->type() == QEvent::MouseButtonRelease
+            && static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
+        auto* bar = static_cast<QWidget*>(watched);
+        QWidget* w = bar->childAt(static_cast<QMouseEvent*>(event)->position().toPoint());
+        while (w && w != bar && !qobject_cast<QAbstractButton*>(w))
+            w = w->parentWidget();
+        if (!qobject_cast<QAbstractButton*>(w)) {
+            WinWindow::showSystemMenu(this);
+            return true;
+        }
+    }
+#endif
     return QMainWindow::eventFilter(watched, event);
 }
 

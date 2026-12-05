@@ -1,5 +1,8 @@
 <RCC>
     <qresource prefix="/">
-        <file alias="icon.png">../src/icon.png</file>
+        <file alias="icon.png">disco.png</file>
+        <file>disco-mark.png</file>
+        <file>scan-music.mp3</file>
+        <file>scan-keys.json</file>
     </qresource>
 </RCC>
