@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QSet>
+#include <QVector>
 #include <QString>
 #include <QElapsedTimer>
 #include "models/app_types.h"
@@ -31,6 +32,7 @@ public:
     NodeIndex selectedNode() const { return m_selectedNode; }
     const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
     QString language() const { return m_language; }
+    bool canNavigateBack() const;
     // File and folder names drawn on the chart blocks.
     bool chartLabels() const { return m_chartLabels; }
     // TEMPORARY: scans never finish; the scan screen and music play on until
@@ -63,8 +65,12 @@ public slots:
     void setScanMusic(bool on);
     void selectNode(NodeIndex idx);
     void navigateInto(NodeIndex idx);
-    void navigateUp();
     void navigateToRoot();
+    // One level up; remembered for Back like any other move.
+    void navigateUp();
+    // Return to the chart root shown before the last move (a chart click,
+    // a breadcrumb, Home); one level up when there is no history.
+    void navigateBack();
     void toggleSmallGroup(NodeIndex parentIdx);
     void deleteNodeFromTree(NodeIndex idx);
     // To the Recycle Bin / Trash without asking; the system asks when it
@@ -89,6 +95,8 @@ private slots:
 private:
     void cancelCurrentScan();
     void removePath(NodeIndex idx, quintptr ownerWindow, bool permanently);
+    // Show `idx` as the chart root, remembering the current one for Back.
+    void setChartRoot(NodeIndex idx);
 
     ScanState m_scanState = ScanState::Idle;
     QString m_scanError;
@@ -106,6 +114,8 @@ private:
 
     ChartType m_chartType = ChartType::Sunburst;
     NodeIndex m_chartRoot = NoNode;
+    // Earlier chart roots, most recent last.
+    QVector<NodeIndex> m_history;
     NodeIndex m_selectedNode = NoNode;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";

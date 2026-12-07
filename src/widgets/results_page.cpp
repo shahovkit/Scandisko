@@ -399,7 +399,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     m_menu = new ItemMenu(this);
 
     // Wiring
-    connect(m_backBtn, &QAbstractButton::clicked, m_state, &AppState::navigateUp);
+    connect(m_backBtn, &QAbstractButton::clicked, m_state, &AppState::navigateBack);
     connect(m_homeBtn, &QAbstractButton::clicked, m_state, &AppState::navigateToRoot);
     connect(m_crumbs, &BreadcrumbBar::crumbClicked, this, [this](NodeIndex n) {
         if (!m_state->tree()) return;
@@ -472,7 +472,7 @@ void ResultsPage::updateFromState() {
 
     const NodeIndex cur = m_state->chartRoot();
     const bool atRoot = cur == tree->root();
-    m_backBtn->setEnabled(!atRoot);
+    m_backBtn->setEnabled(m_state->canNavigateBack());
     m_homeBtn->setEnabled(!atRoot);
 
     QStringList names;

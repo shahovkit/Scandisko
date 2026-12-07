@@ -44,6 +44,7 @@ void AppState::startScan(const QStringList& paths) {
     delete m_tree;
     m_tree = nullptr;
     m_chartRoot = NoNode;
+    m_history.clear();
     m_selectedNode = NoNode;
     m_scanError.clear();
     m_progress = ScanProgress();
@@ -84,6 +85,7 @@ void AppState::resetToIdle() {
     delete m_tree;
     m_tree = nullptr;
     m_chartRoot = NoNode;
+    m_history.clear();
     m_selectedNode = NoNode;
     m_expandedSmallGroups.clear();
     m_scanError.clear();
@@ -112,6 +114,7 @@ void AppState::onScanCompleted(ScanTree* tree) {
 
     m_tree = tree;
     m_chartRoot = tree->root();
+    m_history.clear();
 
     m_fileCount = 0;
     m_skippedFolders = 0;
@@ -173,29 +176,49 @@ void AppState::selectNode(NodeIndex idx) {
     emit stateChanged();
 }
 
+void AppState::setChartRoot(NodeIndex idx) {
+    if (idx == m_chartRoot) return;
+    if (m_chartRoot != NoNode)
+        m_history.append(m_chartRoot);
+    m_chartRoot = idx;
+    m_expandedSmallGroups.clear();
+    emit stateChanged();
+}
+
 void AppState::navigateInto(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
-    if (m_tree->kind(idx) == ScanNodeKind::Directory) {
-        m_chartRoot = idx;
-        m_expandedSmallGroups.clear();
-        emit stateChanged();
-    }
+    if (m_tree->kind(idx) == ScanNodeKind::Directory)
+        setChartRoot(idx);
 }
 
 void AppState::navigateUp() {
     if (!m_tree || m_chartRoot == NoNode) return;
-    NodeIndex parentIdx = m_tree->parent(m_chartRoot);
-    if (parentIdx != NoNode) {
-        m_chartRoot = parentIdx;
-        emit stateChanged();
-    }
+    const NodeIndex parentIdx = m_tree->parent(m_chartRoot);
+    if (parentIdx != NoNode)
+        setChartRoot(parentIdx);
 }
 
 void AppState::navigateToRoot() {
-    if (m_tree) {
-        m_chartRoot = m_tree->root();
-        emit stateChanged();
-    }
+    if (m_tree)
+        setChartRoot(m_tree->root());
+}
+
+bool AppState::canNavigateBack() const {
+    return m_tree && (!m_history.isEmpty()
+                      || (m_chartRoot != NoNode && m_tree->parent(m_chartRoot) != NoNode));
+}
+
+void AppState::navigateBack() {
+    if (!m_tree || m_chartRoot == NoNode) return;
+    NodeIndex target = NoNode;
+    if (!m_history.isEmpty())
+        target = m_history.takeLast();
+    else
+        target = m_tree->parent(m_chartRoot);
+    if (target == NoNode || target == m_chartRoot) return;
+    m_chartRoot = target;
+    m_expandedSmallGroups.clear();
+    emit stateChanged();
 }
 
 void AppState::toggleSmallGroup(NodeIndex parentIdx) {
@@ -210,13 +233,29 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
 
     NodeIndex parentIdx = m_tree->parent(idx);
+
+    // Forget history entries inside the removed subtree.
+    auto inRemoved = [this, idx](NodeIndex n) {
+        for (; n != NoNode; n = m_tree->parent(n))
+            if (n == idx) return true;
+        return false;
+    };
+    m_history.removeIf(inRemoved);
+    // Drop repeats the removal left next to each other.
+    for (int i = m_history.size() - 1; i > 0; --i)
+        if (m_history[i] == m_history[i - 1]) m_history.removeAt(i);
+
+    const bool rootRemoved = inRemoved(m_chartRoot);
     m_tree->removeSubtree(idx);
 
     if (m_selectedNode == idx)
         m_selectedNode = parentIdx;
 
-    if (m_chartRoot == idx)
+    if (rootRemoved) {
         m_chartRoot = (parentIdx != NoNode) ? parentIdx : m_tree->root();
+        if (!m_history.isEmpty() && m_history.last() == m_chartRoot)
+            m_history.removeLast();
+    }
 
     emit stateChanged();
 }
