@@ -32,6 +32,8 @@ function(scandisko_add_test name)
     add_executable(${name} ${name}.cpp test_util.h)
     target_link_libraries(${name} PRIVATE scandisko_testlib)
     add_test(NAME ${name} COMMAND ${name})
+    # A system dialog (e.g. from a delete) would wait forever; fail instead.
+    set_tests_properties(${name} PROPERTIES TIMEOUT 120)
     if(WIN32)
         # Find the Qt DLLs without windeployqt.
         set_tests_properties(${name} PROPERTIES
@@ -44,3 +46,4 @@ scandisko_add_test(tst_chart_colors)
 scandisko_add_test(tst_strings)
 scandisko_add_test(tst_scanner)
 scandisko_add_test(tst_app_state)
+scandisko_add_test(tst_file_ops)

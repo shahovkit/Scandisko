@@ -1,9 +1,11 @@
 #include <QSignalSpy>
+#include <memory>
 #include <QtTest>
 #include "state/app_state.h"
 #include "test_util.h"
 
 using TestUtil::child;
+using TestUtil::childNames;
 
 // AppState on a scanned sample folder (see TestUtil::makeSampleTree):
 //   root ── a.bin
@@ -30,8 +32,15 @@ private slots:
     void deleteChartRootMovesToParent();
     void deleteDropsRepeatedHistory();
     void cancelAndReset();
+    void deletePermanentlyFromDisk();
+    void scanRootIsNeverDeleted();
+    void deleteFailureIsReported();
 
 private:
+    // A fresh AppState scanned on its own copy of the sample tree, for tests
+    // that delete from disk.
+    std::unique_ptr<AppState> scanOwnTree(QTemporaryDir& dir);
+
     QTemporaryDir m_dir;
     AppState* m_state = nullptr;
     NodeIndex m_root = NoNode, m_a = NoNode, m_docs = NoNode, m_deep = NoNode, m_empty = NoNode;
@@ -238,6 +247,72 @@ void TestAppState::cancelAndReset() {
     m_state->navigateUp();
     m_state->deleteNodeFromTree(0);
     QCOMPARE(m_state->chartRoot(), NoNode);
+}
+
+std::unique_ptr<AppState> TestAppState::scanOwnTree(QTemporaryDir& dir) {
+    if (!dir.isValid()) return nullptr;
+    TestUtil::makeSampleTree(QDir(dir.path()));
+    auto state = std::make_unique<AppState>();
+    state->startScan(dir.path());
+    if (!QTest::qWaitFor([&] { return state->scanState() == ScanState::Completed; }, 30000))
+        return nullptr;
+    return state;
+}
+
+void TestAppState::deletePermanentlyFromDisk() {
+    QTemporaryDir dir;
+    const auto state = scanOwnTree(dir);
+    QVERIFY(state);
+    const ScanTree& t = *state->tree();
+    const NodeIndex docs = child(t, t.root(), QStringLiteral("docs"));
+    const NodeIndex big = child(t, docs, QStringLiteral("big.dat"));
+    QSignalSpy errors(state.get(), &AppState::deleteError);
+
+    state->deletePermanently(big, 0);
+    QVERIFY(!QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs/big.dat"))));
+    QVERIFY(QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs/readme.txt"))));
+    QCOMPARE(child(t, docs, QStringLiteral("big.dat")), NoNode);
+    QCOMPARE(t.logicalSize(t.root()), 1350);
+
+    state->deletePermanently(docs, 0);
+    QVERIFY(!QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs"))));
+    QCOMPARE(childNames(t, t.root()).size(), 2);
+    QCOMPARE(t.logicalSize(t.root()), 1000);
+    QCOMPARE(errors.count(), 0);
+}
+
+void TestAppState::scanRootIsNeverDeleted() {
+    QTemporaryDir dir;
+    const auto state = scanOwnTree(dir);
+    QVERIFY(state);
+    QSignalSpy changed(state.get(), &AppState::stateChanged);
+    state->deletePermanently(state->tree()->root(), 0);
+    state->moveToTrash(state->tree()->root(), 0);
+    state->deletePermanently(NoNode, 0);
+    state->deletePermanently(100000, 0);
+    QVERIFY(QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs/big.dat"))));
+    QCOMPARE(state->tree()->childCount(state->tree()->root()), 3u);
+    QCOMPARE(changed.count(), 0);
+}
+
+void TestAppState::deleteFailureIsReported() {
+    QTemporaryDir dir;
+    const auto state = scanOwnTree(dir);
+    QVERIFY(state);
+    const ScanTree& t = *state->tree();
+    const NodeIndex a = child(t, t.root(), QStringLiteral("a.bin"));
+    // Gone from disk since the scan.
+    QVERIFY(QFile::remove(QDir(dir.path()).filePath(QStringLiteral("a.bin"))));
+    QSignalSpy errors(state.get(), &AppState::deleteError);
+    state->deletePermanently(a, 0);
+#ifdef Q_OS_WIN
+    // The shell reports a missing item as a failure, so it stays in the tree.
+    QCOMPARE(errors.count(), 1);
+    QCOMPARE(child(t, t.root(), QStringLiteral("a.bin")), a);
+#else
+    QCOMPARE(errors.count(), 0);
+    QCOMPARE(child(t, t.root(), QStringLiteral("a.bin")), NoNode);
+#endif
 }
 
 QTEST_GUILESS_MAIN(TestAppState)
