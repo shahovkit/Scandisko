@@ -16,8 +16,8 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <shellapi.h>
 #include <dwmapi.h>
+#include <shellapi.h>
 #endif
 
 #ifdef Q_OS_MACOS
@@ -37,19 +37,16 @@ namespace {
 // user would want to scan. QStorageInfo lists these alongside real volumes.
 bool isVirtualVolume(const QStorageInfo& vol) {
     static const QSet<QByteArray> kVirtualTypes = {
-        "devfs", "devtmpfs", "tmpfs", "ramfs", "autofs", "auto",
-        "proc", "sysfs", "cgroup", "cgroup2", "overlay", "squashfs",
-        "mqueue", "debugfs", "tracefs", "fusectl", "configfs", "securityfs",
-        "pstore", "bpf", "nsfs", "binfmt_misc", "fdescfs", "procfs", "kernfs",
-        "map", "nullfs"
-    };
+        "devfs",       "devtmpfs", "tmpfs",    "ramfs",      "autofs",   "auto",   "proc",
+        "sysfs",       "cgroup",   "cgroup2",  "overlay",    "squashfs", "mqueue", "debugfs",
+        "tracefs",     "fusectl",  "configfs", "securityfs", "pstore",   "bpf",    "nsfs",
+        "binfmt_misc", "fdescfs",  "procfs",   "kernfs",     "map",      "nullfs"};
     return kVirtualTypes.contains(vol.fileSystemType().toLower());
 }
 
 QString driveLetter(const QString& rootPath) {
 #ifdef Q_OS_WIN
-    if (rootPath.size() >= 2 && rootPath.at(1) == u':')
-        return rootPath.left(2).toUpper();
+    if (rootPath.size() >= 2 && rootPath.at(1) == u':') return rootPath.left(2).toUpper();
 #else
     Q_UNUSED(rootPath);
 #endif
@@ -84,13 +81,12 @@ VolumeKind kindOf(const QStorageInfo& vol) {
 #ifdef Q_OS_WIN
     const QString root = QDir::toNativeSeparators(vol.rootPath());
     const QString sysDrive = qEnvironmentVariable("SystemDrive", QStringLiteral("C:"));
-    if (root.startsWith(sysDrive, Qt::CaseInsensitive))
-        return VolumeKind::System;
+    if (root.startsWith(sysDrive, Qt::CaseInsensitive)) return VolumeKind::System;
     switch (GetDriveTypeW(reinterpret_cast<LPCWSTR>(root.utf16()))) {
     case DRIVE_REMOVABLE: return VolumeKind::Removable;
-    case DRIVE_REMOTE:    return VolumeKind::Network;
-    case DRIVE_CDROM:     return VolumeKind::Optical;
-    default:              return VolumeKind::Local;
+    case DRIVE_REMOTE: return VolumeKind::Network;
+    case DRIVE_CDROM: return VolumeKind::Optical;
+    default: return VolumeKind::Local;
     }
 #else
     if (vol.isRoot()) return VolumeKind::System;
@@ -122,10 +118,8 @@ QString volumeName(const QStorageInfo& vol) {
 QList<Volume> volumes() {
     QList<Volume> list;
     for (const QStorageInfo& vol : QStorageInfo::mountedVolumes()) {
-        if (!vol.isValid() || !vol.isReady() || vol.bytesTotal() <= 0)
-            continue;
-        if (isVirtualVolume(vol))
-            continue;
+        if (!vol.isValid() || !vol.isReady() || vol.bytesTotal() <= 0) continue;
+        if (isVirtualVolume(vol)) continue;
         Volume v;
         v.rootPath = vol.rootPath();
         v.name = volumeName(vol);
@@ -148,8 +142,7 @@ QList<Volume> volumes() {
 QString displayNameForPath(const QString& path) {
     QStorageInfo vol(path);
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
-    if (vol.isValid() && QDir::cleanPath(vol.rootPath()) == clean)
-        return volumeName(vol);
+    if (vol.isValid() && QDir::cleanPath(vol.rootPath()) == clean) return volumeName(vol);
     const QString name = QFileInfo(clean).fileName();
     return name.isEmpty() ? QDir::toNativeSeparators(path) : name;
 }
@@ -166,12 +159,10 @@ bool isElevated() {
 #ifdef Q_OS_WIN
     static const bool elevated = []() {
         HANDLE token = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
-            return false;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
         TOKEN_ELEVATION elevation{};
         DWORD size = 0;
-        const bool ok = GetTokenInformation(token, TokenElevation, &elevation,
-                                            sizeof(elevation), &size);
+        const bool ok = GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size);
         CloseHandle(token);
         return ok && elevation.TokenIsElevated != 0;
     }();
@@ -216,8 +207,8 @@ AccessFix accessFix() {
 
 void openFullDiskAccessSettings() {
 #ifdef Q_OS_MACOS
-    QDesktopServices::openUrl(QUrl(QStringLiteral(
-        "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")));
+    QDesktopServices::openUrl(
+        QUrl(QStringLiteral("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")));
 #endif
 }
 

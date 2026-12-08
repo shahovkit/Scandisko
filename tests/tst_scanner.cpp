@@ -1,7 +1,7 @@
-#include <QtTest>
-#include <memory>
 #include "scanner/scan_engine.h"
 #include "test_util.h"
+#include <QtTest>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 
@@ -39,13 +39,13 @@ std::unique_ptr<ScanTree> TestScanner::scan(const QStringList& paths, QString* e
     std::unique_ptr<ScanTree> tree;
     QString err;
     ScanEngine engine(paths, QStringLiteral("job"));
-    connect(&engine, &ScanEngine::scanCompleted, this,
-            [&tree](ScanTree* t) { tree.reset(t); }, Qt::DirectConnection);
-    connect(&engine, &ScanEngine::scanError, this,
-            [&err](const QString& m) { err = m; }, Qt::DirectConnection);
+    connect(
+        &engine, &ScanEngine::scanCompleted, this, [&tree](ScanTree* t) { tree.reset(t); },
+        Qt::DirectConnection);
+    connect(
+        &engine, &ScanEngine::scanError, this, [&err](const QString& m) { err = m; }, Qt::DirectConnection);
     engine.start();
-    if (!engine.wait(30000))
-        qWarning("scan did not finish");
+    if (!engine.wait(30000)) qWarning("scan did not finish");
     if (error) *error = err;
     return tree;
 }
@@ -151,7 +151,8 @@ void TestScanner::scanSeveralFolders() {
     QCOMPARE(t.nodeCount(), 1u + 8u + 2u);
 
     const NodeIndex only = child(t, second, QStringLiteral("only.txt"));
-    QCOMPARE(t.path(only), QDir::toNativeSeparators(QDir(m_dir2.path()).filePath(QStringLiteral("only.txt"))));
+    QCOMPARE(t.path(only),
+             QDir::toNativeSeparators(QDir(m_dir2.path()).filePath(QStringLiteral("only.txt"))));
     QCOMPARE(t.path(first), QDir::toNativeSeparators(QDir(m_dir.path()).absolutePath()));
 }
 
@@ -169,8 +170,13 @@ void TestScanner::missingFolderIsInaccessible() {
 void TestScanner::cancel() {
     bool completed = false;
     ScanEngine engine({m_dir.path()}, QStringLiteral("job"));
-    connect(&engine, &ScanEngine::scanCompleted, this,
-            [&completed](ScanTree* t) { completed = true; delete t; }, Qt::DirectConnection);
+    connect(
+        &engine, &ScanEngine::scanCompleted, this,
+        [&completed](ScanTree* t) {
+            completed = true;
+            delete t;
+        },
+        Qt::DirectConnection);
     engine.cancel();
     engine.start();
     QVERIFY(engine.wait(30000));

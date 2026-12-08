@@ -1,9 +1,9 @@
-#include <QStorageInfo>
-#include <cstring>
-#include <memory>
-#include <QtTest>
 #include "platform/file_ops.h"
 #include "test_util.h"
+#include <QStorageInfo>
+#include <QtTest>
+#include <cstring>
+#include <memory>
 
 // FileOps deletes for real, so every test works inside its own temporary
 // folder. Trash tests check that the item reached the Recycle Bin and then
@@ -128,7 +128,8 @@ int TestFileOps::purgeFromTrash(const QString& originalPath) {
     const QDir bin(QDir(volume.rootPath()).filePath(QStringLiteral("$Recycle.Bin")));
     const QDir::Filters all = QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot;
     int purged = 0;
-    for (const QString& sid : bin.entryList(QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
+    for (const QString& sid :
+         bin.entryList(QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
         const QDir userBin(bin.filePath(sid));
         for (const QString& info : userBin.entryList({QStringLiteral("$I*")}, all)) {
             QFile f(userBin.filePath(info));
@@ -139,15 +140,14 @@ int TestFileOps::purgeFromTrash(const QString& originalPath) {
             qint32 length = 0;
             memcpy(&length, data.constData() + 24, sizeof length);
             if (length <= 1 || 28 + qsizetype(length) * 2 > data.size()) continue;
-            const QString original = QString::fromUtf16(
-                reinterpret_cast<const char16_t*>(data.constData() + 28), length - 1);
+            const QString original =
+                QString::fromUtf16(reinterpret_cast<const char16_t*>(data.constData() + 28), length - 1);
             if (original.compare(wanted, Qt::CaseInsensitive) != 0) continue;
 
             const QString item = userBin.filePath(QStringLiteral("$R") + info.mid(2));
             const QFileInfo itemInfo(item);
             const bool removed = itemInfo.isDir() ? QDir(item).removeRecursively() : QFile::remove(item);
-            if (removed && QFile::remove(f.fileName()))
-                ++purged;
+            if (removed && QFile::remove(f.fileName())) ++purged;
         }
     }
     return purged;

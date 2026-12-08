@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app_types.h"
 #include <QByteArray>
 #include <QByteArrayView>
 #include <QHash>
@@ -7,24 +8,28 @@
 #include <QStringList>
 #include <QVector>
 #include <cstdint>
-#include "app_types.h"
 
 using NodeIndex = uint32_t;
 static constexpr NodeIndex NoNode = UINT32_MAX;
 
 struct Node {
-    uint32_t  nameOffset  = 0;
-    uint16_t  nameLength  = 0;
-    uint8_t   kind        = static_cast<uint8_t>(ScanNodeKind::File);
-    uint8_t   flags       = 1;    // bit 0 = accessible
-    int64_t   size        = 0;
-    uint32_t  parent      = NoNode;
-    uint32_t  firstChild  = NoNode;
-    uint32_t  nextSibling = NoNode;
-    uint32_t  childCount  = 0;
+    uint32_t nameOffset = 0;
+    uint16_t nameLength = 0;
+    uint8_t kind = static_cast<uint8_t>(ScanNodeKind::File);
+    uint8_t flags = 1;    // bit 0 = accessible
+    int64_t size = 0;
+    uint32_t parent = NoNode;
+    uint32_t firstChild = NoNode;
+    uint32_t nextSibling = NoNode;
+    uint32_t childCount = 0;
 
     bool accessible() const { return flags & 1; }
-    void setAccessible(bool v) { if (v) flags |= 1; else flags &= ~1; }
+    void setAccessible(bool v) {
+        if (v)
+            flags |= 1;
+        else
+            flags &= ~1;
+    }
     ScanNodeKind nodeKind() const { return static_cast<ScanNodeKind>(kind); }
     void setKind(ScanNodeKind k) { kind = static_cast<uint8_t>(k); }
 };
@@ -39,18 +44,18 @@ public:
     // chart is drawn from; `logicalSize` is the file's real size, which differs
     // for sparse, compressed and small files. Nodes without a separate logical
     // size (folders before rollUpSizes(), free space...) use `size` for both.
-    NodeIndex addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind,
-                      int64_t size, int64_t logicalSize, bool accessible = true);
-    NodeIndex addNode(NodeIndex parent, const QString& name, ScanNodeKind kind,
-                      int64_t size, bool accessible = true);
+    NodeIndex addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
+                      int64_t logicalSize, bool accessible = true);
+    NodeIndex addNode(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
+                      bool accessible = true);
 
     // Prepend a child (used for free-space / inaccessible nodes at top of root).
-    NodeIndex prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind,
-                           int64_t size, bool accessible = true);
+    NodeIndex prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
+                           bool accessible = true);
 
     // Insert a child after a specific sibling.
-    NodeIndex insertAfter(NodeIndex parent, NodeIndex afterSibling, const QString& name,
-                          ScanNodeKind kind, int64_t size, bool accessible = true);
+    NodeIndex insertAfter(NodeIndex parent, NodeIndex afterSibling, const QString& name, ScanNodeKind kind,
+                          int64_t size, bool accessible = true);
 
     // Accessors
     uint32_t nodeCount() const { return static_cast<uint32_t>(m_nodes.size()); }
@@ -113,8 +118,8 @@ public:
     }
 
 private:
-    NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
-                        int64_t logicalSize, bool accessible);
+    NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, int64_t logicalSize,
+                        bool accessible);
     void linkAsLastChild(NodeIndex parent, NodeIndex idx);
 
     QVector<Node> m_nodes;

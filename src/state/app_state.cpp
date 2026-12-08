@@ -1,21 +1,19 @@
 #include "app_state.h"
-#include "scanner/scan_engine.h"
 #include "i18n/strings.h"
-#include "platform/system_info.h"
 #include "platform/file_ops.h"
+#include "platform/system_info.h"
+#include "scanner/scan_engine.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
-#include <QProcess>
 #include <QFileInfo>
-#include <QDesktopServices>
+#include <QProcess>
 #include <QUrl>
 
-AppState::AppState(QObject* parent)
-    : QObject(parent)
-{
+AppState::AppState(QObject* parent) : QObject(parent) {
     qRegisterMetaType<ScanProgress>("ScanProgress");
 }
 
@@ -178,8 +176,7 @@ void AppState::selectNode(NodeIndex idx) {
 
 void AppState::setChartRoot(NodeIndex idx) {
     if (idx == m_chartRoot) return;
-    if (m_chartRoot != NoNode)
-        m_history.append(m_chartRoot);
+    if (m_chartRoot != NoNode) m_history.append(m_chartRoot);
     m_chartRoot = idx;
     m_expandedSmallGroups.clear();
     emit stateChanged();
@@ -187,25 +184,22 @@ void AppState::setChartRoot(NodeIndex idx) {
 
 void AppState::navigateInto(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
-    if (m_tree->kind(idx) == ScanNodeKind::Directory)
-        setChartRoot(idx);
+    if (m_tree->kind(idx) == ScanNodeKind::Directory) setChartRoot(idx);
 }
 
 void AppState::navigateUp() {
     if (!m_tree || m_chartRoot == NoNode) return;
     const NodeIndex parentIdx = m_tree->parent(m_chartRoot);
-    if (parentIdx != NoNode)
-        setChartRoot(parentIdx);
+    if (parentIdx != NoNode) setChartRoot(parentIdx);
 }
 
 void AppState::navigateToRoot() {
-    if (m_tree)
-        setChartRoot(m_tree->root());
+    if (m_tree) setChartRoot(m_tree->root());
 }
 
 bool AppState::canNavigateBack() const {
-    return m_tree && (!m_history.isEmpty()
-                      || (m_chartRoot != NoNode && m_tree->parent(m_chartRoot) != NoNode));
+    return m_tree
+        && (!m_history.isEmpty() || (m_chartRoot != NoNode && m_tree->parent(m_chartRoot) != NoNode));
 }
 
 void AppState::navigateBack() {
@@ -250,13 +244,11 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
     m_tree->removeSubtree(idx);
 
     // A selection inside the removed subtree moves to what is left above it.
-    if (selectionRemoved)
-        m_selectedNode = parentIdx;
+    if (selectionRemoved) m_selectedNode = parentIdx;
 
     if (rootRemoved) {
         m_chartRoot = (parentIdx != NoNode) ? parentIdx : m_tree->root();
-        if (!m_history.isEmpty() && m_history.last() == m_chartRoot)
-            m_history.removeLast();
+        if (!m_history.isEmpty() && m_history.last() == m_chartRoot) m_history.removeLast();
     }
 
     emit stateChanged();
@@ -280,14 +272,9 @@ void AppState::removePath(NodeIndex idx, quintptr ownerWindow, bool permanently)
     const FileOps::Result result = permanently ? FileOps::deletePermanently(nodePath, ownerWindow)
                                                : FileOps::moveToTrash(nodePath, ownerWindow);
     switch (result) {
-    case FileOps::Result::Done:
-        deleteNodeFromTree(idx);
-        break;
-    case FileOps::Result::Cancelled:
-        break;   // the user said no in a system dialog
-    case FileOps::Result::Failed:
-        emit deleteError(Strings::instance().t("errors.delete_in_use"));
-        break;
+    case FileOps::Result::Done: deleteNodeFromTree(idx); break;
+    case FileOps::Result::Cancelled: break;   // the user said no in a system dialog
+    case FileOps::Result::Failed: emit deleteError(Strings::instance().t("errors.delete_in_use")); break;
     }
 }
 

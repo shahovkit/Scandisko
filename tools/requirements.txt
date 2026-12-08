@@ -1,0 +1,9 @@
+# Pinned code-quality tools: every machine and CI job runs the same versions.
+#   python -m venv .venv
+#   .venv/Scripts/pip install -r tools/requirements.txt   (Windows)
+#   .venv/bin/pip install -r tools/requirements.txt       (macOS, Linux)
+# CMake finds them in .venv and refuses to run a different version.
+clang-format==23.1.4
+clang-tidy==23.1.4
+# Community wheel of Cppcheck 2.22.0 (https://github.com/msclock/cppcheck-wheel).
+cppcheck==1.5.3

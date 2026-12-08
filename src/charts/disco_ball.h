@@ -38,8 +38,7 @@ inline void paintDiscoBallTiles(QPainter& p, QPointF c, double s, double seconds
     // the light stays in place, so individual tiles catch it as they pass.
     const double R = 101 * s;
     auto project = [c, R](double lat, double lon) {
-        return QPointF(c.x() + R * std::cos(lat) * std::sin(lon),
-                       c.y() + R * std::sin(lat));
+        return QPointF(c.x() + R * std::cos(lat) * std::sin(lon), c.y() + R * std::sin(lat));
     };
     p.setPen(Qt::NoPen);
     constexpr int rows = 12, columns = 24;
@@ -54,7 +53,8 @@ inline void paintDiscoBallTiles(QPainter& p, QPointF c, double s, double seconds
             if (lon0 >= Pi / 2 || lon1 <= -Pi / 2) continue;
             lon0 = std::max(lon0, -Pi / 2);
             lon1 = std::min(lon1, Pi / 2);
-            p.setBrush(QColor(discoBallMirrorColour(row, col, (lat0 + lat1) / 2, (lon0 + lon1) / 2, seconds)));
+            p.setBrush(
+                QColor(discoBallMirrorColour(row, col, (lat0 + lat1) / 2, (lon0 + lon1) / 2, seconds)));
             QPainterPath tile;
             tile.moveTo(project(lat0, lon0));
             for (int k = 1; k <= 4; ++k) tile.lineTo(project(lat0, lon0 + (lon1 - lon0) * k / 4));

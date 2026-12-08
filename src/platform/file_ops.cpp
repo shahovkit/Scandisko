@@ -11,8 +11,8 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <shobjidl.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #endif
 
 namespace FileOps {
@@ -31,8 +31,7 @@ bool exists(const QString& path) {
 Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
     // Already gone (removed outside the app since the scan): nothing to do,
     // and the shell couldn't even make an item for it.
-    if (!exists(path))
-        return Result::Done;
+    if (!exists(path)) return Result::Done;
 
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     const bool uninit = SUCCEEDED(init);   // S_OK or S_FALSE: balance it; RPC_E_CHANGED_MODE: don't
@@ -44,7 +43,7 @@ Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
 
     if (SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
         DWORD flags = FOF_NOCONFIRMATION       // no "Are you sure?" from the shell
-                      | FOF_NOCONFIRMMKDIR;
+            | FOF_NOCONFIRMMKDIR;
         if (recycle) {
             // To the Recycle Bin; when that isn't possible the shell warns that
             // the item will be destroyed and lets the user choose. This flag
@@ -52,11 +51,10 @@ Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
             flags |= FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
         }
         op->SetOperationFlags(flags);
-        if (ownerWindow)
-            op->SetOwnerWindow(reinterpret_cast<HWND>(ownerWindow));
+        if (ownerWindow) op->SetOwnerWindow(reinterpret_cast<HWND>(ownerWindow));
 
-        if (SUCCEEDED(SHCreateItemFromParsingName(reinterpret_cast<LPCWSTR>(native.utf16()),
-                                                  nullptr, IID_PPV_ARGS(&item)))
+        if (SUCCEEDED(SHCreateItemFromParsingName(reinterpret_cast<LPCWSTR>(native.utf16()), nullptr,
+                                                  IID_PPV_ARGS(&item)))
             && SUCCEEDED(op->DeleteItem(item, nullptr))) {
             const HRESULT hr = op->PerformOperations();
             BOOL aborted = FALSE;
@@ -74,8 +72,7 @@ Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
     if (op) op->Release();
     if (uninit) CoUninitialize();
     // Vanished while the shell was setting up: still gone, as asked.
-    if (result == Result::Failed && !exists(path))
-        result = Result::Done;
+    if (result == Result::Failed && !exists(path)) result = Result::Done;
     return result;
 }
 #endif
@@ -98,8 +95,8 @@ Result deletePermanently(const QString& path, quintptr ownerWindow) {
 #else
     Q_UNUSED(ownerWindow);
     const QFileInfo info(path);
-    const bool ok = (info.isDir() && !info.isSymLink()) ? QDir(path).removeRecursively()
-                                                        : QFile::remove(path);
+    const bool ok =
+        (info.isDir() && !info.isSymLink()) ? QDir(path).removeRecursively() : QFile::remove(path);
     if (ok || !exists(path)) return Result::Done;
     return Result::Failed;
 #endif

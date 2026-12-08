@@ -17,3 +17,6 @@ cmake_install.cmake
 
 # Local Claude settings (machine-specific)
 .claude/settings.local.json
+
+# Pinned linters (tools/requirements.txt)
+.venv/

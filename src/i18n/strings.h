@@ -1,11 +1,11 @@
 #pragma once
 
 #include <QAnyStringView>
-#include <initializer_list>
-#include <QString>
 #include <QLocale>
 #include <QMap>
+#include <QString>
 #include <QStringList>
+#include <initializer_list>
 
 class Strings {
 public:

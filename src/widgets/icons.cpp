@@ -55,12 +55,8 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
         p.drawEllipse(QPointF(16, 7), 2, 2);
         p.drawEllipse(QPointF(10, 17), 2, 2);
         break;
-    case Icon::Back:
-        p.drawPath(roundedCornerPath({{15, 18}, {9, 12}, {15, 6}}));
-        break;
-    case Icon::ChevronRight:
-        p.drawPath(roundedCornerPath({{9, 6}, {15, 12}, {9, 18}}));
-        break;
+    case Icon::Back: p.drawPath(roundedCornerPath({{15, 18}, {9, 12}, {15, 6}})); break;
+    case Icon::ChevronRight: p.drawPath(roundedCornerPath({{9, 6}, {15, 12}, {9, 18}})); break;
     case Icon::Home:
         p.drawPath(roundedCornerPath({{3, 10.5}, {12, 3}, {21, 10.5}}));
         p.drawPath(roundedCornerPath({{5, 9}, {5, 21}, {19, 21}, {19, 9}}));
@@ -104,9 +100,7 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
         p.drawEllipse(QPointF(11, 11), 7, 7);
         p.drawLine(QPointF(20, 20), QPointF(16, 16));
         break;
-    case Icon::Shield:
-        p.drawPath(shield());
-        break;
+    case Icon::Shield: p.drawPath(shield()); break;
     case Icon::ShieldAlert:
         p.drawPath(shield());
         p.drawLine(QPointF(12, 8), QPointF(12, 13));
@@ -172,8 +166,10 @@ QIcon make(Icon icon, const QColor& color, int size, double stroke) {
 // --- IconButton ---
 
 IconButton::IconButton(Icon icon, int side, int iconSize, QWidget* parent)
-    : QAbstractButton(parent), m_icon(icon), m_side(side), m_iconSize(iconSize)
-{
+    : QAbstractButton(parent),
+      m_icon(icon),
+      m_side(side),
+      m_iconSize(iconSize) {
     setFixedSize(side, side);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);

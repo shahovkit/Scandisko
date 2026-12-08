@@ -1,7 +1,8 @@
 #pragma once
 
-#include <QString>
 #include "app_types.h"
+#include <QMetaType>
+#include <QString>
 
 struct ScanProgress {
     QString jobId;

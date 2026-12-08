@@ -3,13 +3,13 @@
 #include "disco_ball.h"
 #include "i18n/strings.h"
 #include "widgets/theme.h"
-#include <QPainter>
-#include <QMouseEvent>
 #include <QContextMenuEvent>
 #include <QImage>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QTextBoundaryFinder>
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -87,9 +87,12 @@ const QBrush& inaccessibleBrush() {
 
 QColor folderColor(int depth, int siblingIndex) {
     QColor c = keyColor(ColorKey::Folder);
-    if (depth == 1) c = Theme::blend(c, Theme::Window, 0.22);
-    else if (depth == 3) c = Theme::blend(c, White, 0.12);
-    else if (depth >= 4) c = Theme::blend(c, White, 0.22);
+    if (depth == 1)
+        c = Theme::blend(c, Theme::Window, 0.22);
+    else if (depth == 3)
+        c = Theme::blend(c, White, 0.12);
+    else if (depth >= 4)
+        c = Theme::blend(c, White, 0.22);
     if (siblingIndex % 2 == 1) c = Theme::blend(c, Theme::Window, 0.16);
     return c;
 }
@@ -117,13 +120,12 @@ SunburstWidget::SunburstWidget(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
-void SunburstWidget::setData(ScanTree* tree, NodeIndex root,
-                             const QSet<NodeIndex>& expandedSmallGroups, SizeMode mode) {
+void SunburstWidget::setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
+                             SizeMode mode) {
     const qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
     const qint64 rootLogical = (tree && root != NoNode) ? tree->logicalSize(root) : -1;
     const bool changed = m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
-                         || m_rootLogicalSize != rootLogical || m_mode != mode
-                         || m_expandedSmallGroups != expandedSmallGroups;
+        || m_rootLogicalSize != rootLogical || m_mode != mode || m_expandedSmallGroups != expandedSmallGroups;
     if (!changed) return;
     m_tree = tree;
     m_rootIdx = root;
@@ -199,30 +201,27 @@ void SunburstWidget::buildSegments() {
     m_segments.append(center);
 
     const qint64 rootValue = nodeValue(*m_tree, m_rootIdx, m_mode);
-    if (rootValue > 0)
-        addChildren(m_rootIdx, 0, 1, 0.0, 2 * Pi, rootValue);
+    if (rootValue > 0) addChildren(m_rootIdx, 0, 1, 0.0, 2 * Pi, rootValue);
 
     bool seen[static_cast<int>(ColorKey::Count)] = {};
-    for (int i = 1; i < m_segments.size(); ++i)
-        seen[static_cast<int>(m_segments[i].key)] = true;
+    for (int i = 1; i < m_segments.size(); ++i) seen[static_cast<int>(m_segments[i].key)] = true;
     for (int k = 0; k < static_cast<int>(ColorKey::Count); ++k)
         if (seen[k]) m_legendKeys.append(static_cast<ColorKey>(k));
 }
 
-void SunburstWidget::addChildren(NodeIndex idx, int parentSeg, int depth, double a0,
-                                 double sweep, qint64 referenceSize) {
+void SunburstWidget::addChildren(NodeIndex idx, int parentSeg, int depth, double a0, double sweep,
+                                 qint64 referenceSize) {
     if (depth > RingCount || m_tree->childCount(idx) == 0) return;
 
     const double threshold = m_expandedSmallGroups.contains(idx) ? 0.0 : SmallItemThreshold;
     GroupResult grouped = groupSmallItems(*m_tree, idx, referenceSize, threshold, m_mode);
 
     // Free space and [Inaccessible] lead, the rest goes largest first.
-    std::sort(grouped.significant.begin(), grouped.significant.end(),
-              [this](NodeIndex a, NodeIndex b) {
-                  const bool sa = isSpecial(m_tree->kind(a)), sb = isSpecial(m_tree->kind(b));
-                  if (sa != sb) return sa;
-                  return nodeValue(*m_tree, a, m_mode) > nodeValue(*m_tree, b, m_mode);
-              });
+    std::sort(grouped.significant.begin(), grouped.significant.end(), [this](NodeIndex a, NodeIndex b) {
+        const bool sa = isSpecial(m_tree->kind(a)), sb = isSpecial(m_tree->kind(b));
+        if (sa != sb) return sa;
+        return nodeValue(*m_tree, a, m_mode) > nodeValue(*m_tree, b, m_mode);
+    });
 
     // In logical mode children can add up to more than the folder (the drive
     // root is its capacity), so share out the larger of the two.
@@ -256,14 +255,13 @@ void SunburstWidget::addChildren(NodeIndex idx, int parentSeg, int depth, double
         m_segments.append(seg);
         const int segIndex = static_cast<int>(m_segments.size()) - 1;
 
-        if (seg.kind == ScanNodeKind::Directory)
-            addChildren(c, segIndex, depth + 1, a, sw, referenceSize);
+        if (seg.kind == ScanNodeKind::Directory) addChildren(c, segIndex, depth + 1, a, sw, referenceSize);
         a += sw;
     }
 
     if (grouped.hasSmallGroup) {
-        const qint64 v = m_mode == SizeMode::OnDisk ? grouped.smallGroup.size
-                                                    : grouped.smallGroup.logicalSize;
+        const qint64 v =
+            m_mode == SizeMode::OnDisk ? grouped.smallGroup.size : grouped.smallGroup.logicalSize;
         if (v > 0) {
             ArcSegment seg;
             seg.startAngle = a;
@@ -348,8 +346,7 @@ int SunburstWidget::hitTest(const QPointF& pos) const {
     if (a >= 2 * Pi) a -= 2 * Pi;
     for (int i = 1; i < m_segments.size(); ++i) {
         const auto& seg = m_segments[i];
-        if (seg.depth == depth && a >= seg.startAngle && a < seg.startAngle + seg.sweepAngle)
-            return i;
+        if (seg.depth == depth && a >= seg.startAngle && a < seg.startAngle + seg.sweepAngle) return i;
     }
     return -1;
 }
@@ -367,8 +364,7 @@ bool SunburstWidget::isRelated(int index, int hovered) const {
 
 // --- Painting ---
 
-void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s,
-                                  bool lit) const {
+void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s, bool lit) const {
     const QPainterPath path = segmentPath(seg, c, s);
 
     QBrush brush;
@@ -392,8 +388,8 @@ void SunburstWidget::paintSegment(QPainter& p, const ArcSegment& seg, QPointF c,
         // Soft glow around the hovered block.
         p.setBrush(Qt::NoBrush);
         for (int i = 3; i >= 1; --i) {
-            p.setPen(QPen(QColor(255, 255, 255, 14 * (4 - i)), (2 + i * 3) * s, Qt::SolidLine,
-                          Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(QColor(255, 255, 255, 14 * (4 - i)), (2 + i * 3) * s, Qt::SolidLine, Qt::RoundCap,
+                          Qt::RoundJoin));
             p.drawPath(path);
         }
     }
@@ -475,11 +471,11 @@ SunburstWidget::Label SunburstWidget::makeLabel(const ArcSegment& seg, QPointF c
     p.setPen(QPen(QColor(0, 0, 0, 40), 2.2 * fs, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawPath(textPath.translated(0, 0.9 * fs));
     // A faint halo: a wide, very light stroke under a narrower, slightly darker one.
-    p.setPen(QPen(QColor(0x05, 0x07, 0x0B, free ? 18 : 28), 2.6 * fs, Qt::SolidLine,
-                  Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(
+        QPen(QColor(0x05, 0x07, 0x0B, free ? 18 : 28), 2.6 * fs, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawPath(textPath);
-    p.setPen(QPen(QColor(0x05, 0x07, 0x0B, free ? 30 : 45), 1.3 * fs, Qt::SolidLine,
-                  Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(
+        QPen(QColor(0x05, 0x07, 0x0B, free ? 30 : 45), 1.3 * fs, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawPath(textPath);
     p.setPen(Qt::NoPen);
     p.fillPath(textPath, free ? Theme::TextSoft : QColor(255, 255, 255));
@@ -536,8 +532,9 @@ void SunburstWidget::paintCenterText(QPainter& p, QPointF c, double s) const {
         const double pct = rv > 0 ? 100.0 * value(*hov) / rv : 0.0;
         label = hov->name;
         big = formatSize(value(*hov));
-        sub = str.t("center.percent_of", {{"pct", QString::number(pct, 'f', 1)},
-                                          {"name", atTop && !m_rootLabel.isEmpty() ? m_rootLabel : root.name}});
+        sub = str.t("center.percent_of",
+                    {{"pct", QString::number(pct, 'f', 1)},
+                     {"name", atTop && !m_rootLabel.isEmpty() ? m_rootLabel : root.name}});
     } else if (atTop) {
         label = m_rootLabel.isEmpty() ? root.name : m_rootLabel;
         big = formatSize(value(root));
@@ -553,8 +550,8 @@ void SunburstWidget::paintCenterText(QPainter& p, QPointF c, double s) const {
             for (NodeIndex d = m_tree->firstChild(m_rootIdx); d != NoNode; d = m_tree->nextSibling(d))
                 addFree(d);
         if (freeBytes >= 0)
-            sub = str.t("center.used_free", {{"used", formatSize(value(root) - freeBytes)},
-                                             {"free", formatSize(freeBytes)}});
+            sub = str.t("center.used_free",
+                        {{"used", formatSize(value(root) - freeBytes)}, {"free", formatSize(freeBytes)}});
         else
             sub = str.t("center.items", {{"count", QString::number(m_tree->childCount(m_rootIdx))}});
     } else {
@@ -613,8 +610,7 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
         m_cache.fill(Qt::transparent);
         QPainter cp(&m_cache);
         cp.setRenderHint(QPainter::Antialiasing);
-        for (int i = 1; i < m_segments.size(); ++i)
-            paintSegment(cp, m_segments[i], c, s, false);
+        for (int i = 1; i < m_segments.size(); ++i) paintSegment(cp, m_segments[i], c, s, false);
         m_labels.clear();
         if (m_showLabels) {
             m_labels.resize(m_segments.size());
@@ -628,8 +624,8 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
     }
     if (m_centerDisc.isNull()) {
         const double r = 114 * s + 1;   // the ball's glow reaches a little past the disc
-        const QRect device = QRectF((c.x() - r) * dpr, (c.y() - r) * dpr, 2 * r * dpr, 2 * r * dpr)
-                                 .toAlignedRect();
+        const QRect device =
+            QRectF((c.x() - r) * dpr, (c.y() - r) * dpr, 2 * r * dpr, 2 * r * dpr).toAlignedRect();
         m_centerDisc = QImage(device.size(), QImage::Format_ARGB32_Premultiplied);
         m_centerDisc.fill(Qt::transparent);
         QPainter q(&m_centerDisc);
@@ -648,8 +644,7 @@ void SunburstWidget::paintEvent(QPaintEvent*) {
         p.drawPixmap(0, 0, m_cache);
         p.setOpacity(1.0);
         for (int i = 1; i < m_segments.size(); ++i)
-            if (i != hov && isRelated(i, hov))
-                paintSegment(p, m_segments[i], c, s, false);
+            if (i != hov && isRelated(i, hov)) paintSegment(p, m_segments[i], c, s, false);
         paintSegment(p, m_segments[hov], c, s, true);
         for (int i = 1; i < m_labels.size(); ++i)
             if (!m_labels[i].image.isNull() && isRelated(i, hov))
@@ -668,8 +663,8 @@ void SunburstWidget::setHovered(int index) {
     if (index == m_hoveredIndex) return;
     m_hoveredIndex = index;
     const ArcSegment* seg = segment(index);
-    const bool clickable = seg && (seg->depth == 0 ? m_tree && m_rootIdx != m_tree->root()
-                                                   : (seg->canOpen || seg->isSmallGroup));
+    const bool clickable = seg
+        && (seg->depth == 0 ? m_tree && m_rootIdx != m_tree->root() : (seg->canOpen || seg->isSmallGroup));
     setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
     update();
     emit hoverChanged();

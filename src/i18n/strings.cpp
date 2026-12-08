@@ -23,8 +23,7 @@ QString Strings::t(QAnyStringView key, std::initializer_list<Arg> params) const 
     const auto& map = m_translations.value(m_lang, m_translations[u"en"_s]);
     const QString keyString = key.toString();
     QString result = map.value(keyString, keyString);
-    for (const Arg& param : params)
-        result.replace(u'{' + param.name.toString() + u'}', param.value);
+    for (const Arg& param : params) result.replace(u'{' + param.name.toString() + u'}', param.value);
     return result;
 }
 
@@ -81,12 +80,16 @@ void Strings::initTranslations() {
     ru[u"drives.pick"_s] = u"Выберите один или несколько дисков"_s;
     ru[u"drives.scan_many"_s] = u"Сканировать диски: {count}"_s;
     ru[u"drives.count"_s] = u"Дисков: {count}"_s;
-    en[u"admin.note"_s] = u"Protected system folders need administrator rights. Totals may be lower than Windows reports."_s;
-    ru[u"admin.note"_s] = u"Для защищённых системных папок нужны права администратора. Итоги могут быть меньше, чем показывает Windows."_s;
+    en[u"admin.note"_s] =
+        u"Protected system folders need administrator rights. Totals may be lower than Windows reports."_s;
+    ru[u"admin.note"_s] =
+        u"Для защищённых системных папок нужны права администратора. Итоги могут быть меньше, чем показывает Windows."_s;
     en[u"admin.restart"_s] = u"Restart as administrator"_s;
     ru[u"admin.restart"_s] = u"Перезапустить от имени администратора"_s;
-    en[u"fda.note"_s] = u"Without Full Disk Access, macOS will ask about protected folders, and some will be skipped."_s;
-    ru[u"fda.note"_s] = u"Без «Доступа ко всему диску» macOS будет спрашивать о защищённых папках, а часть из них будет пропущена."_s;
+    en[u"fda.note"_s] =
+        u"Without Full Disk Access, macOS will ask about protected folders, and some will be skipped."_s;
+    ru[u"fda.note"_s] =
+        u"Без «Доступа ко всему диску» macOS будет спрашивать о защищённых папках, а часть из них будет пропущена."_s;
     en[u"fda.open"_s] = u"Open System Settings"_s;
     ru[u"fda.open"_s] = u"Открыть Системные настройки"_s;
     en[u"scan.title"_s] = u"Scanning {name}"_s;
@@ -199,7 +202,8 @@ void Strings::initTranslations() {
     ru[u"delete.confirm_title"_s] = u"Подтверждение удаления"_s;
     en[u"delete.confirm_file"_s] = u"Permanently delete the file \"{name}\" ({size})?"_s;
     ru[u"delete.confirm_file"_s] = u"Удалить файл «{name}» ({size}) безвозвратно?"_s;
-    en[u"delete.confirm_folder"_s] = u"Permanently delete the folder \"{name}\" and all its contents ({size})?"_s;
+    en[u"delete.confirm_folder"_s] =
+        u"Permanently delete the folder \"{name}\" and all its contents ({size})?"_s;
     ru[u"delete.confirm_folder"_s] = u"Удалить папку «{name}» со всем содержимым ({size}) безвозвратно?"_s;
     en[u"delete.cannot_undo"_s] = u"This action cannot be undone."_s;
     ru[u"delete.cannot_undo"_s] = u"Это действие нельзя отменить."_s;
@@ -207,8 +211,10 @@ void Strings::initTranslations() {
     ru[u"delete.error_title"_s] = u"Ошибка удаления"_s;
     en[u"errors.scan_failed"_s] = u"Scan failed: {message}"_s;
     ru[u"errors.scan_failed"_s] = u"Ошибка сканирования: {message}"_s;
-    en[u"errors.delete_in_use"_s] = u"The file or folder could not be deleted. It may be in use by another program."_s;
-    ru[u"errors.delete_in_use"_s] = u"Не удалось удалить файл или папку. Возможно, он используется другой программой."_s;
+    en[u"errors.delete_in_use"_s] =
+        u"The file or folder could not be deleted. It may be in use by another program."_s;
+    ru[u"errors.delete_in_use"_s] =
+        u"Не удалось удалить файл или папку. Возможно, он используется другой программой."_s;
     en[u"settings.title"_s] = u"Settings"_s;
     ru[u"settings.title"_s] = u"Настройки"_s;
     en[u"settings.language"_s] = u"Language"_s;
@@ -223,7 +229,8 @@ void Strings::initTranslations() {
     ru[u"settings.scan_music"_s] = u"Музыка во время сканирования"_s;
 #ifdef SCANDISKO_DEV_TOOLS
     en[u"settings.endless_scan"_s] = u"Endless scan (developer): the scan screen stays until Cancel"_s;
-    ru[u"settings.endless_scan"_s] = u"Бесконечное сканирование (для разработки): экран сканирования до отмены"_s;
+    ru[u"settings.endless_scan"_s] =
+        u"Бесконечное сканирование (для разработки): экран сканирования до отмены"_s;
 #endif
 
     m_translations[u"en"_s] = en;

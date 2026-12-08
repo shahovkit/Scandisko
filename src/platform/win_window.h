@@ -25,7 +25,9 @@ bool handleNativeEvent(void* message, qintptr* result);
 void showSystemMenu(QWidget* window);
 #else
 inline void removeTitleBar(QWidget*) {}
-inline bool handleNativeEvent(void*, qintptr*) { return false; }
+inline bool handleNativeEvent(void*, qintptr*) {
+    return false;
+}
 inline void showSystemMenu(QWidget*) {}
 #endif
 

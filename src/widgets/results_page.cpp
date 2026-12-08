@@ -1,11 +1,11 @@
 #include "results_page.h"
-#include "icons.h"
-#include "item_menu.h"
-#include "theme.h"
 #include "charts/sunburst_widget.h"
 #include "i18n/strings.h"
+#include "icons.h"
+#include "item_menu.h"
 #include "platform/system_info.h"
 #include "state/app_state.h"
+#include "theme.h"
 #include <QButtonGroup>
 #include <QDir>
 #include <QFrame>
@@ -47,8 +47,9 @@ QString duration(qint64 ms) {
 QFrame* makeBar(bool top) {
     auto* bar = new QFrame;
     bar->setObjectName(QStringLiteral("bar"));
-    bar->setStyleSheet(QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
-                           .arg(top ? QStringLiteral("top") : QStringLiteral("bottom")));
+    bar->setStyleSheet(
+        QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
+            .arg(top ? QStringLiteral("top") : QStringLiteral("bottom")));
     return bar;
 }
 
@@ -106,7 +107,8 @@ QVector<BreadcrumbBar::Item> BreadcrumbBar::layoutItems() const {
         QString text = m_names[i];
         if (x + w > width()) {
             w = std::max(0.0, width() - x);
-            text = QFontMetricsF(i == n - 1 ? last : normal).elidedText(text, Qt::ElideMiddle, std::max(0.0, w - 2 * padX));
+            text = QFontMetricsF(i == n - 1 ? last : normal)
+                       .elidedText(text, Qt::ElideMiddle, std::max(0.0, w - 2 * padX));
         }
         items.append({text, m_nodes[i], QRectF(x, 2, w, 24), i == n - 1, chev});
         x += w;
@@ -282,9 +284,7 @@ void StatusLine::paintEvent(QPaintEvent*) {
 
 // --- ResultsPage ---
 
-ResultsPage::ResultsPage(AppState* state, QWidget* parent)
-    : QWidget(parent), m_state(state)
-{
+ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
@@ -314,12 +314,12 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
 
     auto* seg = new QFrame;
     seg->setObjectName(QStringLiteral("seg"));
-    seg->setStyleSheet(QStringLiteral(
-        "QFrame#seg { background: #10141D; border: 1px solid #222937; border-radius: 7px; }"
-        "QPushButton { border: 0; background: transparent; color: #9AA4B5; padding: 0 10px;"
-        "  min-height: 24px; max-height: 24px; border-radius: 5px; font-weight: 500; }"
-        "QPushButton:hover { color: #FFFFFF; background: transparent; }"
-        "QPushButton:checked { background: #232B3B; color: #FFFFFF; }"));
+    seg->setStyleSheet(
+        QStringLiteral("QFrame#seg { background: #10141D; border: 1px solid #222937; border-radius: 7px; }"
+                       "QPushButton { border: 0; background: transparent; color: #9AA4B5; padding: 0 10px;"
+                       "  min-height: 24px; max-height: 24px; border-radius: 5px; font-weight: 500; }"
+                       "QPushButton:hover { color: #FFFFFF; background: transparent; }"
+                       "QPushButton:checked { background: #232B3B; color: #FFFFFF; }"));
     seg->setFixedHeight(30);
     auto* sl = new QHBoxLayout(seg);
     sl->setContentsMargins(2, 2, 2, 2);
@@ -401,10 +401,13 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     connect(m_homeBtn, &QAbstractButton::clicked, m_state, &AppState::navigateToRoot);
     connect(m_crumbs, &BreadcrumbBar::crumbClicked, this, [this](NodeIndex n) {
         if (!m_state->tree()) return;
-        if (n == m_state->tree()->root()) m_state->navigateToRoot();
-        else m_state->navigateInto(n);
+        if (n == m_state->tree()->root())
+            m_state->navigateToRoot();
+        else
+            m_state->navigateInto(n);
     });
-    connect(m_sizeBtn, &QAbstractButton::clicked, this, [this]() { m_state->setSizeMode(SizeMode::Logical); });
+    connect(m_sizeBtn, &QAbstractButton::clicked, this,
+            [this]() { m_state->setSizeMode(SizeMode::Logical); });
     connect(m_diskBtn, &QAbstractButton::clicked, this, [this]() { m_state->setSizeMode(SizeMode::OnDisk); });
     connect(m_rescanBtn, &QAbstractButton::clicked, this, [this]() {
         if (!m_state->targetPaths().isEmpty()) m_state->startScan(m_state->targetPaths());
@@ -418,7 +421,8 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     connect(m_chart, &SunburstWidget::selectNode, m_state, &AppState::selectNode);
     connect(m_chart, &SunburstWidget::toggleSmallGroup, m_state, &AppState::toggleSmallGroup);
     connect(m_chart, &SunburstWidget::hoverChanged, this, &ResultsPage::updateStatus);
-    connect(m_chart, &SunburstWidget::legendChanged, this, [this]() { m_legend->setKeys(m_chart->legendKeys()); });
+    connect(m_chart, &SunburstWidget::legendChanged, this,
+            [this]() { m_legend->setKeys(m_chart->legendKeys()); });
     connect(m_chart, &SunburstWidget::contextMenuRequested, this, &ResultsPage::showItemMenu);
 
     connect(m_menu, &ItemMenu::closed, this, [this]() { m_chart->setMenuSegment(-1); });
@@ -427,9 +431,9 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     // Both run after the popup has closed.
     connect(m_menu, &ItemMenu::trashRequested, this, [this]() {
         const NodeIndex n = m_menuNode;
-        QMetaObject::invokeMethod(this, [this, n]() {
-            m_state->moveToTrash(n, static_cast<quintptr>(window()->winId()));
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this, [this, n]() { m_state->moveToTrash(n, static_cast<quintptr>(window()->winId())); },
+            Qt::QueuedConnection);
     });
     connect(m_menu, &ItemMenu::deletePermanentlyRequested, this, [this]() {
         const NodeIndex n = m_menuNode;
@@ -456,8 +460,8 @@ void ResultsPage::updateAccess() {
     auto& s = Strings::instance();
     m_accessFix = SystemInfo::accessFix();
     switch (m_accessFix) {
-    case SystemInfo::AccessFix::None:                break;
-    case SystemInfo::AccessFix::RestartAsAdmin:      m_accessBtn->setText(s.t("admin.restart")); break;
+    case SystemInfo::AccessFix::None: break;
+    case SystemInfo::AccessFix::RestartAsAdmin: m_accessBtn->setText(s.t("admin.restart")); break;
     case SystemInfo::AccessFix::GrantFullDiskAccess: m_accessBtn->setText(s.t("fda.open")); break;
     }
     m_accessBtn->setVisible(m_state->skippedFolders() > 0 && m_accessFix != SystemInfo::AccessFix::None);
@@ -495,8 +499,8 @@ void ResultsPage::updateFromState() {
     m_legend->setKeys(m_chart->legendKeys());
 
     const int skipped = m_state->skippedFolders();
-    m_skippedText->setText(Strings::instance().t("status.skipped",
-                                                 {{"count", Strings::instance().locale().toString(skipped)}}));
+    m_skippedText->setText(
+        Strings::instance().t("status.skipped", {{"count", Strings::instance().locale().toString(skipped)}}));
     m_skipped->setVisible(skipped > 0);
     updateAccess();
 
@@ -514,8 +518,7 @@ void ResultsPage::updateStatus() {
 
     const QString size = formatSize(seg->logicalSize);
     const QString onDisk = formatSize(seg->size);
-    const QString sizes = size == onDisk ? size
-                                         : s.t("status.sizes", {{"size", size}, {"on_disk", onDisk}});
+    const QString sizes = size == onDisk ? size : s.t("status.sizes", {{"size", size}, {"on_disk", onDisk}});
     if (seg->kind == ScanNodeKind::Inaccessible) {
         QString info = QStringLiteral("· ") + onDisk;
         if (m_accessFix == SystemInfo::AccessFix::RestartAsAdmin)
@@ -526,12 +529,13 @@ void ResultsPage::updateStatus() {
     } else if (seg->kind == ScanNodeKind::FreeSpace) {
         m_status->set(QColor(0x2A, 0x33, 0x44), s.t("legend.free"), QStringLiteral("· ") + onDisk);
     } else if (seg->isSmallGroup) {
-        m_status->set(seg->color, seg->name, QStringLiteral("· ") + sizes + QStringLiteral(" · ") + s.t("status.click_show"));
+        m_status->set(seg->color, seg->name,
+                      QStringLiteral("· ") + sizes + QStringLiteral(" · ") + s.t("status.click_show"));
     } else {
         // Name and size are in the chart's center; the status bar says where it is.
         const QString path = seg->nodeIndex != NoNode
-                                 ? QDir::toNativeSeparators(m_state->tree()->path(seg->nodeIndex))
-                                 : seg->name;
+            ? QDir::toNativeSeparators(m_state->tree()->path(seg->nodeIndex))
+            : seg->name;
         m_status->set(seg->color, path, QString());
     }
 }
@@ -561,7 +565,8 @@ void ResultsPage::confirmAndDelete(NodeIndex idx) {
 
     QMessageBox box(QMessageBox::Warning, s.t("delete.confirm_title"), text, QMessageBox::NoButton, this);
     box.setInformativeText(QDir::toNativeSeparators(tree->path(idx)) + u"\n\n" + s.t("delete.cannot_undo"));
-    QPushButton* deleteBtn = box.addButton(s.t("actions.delete_permanently_confirm"), QMessageBox::DestructiveRole);
+    QPushButton* deleteBtn =
+        box.addButton(s.t("actions.delete_permanently_confirm"), QMessageBox::DestructiveRole);
     deleteBtn->setProperty("kind", QStringLiteral("danger"));
     QPushButton* cancelBtn = box.addButton(s.t("actions.cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(cancelBtn);

@@ -1,9 +1,9 @@
 #pragma once
 
-#include <QWidget>
 #include "charts/chart_colors.h"
 #include "models/scan_tree.h"
 #include "platform/system_info.h"
+#include <QWidget>
 
 class AppState;
 class SunburstWidget;
@@ -32,7 +32,13 @@ protected:
     void leaveEvent(QEvent*) override;
 
 private:
-    struct Item { QString text; NodeIndex node; QRectF rect; bool isLast; bool chevronBefore; };
+    struct Item {
+        QString text;
+        NodeIndex node;
+        QRectF rect;
+        bool isLast;
+        bool chevronBefore;
+    };
     QVector<Item> layoutItems() const;
 
     QStringList m_names;

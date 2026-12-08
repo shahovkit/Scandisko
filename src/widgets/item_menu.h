@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QWidget>
 #include "icons.h"
+#include <QWidget>
 
 class QLabel;
 class MenuRow;

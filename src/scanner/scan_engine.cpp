@@ -51,9 +51,9 @@ int workersFor(ScanStorageKind kind) {
 #else
     case ScanStorageKind::SolidState: return 32;
 #endif
-    case ScanStorageKind::Network:    return 64;
+    case ScanStorageKind::Network: return 64;
     case ScanStorageKind::Rotational: return 1;   // still overlaps I/O with tree building
-    case ScanStorageKind::Unknown:    break;
+    case ScanStorageKind::Unknown: break;
     }
     return 8;   // near the SSD plateau, yet limits thrashing on an undetected HDD
 }
@@ -61,9 +61,9 @@ int workersFor(ScanStorageKind kind) {
 const char* storageKindName(ScanStorageKind kind) {
     switch (kind) {
     case ScanStorageKind::SolidState: return "solid-state";
-    case ScanStorageKind::Network:    return "network";
+    case ScanStorageKind::Network: return "network";
     case ScanStorageKind::Rotational: return "rotational";
-    case ScanStorageKind::Unknown:    break;
+    case ScanStorageKind::Unknown: break;
     }
     return "unknown";
 }
@@ -82,8 +82,7 @@ const char* const WorkerOverrideEnv = "SCANDISKO_SCAN_THREADS";
 // top-file candidates, not for every entry.
 QString childPath(const QString& dirPath, QByteArrayView utf8Name) {
     QString path = dirPath;
-    if (!path.endsWith(QLatin1Char('/')) && !path.endsWith(QLatin1Char('\\')))
-        path += QDir::separator();
+    if (!path.endsWith(QLatin1Char('/')) && !path.endsWith(QLatin1Char('\\'))) path += QDir::separator();
     path += QString::fromUtf8(utf8Name);
     return path;
 }
@@ -115,12 +114,12 @@ struct DirResult {
 class ListingPool {
 public:
     ListingPool(ScanBackend& backend, int workerCount, const QAtomicInt& cancelled)
-        : m_backend(backend), m_cancelled(cancelled),
-          m_queues(new WorkerQueue[workerCount]), m_workerCount(workerCount)
-    {
+        : m_backend(backend),
+          m_cancelled(cancelled),
+          m_queues(new WorkerQueue[workerCount]),
+          m_workerCount(workerCount) {
         m_threads.reserve(workerCount);
-        for (int i = 0; i < workerCount; ++i)
-            m_threads.emplace_back([this, i] { workerLoop(i); });
+        for (int i = 0; i < workerCount; ++i) m_threads.emplace_back([this, i] { workerLoop(i); });
     }
 
     // Stops the workers and waits for them. A worker inside listDirectory()
@@ -131,8 +130,7 @@ public:
             m_stop.store(true);
         }
         m_wake.notify_all();
-        for (auto& t : m_threads)
-            t.join();
+        for (auto& t : m_threads) t.join();
     }
 
     ListingPool(const ListingPool&) = delete;
@@ -145,8 +143,7 @@ public:
         {
             WorkerQueue& q = m_queues[worker];
             std::lock_guard<std::mutex> lock(q.mutex);
-            for (auto& job : jobs)
-                q.jobs.push_back(std::move(job));
+            for (auto& job : jobs) q.jobs.push_back(std::move(job));
         }
         jobs.clear();
         {
@@ -157,8 +154,7 @@ public:
         }
         // Wake one worker per job (not all of them) to avoid a thundering herd.
         const long wakeups = std::min<long>(count, m_workerCount);
-        for (long i = 0; i < wakeups; ++i)
-            m_wake.notify_one();
+        for (long i = 0; i < wakeups; ++i) m_wake.notify_one();
     }
 
     // Waits up to `timeoutMs` for listings, then moves every finished one into
@@ -168,8 +164,7 @@ public:
         std::unique_lock<std::mutex> lock(m_mutex);
         m_resultReady.wait_for(lock, std::chrono::milliseconds(timeoutMs),
                                [this] { return !m_results.empty() || m_error; });
-        if (m_error)
-            std::rethrow_exception(m_error);
+        if (m_error) std::rethrow_exception(m_error);
         out.swap(m_results);
     }
 
@@ -193,18 +188,15 @@ private:
             // A prefetch in progress comes first: the scan waits for that
             // directory, and the sooner it's done the sooner its workers are
             // free again.
-            if (helpPrefetch())
-                continue;
+            if (helpPrefetch()) continue;
             DirJob job;
             if (!takeJob(self, job, seed)) {
                 std::unique_lock<std::mutex> lock(m_mutex);
-                m_wake.wait(lock, [this] {
-                    return m_stop.load() || m_queued.load() > 0 || !m_prefetches.empty();
-                });
+                m_wake.wait(lock,
+                            [this] { return m_stop.load() || m_queued.load() > 0 || !m_prefetches.empty(); });
                 continue;
             }
-            if (!listJob(self, job))
-                return;
+            if (!listJob(self, job)) return;
         }
     }
 
@@ -220,9 +212,10 @@ private:
                 return true;
             }
         }
-        if (m_queued.load() <= 0)
-            return false;
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;   // xorshift
+        if (m_queued.load() <= 0) return false;
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;   // xorshift
         const int start = static_cast<int>(seed % static_cast<uint32_t>(m_workerCount));
         for (int k = 0; k < m_workerCount; ++k) {
             const int victim = (start + k) % m_workerCount;
@@ -247,7 +240,7 @@ private:
             // After a cancel the engine discards results, so skip the I/O.
             if (!m_cancelled.loadAcquire()) {
                 if (job.entryCount != UnknownEntryCount && job.entryCount >= PrefetchMinEntries
-                        && m_workerCount > 1) {
+                    && m_workerCount > 1) {
                     if (std::shared_ptr<ScanPrefetch> p = m_backend.prefetch(result.path)) {
                         {
                             std::lock_guard<std::mutex> lock(m_mutex);
@@ -259,8 +252,7 @@ private:
                     }
                 }
                 // A cancel cuts a prefetch short; don't then list the folder cold.
-                if (!m_cancelled.loadAcquire())
-                    result.listing = m_backend.listDirectory(result.path);
+                if (!m_cancelled.loadAcquire()) result.listing = m_backend.listDirectory(result.path);
             }
         } catch (...) {
             {
@@ -281,13 +273,11 @@ private:
 
     // Joins a prefetch that still has work to hand out, if there is one.
     bool helpPrefetch() {
-        if (m_prefetchCount.load() == 0)
-            return false;
+        if (m_prefetchCount.load() == 0) return false;
         std::shared_ptr<ScanPrefetch> p;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
-            if (m_prefetches.empty())
-                return false;
+            if (m_prefetches.empty()) return false;
             p = m_prefetches.front();
         }
         runPrefetch(p);
@@ -301,8 +291,7 @@ private:
         while (!m_cancelled.loadAcquire() && p->runChunk()) {}
         std::lock_guard<std::mutex> lock(m_mutex);
         auto it = std::find(m_prefetches.begin(), m_prefetches.end(), p);
-        if (it != m_prefetches.end())
-            m_prefetches.erase(it);
+        if (it != m_prefetches.end()) m_prefetches.erase(it);
         m_prefetchCount.store(static_cast<int>(m_prefetches.size()));
     }
 
@@ -330,9 +319,9 @@ private:
 } // namespace
 
 ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent)
-    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId)
-{
-}
+    : QThread(parent),
+      m_targetPaths(targetPaths),
+      m_jobId(jobId) {}
 
 ScanEngine::~ScanEngine() {
     cancel();
@@ -364,8 +353,7 @@ void ScanEngine::run() {
         t.backend = std::make_unique<ScanBackend>();
         t.resolved = t.backend->normalizeRoot(path);
         t.driveRoot = t.backend->isDriveRoot(t.resolved);
-        if (t.driveRoot)
-            t.space = t.backend->queryDiskSpace(t.resolved);
+        if (t.driveRoot) t.space = t.backend->queryDiskSpace(t.resolved);
         t.backend->setRoot(t.resolved);
         targets.push_back(std::move(t));
     }
@@ -402,8 +390,7 @@ void ScanEngine::run() {
             t.node = tree->addNode(rootIdx, rootNameOf(t.resolved), ScanNodeKind::Directory, 0, true);
     }
     // A folder's node is named after the folder alone; paths start from its full path.
-    for (const Target& t : targets)
-        tree->setScanRootPath(t.node, t.resolved);
+    for (const Target& t : targets) tree->setScanRootPath(t.node, t.resolved);
 
     int itemsProcessed = 0;
     qint64 bytesAccounted = 0;
@@ -437,8 +424,8 @@ void ScanEngine::run() {
         // in parallel, sized for that drive's storage.
         for (Target& target : targets) {
             const ScanStorageKind storage = target.backend->storageKind(target.resolved);
-            const int workerCount = overrideWorkers > 0 ? std::min(overrideWorkers, MaxWorkers)
-                                                        : workersFor(storage);
+            const int workerCount =
+                overrideWorkers > 0 ? std::min(overrideWorkers, MaxWorkers) : workersFor(storage);
             qCDebug(lcScan, "scan %s storage: %s workers: %d%s", qUtf8Printable(target.resolved),
                     storageKindName(storage), workerCount, overrideWorkers > 0 ? " (override)" : "");
 
@@ -474,14 +461,13 @@ void ScanEngine::run() {
                         itemsProcessed++;
                         const QByteArrayView name = r.listing.name(e);
                         if (e.isDir) {
-                            NodeIndex dirIdx = tree->addNode(r.node, name, ScanNodeKind::Directory,
-                                                             0, 0, true);
+                            NodeIndex dirIdx =
+                                tree->addNode(r.node, name, ScanNodeKind::Directory, 0, 0, true);
                             newJobs.push_back({childPath(r.path, name), dirIdx, e.entryCount});
                         } else {
                             // Space on disk drives the chart and progress; the
                             // logical size is kept for the tooltip.
-                            tree->addNode(r.node, name, ScanNodeKind::File,
-                                          e.allocated, e.size, true);
+                            tree->addNode(r.node, name, ScanNodeKind::File, e.allocated, e.size, true);
                             bytesAccounted += e.allocated;
                         }
                     }
@@ -523,13 +509,12 @@ void ScanEngine::run() {
             const qint64 scannedSize = tree->size(t.node);
             const qint64 occupied = t.space.total - t.space.free;
 
-            NodeIndex freeIdx = tree->prependChild(t.node, QStringLiteral("Free"),
-                                                   ScanNodeKind::FreeSpace, t.space.free, true);
+            NodeIndex freeIdx = tree->prependChild(t.node, QStringLiteral("Free"), ScanNodeKind::FreeSpace,
+                                                   t.space.free, true);
 
             qint64 inaccessibleSize = std::max(occupied - scannedSize, qint64(0));
             inaccessibleSize = std::min(inaccessibleSize, occupied);
-            NodeIndex inaccIdx = tree->insertAfter(t.node, freeIdx,
-                                                   QStringLiteral("[Inaccessible]"),
+            NodeIndex inaccIdx = tree->insertAfter(t.node, freeIdx, QStringLiteral("[Inaccessible]"),
                                                    ScanNodeKind::Inaccessible, inaccessibleSize, false);
             tree->setInaccessibleDirs(inaccIdx, t.inaccessibleDirs);
 
@@ -560,7 +545,7 @@ void ScanEngine::run() {
             p.bytesAccounted = bytesAccounted;
             p.estimatedTotalBytes = estimatedTotalBytes;
             p.currentPath = targets.back().resolved;
-                p.percent = (estimatedTotalBytes > 0) ? 1.0 : -1.0;
+            p.percent = (estimatedTotalBytes > 0) ? 1.0 : -1.0;
             emit progressUpdated(p);
         }
 

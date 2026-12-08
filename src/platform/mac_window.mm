@@ -1,7 +1,5 @@
 #include "mac_window.h"
-
 #include <QWidget>
-
 #import <AppKit/AppKit.h>
 
 // Qt's Qt::ExpandedClientAreaHint makes the content view fill the whole window
@@ -27,14 +25,13 @@ NSEvent* lastMouseDown = nil;
 
 void watchMouseDowns() {
     static id monitor = nil;
-    if (monitor)
-        return;
+    if (monitor) return;
     monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
                                                     handler:^NSEvent*(NSEvent* event) {
-        [lastMouseDown release];
-        lastMouseDown = [event retain];
-        return event;
-    }];
+                                                        [lastMouseDown release];
+                                                        lastMouseDown = [event retain];
+                                                        return event;
+                                                    }];
     [monitor retain];
 }
 
@@ -49,8 +46,7 @@ MacWindow::TitleBar MacWindow::useToolbarTitleBar(QWidget* window) {
 
     TitleBar t;
     NSWindow* w = nsWindow(window);
-    if (!w)
-        return t;
+    if (!w) return t;
     // The title stays set for the Window menu, Mission Control and the Dock.
     w.titleVisibility = NSWindowTitleHidden;
     w.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
@@ -65,15 +61,13 @@ MacWindow::TitleBar MacWindow::useToolbarTitleBar(QWidget* window) {
     // layout rect is the part of the window below the title bar.
     t.height = qRound(w.frame.size.height - NSMaxY(w.contentLayoutRect));
     NSButton* zoom = [w standardWindowButton:NSWindowZoomButton];
-    if (zoom)
-        t.leftInset = qRound(NSMaxX([zoom convertRect:zoom.bounds toView:nil]));
+    if (zoom) t.leftInset = qRound(NSMaxX([zoom convertRect:zoom.bounds toView:nil]));
     return t;
 }
 
 bool MacWindow::startWindowDrag(QWidget* window) {
     NSWindow* w = nsWindow(window);
-    if (!w || !lastMouseDown || lastMouseDown.window != w || !(NSEvent.pressedMouseButtons & 1))
-        return false;
+    if (!w || !lastMouseDown || lastMouseDown.window != w || !(NSEvent.pressedMouseButtons & 1)) return false;
     // Tracks the mouse until the button is released.
     [w performWindowDragWithEvent:lastMouseDown];
     return true;

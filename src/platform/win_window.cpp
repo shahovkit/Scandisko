@@ -1,5 +1,4 @@
 #include "win_window.h"
-
 #include <QWidget>
 
 #ifndef NOMINMAX
@@ -31,11 +30,14 @@ int resizeBorder(HWND hwnd) {
 // Parts of the title bar Windows would still find from the window's style.
 bool isTitleBarHit(LRESULT hit) {
     switch (hit) {
-    case HTCAPTION: case HTSYSMENU: case HTMENU: case HTHELP:
-    case HTMINBUTTON: case HTMAXBUTTON: case HTCLOSE:
-        return true;
-    default:
-        return false;
+    case HTCAPTION:
+    case HTSYSMENU:
+    case HTMENU:
+    case HTHELP:
+    case HTMINBUTTON:
+    case HTMAXBUTTON:
+    case HTCLOSE: return true;
+    default: return false;
     }
 }
 
@@ -52,13 +54,12 @@ void WinWindow::removeTitleBar(QWidget* window) {
 bool WinWindow::handleNativeEvent(void* message, qintptr* result) {
     const MSG* msg = static_cast<MSG*>(message);
     if ((msg->message != WM_NCCALCSIZE && msg->message != WM_NCHITTEST)
-            || !GetPropW(msg->hwnd, NoTitleBarProp))
+        || !GetPropW(msg->hwnd, NoTitleBarProp))
         return false;
     const HWND hwnd = msg->hwnd;
 
     if (msg->message == WM_NCCALCSIZE) {
-        if (!msg->wParam)
-            return false;
+        if (!msg->wParam) return false;
         // Windows works out the borders; the top edge then goes back up to the
         // window's own. A maximized window reaches past the screen by its
         // resize border on every side, which must stay out of view.
@@ -66,8 +67,7 @@ bool WinWindow::handleNativeEvent(void* message, qintptr* result) {
         const LONG top = params->rgrc[0].top;
         DefWindowProcW(hwnd, msg->message, msg->wParam, msg->lParam);
         params->rgrc[0].top = top;
-        if (IsZoomed(hwnd))
-            params->rgrc[0].top += resizeBorder(hwnd);
+        if (IsZoomed(hwnd)) params->rgrc[0].top += resizeBorder(hwnd);
         *result = 0;
         return true;
     }
@@ -77,8 +77,7 @@ bool WinWindow::handleNativeEvent(void* message, qintptr* result) {
     // its clicks and moves the window itself (it knows which parts are
     // controls). Only a strip along the top edge resizes, as the frame did.
     *result = DefWindowProcW(hwnd, msg->message, msg->wParam, msg->lParam);
-    if (isTitleBarHit(*result))
-        *result = HTCLIENT;
+    if (isTitleBarHit(*result)) *result = HTCLIENT;
     if (*result == HTCLIENT && !IsZoomed(hwnd)) {
         POINT pt{GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam)};
         ScreenToClient(hwnd, &pt);
@@ -94,8 +93,7 @@ bool WinWindow::handleNativeEvent(void* message, qintptr* result) {
 void WinWindow::showSystemMenu(QWidget* window) {
     const HWND hwnd = reinterpret_cast<HWND>(window->winId());
     const HMENU menu = GetSystemMenu(hwnd, FALSE);
-    if (!menu)
-        return;
+    if (!menu) return;
     // Windows only updates these items for menus it opens itself.
     const bool zoomed = IsZoomed(hwnd);
     const LONG style = GetWindowLongW(hwnd, GWL_STYLE);
@@ -111,8 +109,7 @@ void WinWindow::showSystemMenu(QWidget* window) {
     POINT pt;
     GetCursorPos(&pt);   // physical pixels, unlike Qt's global positions
     const UINT align = GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
-    const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | align,
-                                        pt.x, pt.y, 0, hwnd, nullptr);
-    if (command)
-        PostMessageW(hwnd, WM_SYSCOMMAND, command, 0);
+    const UINT command =
+        TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | align, pt.x, pt.y, 0, hwnd, nullptr);
+    if (command) PostMessageW(hwnd, WM_SYSCOMMAND, command, 0);
 }

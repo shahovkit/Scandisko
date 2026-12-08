@@ -1,8 +1,8 @@
-#include <QSignalSpy>
-#include <memory>
-#include <QtTest>
 #include "state/app_state.h"
 #include "test_util.h"
+#include <QSignalSpy>
+#include <QtTest>
+#include <memory>
 
 using TestUtil::child;
 using TestUtil::childNames;
@@ -254,8 +254,7 @@ std::unique_ptr<AppState> TestAppState::scanOwnTree(QTemporaryDir& dir) {
     TestUtil::makeSampleTree(QDir(dir.path()));
     auto state = std::make_unique<AppState>();
     state->startScan(dir.path());
-    if (!QTest::qWaitFor([&] { return state->scanState() == ScanState::Completed; }, 30000))
-        return nullptr;
+    if (!QTest::qWaitFor([&] { return state->scanState() == ScanState::Completed; }, 30000)) return nullptr;
     return state;
 }
 

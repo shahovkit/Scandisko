@@ -34,7 +34,8 @@ void mirrorColours(double seconds, std::array<QRgb, Rows * Columns>& out) {
             }
             lon0 = std::max(lon0, -Pi / 2);
             lon1 = std::min(lon1, Pi / 2);
-            out[row * Columns + col] = discoBallMirrorColour(row, col, (lat0 + lat1) / 2, (lon0 + lon1) / 2, seconds);
+            out[row * Columns + col] =
+                discoBallMirrorColour(row, col, (lat0 + lat1) / 2, (lon0 + lon1) / 2, seconds);
         }
     }
 }
@@ -126,7 +127,8 @@ void DiscoBallMirrors::paint(QPainter& p, QPointF c, double s, double seconds, q
     QRgb* bits = reinterpret_cast<QRgb*>(m_image.bits());
     const size_t n = m_index.size();
     const __m128 vBase = _mm_set1_ps(base), vP = _mm_set1_ps(P), vInvP = _mm_set1_ps(1 / P);
-    const __m128 vGap = _mm_set1_ps(float(Gap)), vPGap = _mm_set1_ps(P - float(Gap)), vHalf = _mm_set1_ps(0.5f);
+    const __m128 vGap = _mm_set1_ps(float(Gap)), vPGap = _mm_set1_ps(P - float(Gap)),
+                 vHalf = _mm_set1_ps(0.5f);
     const __m128 vZero = _mm_setzero_ps(), vOne = _mm_set1_ps(1), v24 = _mm_set1_ps(Columns);
     const __m128 vInv24 = _mm_set1_ps(1.0f / Columns), vNudge = _mm_set1_ps(1e-4f);
     const __m128 vBr = _mm_set1_ps(br), vBg = _mm_set1_ps(bg), vBb = _mm_set1_ps(bb), v255 = _mm_set1_ps(255);
@@ -134,7 +136,8 @@ void DiscoBallMirrors::paint(QPainter& p, QPointF c, double s, double seconds, q
         const __m128 u = _mm_add_ps(_mm_loadu_ps(&m_lon[i]), vBase);
         const __m128 kf = _mm_cvtepi32_ps(_mm_cvttps_epi32(_mm_mul_ps(u, vInvP)));
         const __m128 fu = _mm_sub_ps(u, _mm_mul_ps(kf, vP));
-        const __m128 lonEdge = _mm_mul_ps(_mm_min_ps(_mm_sub_ps(fu, vGap), _mm_sub_ps(vPGap, fu)), _mm_loadu_ps(&m_pxPerLon[i]));
+        const __m128 lonEdge =
+            _mm_mul_ps(_mm_min_ps(_mm_sub_ps(fu, vGap), _mm_sub_ps(vPGap, fu)), _mm_loadu_ps(&m_pxPerLon[i]));
         const __m128 edge = _mm_min_ps(lonEdge, _mm_loadu_ps(&m_latEdge[i]));
         const __m128 on = _mm_min_ps(_mm_max_ps(_mm_add_ps(edge, vHalf), vZero), vOne);
         const __m128 turns = _mm_cvtepi32_ps(_mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(kf, vInv24), vNudge)));

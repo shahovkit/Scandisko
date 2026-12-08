@@ -1,17 +1,15 @@
 #include "settings_dialog.h"
-#include "state/app_state.h"
 #include "i18n/strings.h"
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QRadioButton>
+#include "state/app_state.h"
 #include <QButtonGroup>
+#include <QCheckBox>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QCheckBox>
+#include <QRadioButton>
+#include <QVBoxLayout>
 
-SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
-    : QDialog(parent), m_state(state)
-{
+SettingsDialog::SettingsDialog(AppState* state, QWidget* parent) : QDialog(parent), m_state(state) {
     setModal(true);
 
     auto* layout = new QVBoxLayout(this);

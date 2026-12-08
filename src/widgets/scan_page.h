@@ -1,14 +1,14 @@
 #pragma once
 
+#include "charts/disco_ball_mirrors.h"
+#include "platform/frame_timer.h"
+#include "platform/scan_music.h"
 #include <QColor>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
-#include "charts/disco_ball_mirrors.h"
-#include "platform/frame_timer.h"
-#include "platform/scan_music.h"
 
 class AppState;
 struct RayKey;
@@ -71,8 +71,8 @@ private:
     // angle < 0: a free random spot; otherwise the spot, relighting any ray
     // already there. rise: see Flash. clearPath: keep off every ray still
     // showing, on any ring, so no beam crosses another.
-    bool addFlash(int ring, double born, double life, double gain, double carryOn,
-                  double angle = -1, double rise = 0.12, bool clearPath = false);
+    bool addFlash(int ring, double born, double life, double gain, double carryOn, double angle = -1,
+                  double rise = 0.12, bool clearPath = false);
     void paintFlashes(QPainter& p, QPointF c, double s, double now);
     RaySprite makeRaySprite(const Flash& f, QPointF c, double s) const;
     void drawRaySprite(QPainter& p, const RaySprite& sprite, double env) const;

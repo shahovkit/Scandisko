@@ -2,8 +2,8 @@
 #include <QDir>
 #include <QStack>
 
-NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
-                             int64_t logicalSize, bool accessible) {
+NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, int64_t logicalSize,
+                              bool accessible) {
     uint32_t offset = static_cast<uint32_t>(m_names.size());
     m_names.append(utf8Name);
 
@@ -15,16 +15,14 @@ NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_
     n.setAccessible(accessible);
     n.size = size;
     m_nodes.append(n);
-    if (m_building)
-        m_lastChild.append(NoNode);
+    if (m_building) m_lastChild.append(NoNode);
     m_logicalSize.append(logicalSize);
     return idx;
 }
 
 void ScanTree::linkAsLastChild(NodeIndex parent, NodeIndex idx) {
     m_nodes[idx].parent = parent;
-    if (parent == NoNode)
-        return;
+    if (parent == NoNode) return;
     Node& p = m_nodes[parent];
     if (p.firstChild == NoNode) {
         p.firstChild = idx;
@@ -34,25 +32,23 @@ void ScanTree::linkAsLastChild(NodeIndex parent, NodeIndex idx) {
             last = m_lastChild[parent];
         } else {
             last = p.firstChild;
-            while (m_nodes[last].nextSibling != NoNode)
-                last = m_nodes[last].nextSibling;
+            while (m_nodes[last].nextSibling != NoNode) last = m_nodes[last].nextSibling;
         }
         m_nodes[last].nextSibling = idx;
     }
-    if (m_building)
-        m_lastChild[parent] = idx;
+    if (m_building) m_lastChild[parent] = idx;
     p.childCount++;
 }
 
-NodeIndex ScanTree::addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind,
-                            int64_t size, int64_t logicalSize, bool accessible) {
+NodeIndex ScanTree::addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
+                            int64_t logicalSize, bool accessible) {
     NodeIndex idx = allocNode(utf8Name, kind, size, logicalSize, accessible);
     linkAsLastChild(parent, idx);
     return idx;
 }
 
-NodeIndex ScanTree::addNode(NodeIndex parent, const QString& name, ScanNodeKind kind,
-                            int64_t size, bool accessible) {
+NodeIndex ScanTree::addNode(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
+                            bool accessible) {
     return addNode(parent, QByteArrayView(name.toUtf8()), kind, size, size, accessible);
 }
 
@@ -75,15 +71,14 @@ void ScanTree::finishBuilding() {
     m_logicalSize.squeeze();
 }
 
-NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind,
-                                 int64_t size, bool accessible) {
+NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
+                                 bool accessible) {
     NodeIndex idx = allocNode(name.toUtf8(), kind, size, size, accessible);
     m_nodes[idx].parent = parent;
 
     if (parent != NoNode) {
         Node& p = m_nodes[parent];
-        if (m_building && p.firstChild == NoNode)
-            m_lastChild[parent] = idx;
+        if (m_building && p.firstChild == NoNode) m_lastChild[parent] = idx;
         m_nodes[idx].nextSibling = p.firstChild;
         p.firstChild = idx;
         p.childCount++;
@@ -99,8 +94,7 @@ NodeIndex ScanTree::insertAfter(NodeIndex parent, NodeIndex afterSibling, const 
     if (parent != NoNode) {
         m_nodes[idx].nextSibling = m_nodes[afterSibling].nextSibling;
         m_nodes[afterSibling].nextSibling = idx;
-        if (m_building && m_lastChild[parent] == afterSibling)
-            m_lastChild[parent] = idx;
+        if (m_building && m_lastChild[parent] == afterSibling) m_lastChild[parent] = idx;
         m_nodes[parent].childCount++;
     }
     return idx;
@@ -132,14 +126,12 @@ QString ScanTree::path(NodeIndex idx) const {
         // root is named "C:\\" or "/"). A scan of several targets has an
         // unnamed root above them, which is not part of any path.
         if (chain.isEmpty()) return {};
-        if (chain.size() > 1 && m_nodes[chain.last()].nameLength == 0)
-            chain.removeLast();
+        if (chain.size() > 1 && m_nodes[chain.last()].nameLength == 0) chain.removeLast();
         result = name(chain.takeLast());
     }
 
     for (qsizetype i = chain.size() - 1; i >= 0; --i) {
-        if (!result.endsWith(u'/') && !result.endsWith(u'\\'))
-            result += QDir::separator();
+        if (!result.endsWith(u'/') && !result.endsWith(u'\\')) result += QDir::separator();
         result += name(chain[i]);
     }
     return result;
@@ -172,13 +164,10 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         p.firstChild = m_nodes[idx].nextSibling;
     } else {
         prev = p.firstChild;
-        while (prev != NoNode && m_nodes[prev].nextSibling != idx)
-            prev = m_nodes[prev].nextSibling;
-        if (prev != NoNode)
-            m_nodes[prev].nextSibling = m_nodes[idx].nextSibling;
+        while (prev != NoNode && m_nodes[prev].nextSibling != idx) prev = m_nodes[prev].nextSibling;
+        if (prev != NoNode) m_nodes[prev].nextSibling = m_nodes[idx].nextSibling;
     }
-    if (m_building && m_lastChild[parentIdx] == idx)
-        m_lastChild[parentIdx] = prev;
+    if (m_building && m_lastChild[parentIdx] == idx) m_lastChild[parentIdx] = prev;
     p.childCount--;
 
     // Subtract size from all ancestors
@@ -202,8 +191,7 @@ void ScanTree::removeSubtree(NodeIndex idx) {
             child = m_nodes[child].nextSibling;
         }
         m_nodes[cur].firstChild = NoNode;
-        if (m_building)
-            m_lastChild[cur] = NoNode;
+        if (m_building) m_lastChild[cur] = NoNode;
         m_nodes[cur].nextSibling = NoNode;
         m_nodes[cur].childCount = 0;
         m_nodes[cur].size = 0;

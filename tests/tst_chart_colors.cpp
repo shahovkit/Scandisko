@@ -1,7 +1,7 @@
-#include <QtTest>
 #include "charts/chart_colors.h"
 #include "i18n/strings.h"
 #include "test_util.h"
+#include <QtTest>
 
 class TestChartColors : public QObject {
     Q_OBJECT
@@ -91,8 +91,7 @@ void TestChartColors::colorKeyByKind() {
     // The kind decides before the name does.
     QCOMPARE(colorKey(ScanNodeKind::Directory, QStringLiteral("movie.mp4")), ColorKey::Folder);
     QCOMPARE(colorKey(ScanNodeKind::FreeSpace, QStringLiteral("Free")), ColorKey::Free);
-    QCOMPARE(colorKey(ScanNodeKind::Inaccessible, QStringLiteral("[Inaccessible]")),
-             ColorKey::Inaccessible);
+    QCOMPARE(colorKey(ScanNodeKind::Inaccessible, QStringLiteral("[Inaccessible]")), ColorKey::Inaccessible);
 }
 
 void TestChartColors::keyLabel() {
@@ -101,8 +100,7 @@ void TestChartColors::keyLabel() {
     QCOMPARE(::keyLabel(ColorKey::Count), QString());
     for (int i = 0; i < static_cast<int>(ColorKey::Count); ++i) {
         const QString label = ::keyLabel(static_cast<ColorKey>(i));
-        QVERIFY2(!label.isEmpty() && !label.startsWith(QStringLiteral("legend.")),
-                 qPrintable(label));
+        QVERIFY2(!label.isEmpty() && !label.startsWith(QStringLiteral("legend.")), qPrintable(label));
     }
 }
 

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "platform/system_info.h"
 #include <QAbstractButton>
 #include <QSet>
 #include <QWidget>
-#include "platform/system_info.h"
 
 class AppState;
 class QGridLayout;

@@ -1,11 +1,11 @@
 #pragma once
 
-#include <QThread>
+#include "models/scan_progress.h"
+#include "models/scan_tree.h"
 #include <QAtomicInt>
 #include <QString>
 #include <QStringList>
-#include "models/scan_tree.h"
-#include "models/scan_progress.h"
+#include <QThread>
 
 class ScanEngine : public QThread {
     Q_OBJECT

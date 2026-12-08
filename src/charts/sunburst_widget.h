@@ -1,14 +1,14 @@
 #pragma once
 
-#include <QWidget>
-#include <QImage>
-#include <QPixmap>
-#include <QPainterPath>
-#include <QVector>
-#include <QSet>
 #include "chart_colors.h"
 #include "models/app_types.h"
 #include "models/scan_tree.h"
+#include <QImage>
+#include <QPainterPath>
+#include <QPixmap>
+#include <QSet>
+#include <QVector>
+#include <QWidget>
 
 struct ArcSegment {
     double startAngle = 0;    // radians, 0 = 12 o'clock, clockwise
@@ -36,8 +36,7 @@ class SunburstWidget : public QWidget {
 public:
     explicit SunburstWidget(QWidget* parent = nullptr);
 
-    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
-                 SizeMode mode);
+    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups, SizeMode mode);
     // Name shown in the center at the top level ("Local Disk (C:)").
     void setRootLabel(const QString& label);
     // Names on the blocks (off by default).
@@ -75,8 +74,7 @@ protected:
 
 private:
     void buildSegments();
-    void addChildren(NodeIndex idx, int parentSeg, int depth, double a0, double sweep,
-                     qint64 referenceSize);
+    void addChildren(NodeIndex idx, int parentSeg, int depth, double a0, double sweep, qint64 referenceSize);
     int hitTest(const QPointF& pos) const;
     void setHovered(int index);
 

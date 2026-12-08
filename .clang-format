@@ -1,0 +1,60 @@
+# Scandisko code style. Run `cmake --build <dir> --target format` to apply it,
+# `--target format-check` to check it. The pinned version is in tools/requirements.txt.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 110
+AccessModifierOffset: -4
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+# Attached braces everywhere.
+BreakBeforeBraces: Attach
+BreakConstructorInitializers: BeforeColon
+ConstructorInitializerIndentWidth: 4
+PackConstructorInitializers: CurrentLine
+BreakBeforeBinaryOperators: NonAssignment
+BreakBeforeTernaryOperators: true
+AlignAfterOpenBracket: Align
+AlignOperands: DontAlign
+AlignTrailingComments:
+  Kind: Leave
+AlwaysBreakTemplateDeclarations: Yes
+
+# Short forms the code already uses: `if (x) return;`, one-line getters and cases.
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AllowShortBlocksOnASingleLine: Empty
+
+NamespaceIndentation: None
+FixNamespaceComments: true
+SpacesBeforeTrailingComments: 1
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtStartOfBlock: false
+  AtStartOfFile: false
+  AtEndOfFile: false
+InsertNewlineAtEOF: true
+IndentPPDirectives: None
+ObjCBlockIndentWidth: 4
+
+# Own header first, then project headers, Qt, the standard library and the
+# platform SDKs; <windows.h> before the Win32 headers that need it.
+SortIncludes: CaseSensitive
+IncludeBlocks: Merge
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<Q[A-Za-z]+>$'
+    Priority: 2
+    CaseSensitive: true
+  - Regex: '^<(windows|qt_windows)\.h>$'
+    Priority: 4
+  - Regex: '^<.*\.h>$'
+    Priority: 5
+  - Regex: '^<'
+    Priority: 3

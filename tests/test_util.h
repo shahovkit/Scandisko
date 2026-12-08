@@ -1,12 +1,12 @@
 #pragma once
 
+#include "models/scan_tree.h"
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QString>
 #include <QTemporaryDir>
 #include <QtTest>
-#include "models/scan_tree.h"
 
 namespace TestUtil {
 
@@ -36,16 +36,14 @@ inline void makeSampleTree(const QDir& dir) {
 // The child of `parent` named `name`, or NoNode.
 inline NodeIndex child(const ScanTree& tree, NodeIndex parent, const QString& name) {
     for (NodeIndex c = tree.firstChild(parent); c != NoNode; c = tree.nextSibling(c))
-        if (tree.name(c) == name)
-            return c;
+        if (tree.name(c) == name) return c;
     return NoNode;
 }
 
 // Names of `parent`'s children in sibling order.
 inline QStringList childNames(const ScanTree& tree, NodeIndex parent) {
     QStringList names;
-    for (NodeIndex c = tree.firstChild(parent); c != NoNode; c = tree.nextSibling(c))
-        names << tree.name(c);
+    for (NodeIndex c = tree.firstChild(parent); c != NoNode; c = tree.nextSibling(c)) names << tree.name(c);
     return names;
 }
 

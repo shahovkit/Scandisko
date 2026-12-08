@@ -27,8 +27,12 @@ TitleBar useToolbarTitleBar(QWidget* window);
 // now. Returns false if the button is already up.
 bool startWindowDrag(QWidget* window);
 #else
-inline TitleBar useToolbarTitleBar(QWidget*) { return {}; }
-inline bool startWindowDrag(QWidget*) { return false; }
+inline TitleBar useToolbarTitleBar(QWidget*) {
+    return {};
+}
+inline bool startWindowDrag(QWidget*) {
+    return false;
+}
 #endif
 
 } // namespace MacWindow

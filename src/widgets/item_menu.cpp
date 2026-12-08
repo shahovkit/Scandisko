@@ -1,6 +1,6 @@
 #include "item_menu.h"
-#include "theme.h"
 #include "i18n/strings.h"
+#include "theme.h"
 #include <QGuiApplication>
 #include <QLabel>
 #include <QPainter>
@@ -26,8 +26,7 @@ QWidget* divider() {
 } // namespace
 
 ItemMenu::ItemMenu(QWidget* parent)
-    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
-{
+    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
     setAttribute(Qt::WA_TranslucentBackground);
     setFixedWidth(220);
 
@@ -65,10 +64,22 @@ ItemMenu::ItemMenu(QWidget* parent)
     layout->addWidget(trash);
     layout->addWidget(del);
 
-    connect(show, &QAbstractButton::clicked, this, [this]() { hide(); emit showInExplorer(); });
-    connect(copy, &QAbstractButton::clicked, this, [this]() { hide(); emit copyPath(); });
-    connect(trash, &QAbstractButton::clicked, this, [this]() { hide(); emit trashRequested(); });
-    connect(del, &QAbstractButton::clicked, this, [this]() { hide(); emit deletePermanentlyRequested(); });
+    connect(show, &QAbstractButton::clicked, this, [this]() {
+        hide();
+        emit showInExplorer();
+    });
+    connect(copy, &QAbstractButton::clicked, this, [this]() {
+        hide();
+        emit copyPath();
+    });
+    connect(trash, &QAbstractButton::clicked, this, [this]() {
+        hide();
+        emit trashRequested();
+    });
+    connect(del, &QAbstractButton::clicked, this, [this]() {
+        hide();
+        emit deletePermanentlyRequested();
+    });
 }
 
 void ItemMenu::popup(const QString& name, const QString& sizeLine, const QPoint& globalPos) {
@@ -122,8 +133,9 @@ void ItemMenu::hideEvent(QHideEvent* e) {
 // --- MenuRow ---
 
 MenuRow::MenuRow(Icon icon, bool danger, QWidget* parent)
-    : QAbstractButton(parent), m_icon(icon), m_danger(danger)
-{
+    : QAbstractButton(parent),
+      m_icon(icon),
+      m_danger(danger) {
     setFont(Theme::font(13));
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover);

@@ -1,13 +1,13 @@
 #include "main_window.h"
 #include "drives_page.h"
-#include "scan_page.h"
-#include "results_page.h"
-#include "settings_dialog.h"
-#include "state/app_state.h"
 #include "i18n/strings.h"
 #include "platform/mac_window.h"
 #include "platform/system_info.h"
 #include "platform/win_window.h"
+#include "results_page.h"
+#include "scan_page.h"
+#include "settings_dialog.h"
+#include "state/app_state.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
@@ -15,8 +15,8 @@
 #include <QLayout>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QStackedWidget>
@@ -40,11 +40,9 @@ namespace {
 // toolbar, legend, status bar and spacing. What is left for the chart is then
 // about square, so the circle fills the width.
 constexpr int ExtraHeight = 90;
-}
+} // namespace
 
-MainWindow::MainWindow(AppState* state, QWidget* parent)
-    : QMainWindow(parent), m_state(state)
-{
+MainWindow::MainWindow(AppState* state, QWidget* parent) : QMainWindow(parent), m_state(state) {
     setWindowTitle(QStringLiteral("Scandisko"));
     // The window keeps a fixed client shape; maximizing would break it.
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
@@ -130,8 +128,7 @@ void MainWindow::showPageForState() {
     case ScanState::Idle:
     case ScanState::Error:
         // "New Scan" from the results page starts with no drives picked.
-        if (m_pages->currentWidget() == m_resultsPage)
-            m_drivesPage->clearSelection();
+        if (m_pages->currentWidget() == m_resultsPage) m_drivesPage->clearSelection();
         m_drivesPage->refresh();
         m_pages->setCurrentWidget(m_drivesPage);
         break;
@@ -163,8 +160,8 @@ void MainWindow::onLanguageChanged() {
 
 void MainWindow::fixAccess() {
     switch (SystemInfo::accessFix()) {
-    case SystemInfo::AccessFix::None:                break;
-    case SystemInfo::AccessFix::RestartAsAdmin:      restartAsAdmin(); break;
+    case SystemInfo::AccessFix::None: break;
+    case SystemInfo::AccessFix::RestartAsAdmin: restartAsAdmin(); break;
     case SystemInfo::AccessFix::GrantFullDiskAccess: SystemInfo::openFullDiskAccessSettings(); break;
     }
 }
@@ -173,8 +170,7 @@ void MainWindow::restartAsAdmin() {
     QStringList args;
     if (!m_state->targetPath().isEmpty() && m_state->scanState() == ScanState::Completed)
         args << QStringLiteral("--scan") << m_state->targetPaths();
-    if (SystemInfo::restartElevated(args))
-        qApp->quit();
+    if (SystemInfo::restartElevated(args)) qApp->quit();
 }
 
 int MainWindow::minimumClientWidth() const {
@@ -232,8 +228,7 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         *result = TRUE;
         return true;
     }
-    if (WinWindow::handleNativeEvent(message, result))
-        return true;
+    if (WinWindow::handleNativeEvent(message, result)) return true;
 #endif
     return QMainWindow::nativeEvent(eventType, message, result);
 }
@@ -242,24 +237,21 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     // A press on a toolbar that no control inside it took (empty space, the
     // logo, a label) moves the window, as the title bar it replaces would.
     if (event->type() == QEvent::MouseButtonPress
-            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+        && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
 #ifdef Q_OS_WIN
         // Through Windows' own move loop: Snap and Aero Shake work as usual.
-        if (windowHandle() && windowHandle()->startSystemMove())
-            return true;
+        if (windowHandle() && windowHandle()->startSystemMove()) return true;
 #else
-        if (MacWindow::startWindowDrag(this))
-            return true;
+        if (MacWindow::startWindowDrag(this)) return true;
 #endif
     }
 #ifdef Q_OS_WIN
     // A right-click there opens the window menu, unless it was on a button.
     if (event->type() == QEvent::MouseButtonRelease
-            && static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
+        && static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
         auto* bar = static_cast<QWidget*>(watched);
         QWidget* w = bar->childAt(static_cast<QMouseEvent*>(event)->position().toPoint());
-        while (w && w != bar && !qobject_cast<QAbstractButton*>(w))
-            w = w->parentWidget();
+        while (w && w != bar && !qobject_cast<QAbstractButton*>(w)) w = w->parentWidget();
         if (!qobject_cast<QAbstractButton*>(w)) {
             WinWindow::showSystemMenu(this);
             return true;
@@ -273,12 +265,10 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
     // Catch-all for resizes not going through WM_SIZING (other platforms,
     // programmatic resizes, Aero Snap): snap back to the window's shape.
-    if (isMaximized() || isFullScreen())
-        return;
+    if (isMaximized() || isFullScreen()) return;
     const QSize s = event->size();
     // 1px slack: WM_SIZING works in physical pixels and may round either way.
-    if (std::abs(s.height() - s.width() - ExtraHeight) <= 1)
-        return;
+    if (std::abs(s.height() - s.width() - ExtraHeight) <= 1) return;
     // Follow whichever dimension the user changed more; on a tie, shrink to fit.
     const int fromH = s.height() - ExtraHeight;
     const QSize old = event->oldSize();
@@ -299,8 +289,7 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     w = qMax(w, minimumClientWidth());
     const QSize target(w, w + ExtraHeight);
     QTimer::singleShot(0, this, [this, target]() {
-        if (!isMaximized() && !isFullScreen() && size() != target)
-            resize(target);
+        if (!isMaximized() && !isFullScreen() && size() != target) resize(target);
     });
 }
 

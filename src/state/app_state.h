@@ -1,13 +1,13 @@
 #pragma once
 
+#include "models/app_types.h"
+#include "models/scan_progress.h"
+#include "models/scan_tree.h"
+#include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
-#include <QVector>
 #include <QString>
-#include <QElapsedTimer>
-#include "models/app_types.h"
-#include "models/scan_tree.h"
-#include "models/scan_progress.h"
+#include <QVector>
 
 class ScanEngine;
 

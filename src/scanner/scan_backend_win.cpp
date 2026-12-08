@@ -1,10 +1,9 @@
 #include "scan_backend.h"
-
 #include <QDir>
 #include <QRegularExpression>
 #include <array>
-#include <iterator>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -48,8 +47,7 @@ public:
     // True if `key` wasn't in the set yet. `hash` must be hashFileId() of it.
     bool insert(const Key& key, uint64_t hash) {
         // Kept at most 3/4 full, so probe runs stay short.
-        if ((m_count + 1) * 4 > m_slots.size() * 3)
-            grow();
+        if ((m_count + 1) * 4 > m_slots.size() * 3) grow();
         const size_t mask = m_slots.size() - 1;
         for (size_t i = static_cast<size_t>(hash) & mask;; i = (i + 1) & mask) {
             Key& slot = m_slots[i];
@@ -58,8 +56,7 @@ public:
                 ++m_count;
                 return true;
             }
-            if (slot == key)
-                return false;
+            if (slot == key) return false;
         }
     }
 
@@ -71,8 +68,7 @@ private:
         for (const Key& key : old) {
             if (key == Key{}) continue;
             size_t i = static_cast<size_t>(hashOf(key)) & mask;
-            while (!(m_slots[i] == Key{}))
-                i = (i + 1) & mask;
+            while (!(m_slots[i] == Key{})) i = (i + 1) & mask;
             m_slots[i] = key;
         }
     }
@@ -136,8 +132,7 @@ void ScanBackend::setRoot(const QString& resolvedRoot) {
 
 QString ScanBackend::normalizeRoot(const QString& path) const {
     QString resolved = QDir::toNativeSeparators(QDir(path).absolutePath());
-    if (resolved.length() == 2 && resolved[1] == u':')
-        resolved += u'\\';
+    if (resolved.length() == 2 && resolved[1] == u':') resolved += u'\\';
     return resolved;
 }
 
@@ -149,9 +144,8 @@ bool ScanBackend::isDriveRoot(const QString& path) const {
 ScanDiskSpace ScanBackend::queryDiskSpace(const QString& path) const {
     ScanDiskSpace space;
     ULARGE_INTEGER freeBytesAvailable, totalBytes, totalFreeBytes;
-    if (GetDiskFreeSpaceExW(
-            reinterpret_cast<LPCWSTR>(path.utf16()),
-            &freeBytesAvailable, &totalBytes, &totalFreeBytes)) {
+    if (GetDiskFreeSpaceExW(reinterpret_cast<LPCWSTR>(path.utf16()), &freeBytesAvailable, &totalBytes,
+                            &totalFreeBytes)) {
         space.valid = true;
         space.total = static_cast<qint64>(totalBytes.QuadPart);
         space.free = static_cast<qint64>(totalFreeBytes.QuadPart);
@@ -174,24 +168,21 @@ ScanStorageKind ScanBackend::storageKind(const QString& path) const {
     // Opening the volume itself requires no trailing backslash; zero access
     // rights are enough for this query and need no elevation.
     size_t len = wcslen(volumeName);
-    if (len > 0 && volumeName[len - 1] == L'\\')
-        volumeName[len - 1] = L'\0';
-    HANDLE hVolume = CreateFileW(volumeName, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                 nullptr, OPEN_EXISTING, 0, nullptr);
-    if (hVolume == INVALID_HANDLE_VALUE)
-        return ScanStorageKind::Unknown;
+    if (len > 0 && volumeName[len - 1] == L'\\') volumeName[len - 1] = L'\0';
+    HANDLE hVolume =
+        CreateFileW(volumeName, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hVolume == INVALID_HANDLE_VALUE) return ScanStorageKind::Unknown;
 
     STORAGE_PROPERTY_QUERY query = {};
     query.PropertyId = StorageDeviceSeekPenaltyProperty;
     query.QueryType = PropertyStandardQuery;
     DEVICE_SEEK_PENALTY_DESCRIPTOR desc = {};
     DWORD bytes = 0;
-    BOOL ok = DeviceIoControl(hVolume, IOCTL_STORAGE_QUERY_PROPERTY,
-                              &query, sizeof(query), &desc, sizeof(desc), &bytes, nullptr);
+    BOOL ok = DeviceIoControl(hVolume, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &desc,
+                              sizeof(desc), &bytes, nullptr);
     CloseHandle(hVolume);
     // Many USB bridges and some RAID/virtual disks don't answer this query.
-    if (!ok || bytes < sizeof(desc))
-        return ScanStorageKind::Unknown;
+    if (!ok || bytes < sizeof(desc)) return ScanStorageKind::Unknown;
     return desc.IncursSeekPenalty ? ScanStorageKind::Rotational : ScanStorageKind::SolidState;
 }
 
@@ -224,8 +215,8 @@ void appendUtf8(QByteArray& names, const WCHAR* name, int chars) {
     if (chars <= 0) return;
     const qsizetype start = names.size();
     names.resize(start + qsizetype(chars) * 3);   // UTF-8 needs at most 3 bytes per UTF-16 unit
-    const int written = WideCharToMultiByte(CP_UTF8, 0, name, chars,
-                                            names.data() + start, chars * 3, nullptr, nullptr);
+    const int written =
+        WideCharToMultiByte(CP_UTF8, 0, name, chars, names.data() + start, chars * 3, nullptr, nullptr);
     names.resize(start + (written > 0 ? written : 0));   // windows.h defines a max() macro
 }
 
@@ -233,8 +224,7 @@ void appendUtf8(QByteArray& names, const WCHAR* name, int chars) {
 // the filesystem as is (so names ending in a dot or space open too). Scan paths
 // are always absolute with backslashes, as the prefix requires.
 QString extendedPath(const QString& path) {
-    if (path.startsWith(QLatin1String("\\\\?\\")) || path.startsWith(QLatin1String("\\\\.\\")))
-        return path;
+    if (path.startsWith(QLatin1String("\\\\?\\")) || path.startsWith(QLatin1String("\\\\.\\"))) return path;
     if (path.startsWith(QLatin1String("\\\\")))              // \\server\share\...
         return QLatin1String("\\\\?\\UNC\\") + path.mid(2);
     return QLatin1String("\\\\?\\") + path;
@@ -266,13 +256,11 @@ qint64 openedAllocationSize(const QString& dirPrefix, const WCHAR* name, DWORD c
     std::wstring path(reinterpret_cast<const wchar_t*>(dirPrefix.utf16()), dirPrefix.size());
     path.append(name, chars);
     HANDLE hFile = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE)
-        return 0;
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                               FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return 0;
     FILE_STANDARD_INFO standard = {};
-    const BOOL ok = GetFileInformationByHandleEx(hFile, FileStandardInfo,
-                                                 &standard, sizeof(standard));
+    const BOOL ok = GetFileInformationByHandleEx(hFile, FileStandardInfo, &standard, sizeof(standard));
     CloseHandle(hFile);
     return ok ? static_cast<qint64>(standard.AllocationSize.QuadPart) : 0;
 }
@@ -281,8 +269,8 @@ qint64 openedAllocationSize(const QString& dirPrefix, const WCHAR* name, DWORD c
 // `seen` is null when hard links aren't deduplicated (or the listing type has
 // no file IDs); otherwise a file whose ID was already counted is left out.
 template <typename Info>
-void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& openPath,
-                QString& filePrefix, SeenFileIds* seen) {
+void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& openPath, QString& filePrefix,
+                SeenFileIds* seen) {
     const BYTE* p = buffer;
     for (;;) {
         const auto* info = reinterpret_cast<const Info*>(p);
@@ -297,8 +285,7 @@ void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& open
                     std::memcpy(&id.low, info->FileId.Identifier, sizeof(id.low));
                     std::memcpy(&id.high, info->FileId.Identifier + sizeof(id.low), sizeof(id.high));
                     // A zero ID means the filesystem didn't supply one.
-                    if (id.low != 0 || id.high != 0)
-                        counted = seen->insert(id);
+                    if (id.low != 0 || id.high != 0) counted = seen->insert(id);
                 }
             }
 
@@ -313,8 +300,7 @@ void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& open
                     if (listingAllocationUnreliable(info)) {
                         if (filePrefix.isEmpty()) {
                             filePrefix = openPath;
-                            if (!filePrefix.endsWith(QLatin1Char('\\')))
-                                filePrefix += QLatin1Char('\\');
+                            if (!filePrefix.endsWith(QLatin1Char('\\'))) filePrefix += QLatin1Char('\\');
                         }
                         allocated = openedAllocationSize(filePrefix, info->FileName, nameChars);
                     }
@@ -323,8 +309,7 @@ void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& open
             }
         }
 
-        if (info->NextEntryOffset == 0)
-            break;
+        if (info->NextEntryOffset == 0) break;
         p += info->NextEntryOffset;
     }
 }
@@ -348,10 +333,9 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     // are readable as before. The path goes through extendedPath() so deep
     // folders past the 260-character MAX_PATH limit can be opened too.
     const QString openPath = extendedPath(dirPath);
-    HANDLE hDir = CreateFileW(reinterpret_cast<LPCWSTR>(openPath.utf16()),
-                              FILE_LIST_DIRECTORY | SYNCHRONIZE,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                              nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    HANDLE hDir = CreateFileW(reinterpret_cast<LPCWSTR>(openPath.utf16()), FILE_LIST_DIRECTORY | SYNCHRONIZE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                              FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (hDir == INVALID_HANDLE_VALUE) {
         listing.accessible = false;
         return listing;
@@ -360,13 +344,19 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     // What the first call tries, in order, until one works: the large buffer,
     // then the small one some SMB servers need; with file IDs first when
     // deduplicating. Later calls keep whatever worked.
-    struct Attempt { FILE_INFO_BY_HANDLE_CLASS infoClass; DWORD bufferSize; };
+    struct Attempt {
+        FILE_INFO_BY_HANDLE_CLASS infoClass;
+        DWORD bufferSize;
+    };
     const Attempt withIds[] = {
-        {FileIdExtdDirectoryInfo, LargeQueryBuffer}, {FileIdExtdDirectoryInfo, SmallQueryBuffer},
-        {FileFullDirectoryInfo, LargeQueryBuffer}, {FileFullDirectoryInfo, SmallQueryBuffer},
+        {FileIdExtdDirectoryInfo, LargeQueryBuffer},
+        {FileIdExtdDirectoryInfo, SmallQueryBuffer},
+        {FileFullDirectoryInfo, LargeQueryBuffer},
+        {FileFullDirectoryInfo, SmallQueryBuffer},
     };
     const Attempt withoutIds[] = {
-        {FileFullDirectoryInfo, LargeQueryBuffer}, {FileFullDirectoryInfo, SmallQueryBuffer},
+        {FileFullDirectoryInfo, LargeQueryBuffer},
+        {FileFullDirectoryInfo, SmallQueryBuffer},
     };
     const Attempt* attempts = d->dedupHardLinks ? withIds : withoutIds;
     const size_t attemptCount = d->dedupHardLinks ? std::size(withIds) : std::size(withoutIds);
@@ -380,15 +370,13 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
         const Attempt& a = attempts[attempt];
         if (!GetFileInformationByHandleEx(hDir, a.infoClass, buffer, a.bufferSize)) {
             const DWORD err = GetLastError();
-            if (err == ERROR_NO_MORE_FILES)
-                break;
+            if (err == ERROR_NO_MORE_FILES) break;
             if (firstCall && attempt + 1 < attemptCount) {
                 ++attempt;
                 continue;
             }
             // Nothing could be read at all: treat like a failed open.
-            if (firstCall)
-                listing.accessible = false;
+            if (firstCall) listing.accessible = false;
             break;
         }
         firstCall = false;

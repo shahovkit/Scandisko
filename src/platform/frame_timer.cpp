@@ -13,8 +13,8 @@ FrameTimer::FrameTimer(int intervalMs, QObject* parent) : QObject(parent), m_int
 #ifdef Q_OS_WIN
     // Auto-reset: each tick is taken by the wait that sees it, so ticks
     // missed while the GUI thread was busy collapse into one.
-    m_handle = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                      TIMER_ALL_ACCESS);
+    m_handle =
+        CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (m_handle) {
         m_notifier = new QWinEventNotifier(m_handle, this);
         m_notifier->setEnabled(false);

@@ -1,25 +1,23 @@
 #include "scan_backend.h"
-
 #include <QDir>
 #include <QMutex>
-#include <QSet>
 #include <QPair>
+#include <QSet>
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 #include <memory>
 #include <utility>
 #include <vector>
-
-#include <sys/attr.h>
-#include <sys/vnode.h>   // VDIR, VREG, VLNK
-#include <sys/stat.h>
-#include <sys/mount.h>   // statfs
-#include <unistd.h>
-#include <fcntl.h>
 #include <dirent.h>
-#include <cstring>
-#include <cstdio>
-#include <cerrno>
+#include <fcntl.h>
+#include <sys/attr.h>
+#include <sys/mount.h>   // statfs
+#include <sys/stat.h>
+#include <sys/vnode.h>   // VDIR, VREG, VLNK
+#include <unistd.h>
 
 // macOS backend: getattrlistbulk enumeration (name, type, sizes, link count and
 // file ID in one syscall, the closest analog to Windows' FIND_FIRST_EX_LARGE_FETCH),
@@ -65,8 +63,7 @@ QString ScanBackend::normalizeRoot(const QString& path) const {
 }
 
 bool ScanBackend::isDriveRoot(const QString& path) const {
-    if (path == QLatin1String("/"))
-        return true;
+    if (path == QLatin1String("/")) return true;
     // A mounted volume root: /Volumes/<Name> with nothing deeper.
     const QString prefix = QStringLiteral("/Volumes/");
     if (path.startsWith(prefix)) {
@@ -83,15 +80,14 @@ ScanDiskSpace ScanBackend::queryDiskSpace(const QString& path) const {
     if (statfs(path.toUtf8().constData(), &st) == 0) {
         space.valid = true;
         space.total = static_cast<qint64>(st.f_blocks) * st.f_bsize;
-        space.free  = static_cast<qint64>(st.f_bfree)  * st.f_bsize;
+        space.free = static_cast<qint64>(st.f_bfree) * st.f_bsize;
     }
     return space;
 }
 
 ScanStorageKind ScanBackend::storageKind(const QString& path) const {
     struct statfs st;
-    if (statfs(path.toUtf8().constData(), &st) != 0)
-        return ScanStorageKind::Unknown;
+    if (statfs(path.toUtf8().constData(), &st) != 0) return ScanStorageKind::Unknown;
     if (!(st.f_flags & MNT_LOCAL))                  // smbfs, nfs, afpfs, webdav...
         return ScanStorageKind::Network;
     // The drive type itself would need IOKit. Volumes of the boot container
@@ -117,8 +113,8 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     if (dirfd < 0) {
         int e = errno;
         fprintf(stderr, "[scan] open() failed: %s — errno=%d (%s)  uid=%d euid=%d\n",
-                dirPath.toUtf8().constData(), e, strerror(e),
-                static_cast<int>(getuid()), static_cast<int>(geteuid()));
+                dirPath.toUtf8().constData(), e, strerror(e), static_cast<int>(getuid()),
+                static_cast<int>(geteuid()));
         listing.accessible = false;
         return listing;
     }
@@ -126,17 +122,17 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     struct attrlist al;
     memset(&al, 0, sizeof(al));
     al.bitmapcount = ATTR_BIT_MAP_COUNT;
-    al.commonattr  = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME
-                   | ATTR_CMN_DEVID | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID;
+    al.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME | ATTR_CMN_DEVID
+        | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID;
     // Link count: 1 for ordinary folders; more for HFS+ directory hard links
     // (Time Machine backups on HFS+), which must be listed once. Entry count:
     // a hint for prefetch(), see ScanDirEntry::entryCount.
-    al.dirattr     = ATTR_DIR_LINKCOUNT | ATTR_DIR_ENTRYCOUNT | ATTR_DIR_MOUNTSTATUS;
+    al.dirattr = ATTR_DIR_LINKCOUNT | ATTR_DIR_ENTRYCOUNT | ATTR_DIR_MOUNTSTATUS;
     // ATTR_FILE_TOTALSIZE: logical bytes of all forks (Finder "size").
     // ATTR_FILE_ALLOCSIZE: physical bytes on disk of all forks; matches `du` and
     // Finder "size on disk", and counts sparse files (e.g. VM disk images) by what
     // they actually occupy.
-    al.fileattr    = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
+    al.fileattr = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
 
     // One buffer per worker thread, reused for every directory. Kept off the
     // stack: secondary threads on macOS get only 512 KB of stack by default.
@@ -153,8 +149,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
 
     for (;;) {
         int count = getattrlistbulk(dirfd, &al, buf, BufSize, 0);
-        if (count <= 0)
-            break;   // 0 == done, -1 == error (treat remainder as unreadable)
+        if (count <= 0) break;   // 0 == done, -1 == error (treat remainder as unreadable)
 
         const char* entry = buf;
         for (int i = 0; i < count; ++i) {
@@ -169,8 +164,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             take(field, returned);
 
             uint32_t err = 0;
-            if (returned.commonattr & ATTR_CMN_ERROR)
-                take(field, err);
+            if (returned.commonattr & ATTR_CMN_ERROR) take(field, err);
 
             const char* namePtr = nullptr;
             if (returned.commonattr & ATTR_CMN_NAME) {
@@ -181,57 +175,43 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             }
 
             dev_t devid = 0;
-            if (returned.commonattr & ATTR_CMN_DEVID)
-                take(field, devid);
+            if (returned.commonattr & ATTR_CMN_DEVID) take(field, devid);
 
             fsobj_type_t objtype = VNON;
-            if (returned.commonattr & ATTR_CMN_OBJTYPE)
-                take(field, objtype);
+            if (returned.commonattr & ATTR_CMN_OBJTYPE) take(field, objtype);
 
             uint64_t fileid = 0;
-            if (returned.commonattr & ATTR_CMN_FILEID)
-                take(field, fileid);
+            if (returned.commonattr & ATTR_CMN_FILEID) take(field, fileid);
 
             uint32_t linkCount = 1;
-            if (returned.dirattr & ATTR_DIR_LINKCOUNT)
-                take(field, linkCount);
+            if (returned.dirattr & ATTR_DIR_LINKCOUNT) take(field, linkCount);
 
             uint32_t entryCount = UnknownEntryCount;
-            if (returned.dirattr & ATTR_DIR_ENTRYCOUNT)
-                take(field, entryCount);
+            if (returned.dirattr & ATTR_DIR_ENTRYCOUNT) take(field, entryCount);
 
             uint32_t mountStatus = 0;
-            if (returned.dirattr & ATTR_DIR_MOUNTSTATUS)
-                take(field, mountStatus);
+            if (returned.dirattr & ATTR_DIR_MOUNTSTATUS) take(field, mountStatus);
 
-            if (returned.fileattr & ATTR_FILE_LINKCOUNT)
-                take(field, linkCount);
+            if (returned.fileattr & ATTR_FILE_LINKCOUNT) take(field, linkCount);
 
             off_t totalsize = 0;
-            if (returned.fileattr & ATTR_FILE_TOTALSIZE)
-                take(field, totalsize);
+            if (returned.fileattr & ATTR_FILE_TOTALSIZE) take(field, totalsize);
 
             off_t allocsize = 0;
-            if (returned.fileattr & ATTR_FILE_ALLOCSIZE)
-                take(field, allocsize);
+            if (returned.fileattr & ATTR_FILE_ALLOCSIZE) take(field, allocsize);
 
             // Skip entries we couldn't read, and anything that isn't a plain
             // file or directory (symlinks, devices, sockets...).
-            if (err != 0 || !namePtr)
-                continue;
-            if (objtype != VDIR && objtype != VREG)
-                continue;
+            if (err != 0 || !namePtr) continue;
+            if (objtype != VDIR && objtype != VREG) continue;
 
             // Mount boundary: another volume is mounted here (or the entry is on
             // another device), so don't descend.
-            if (objtype == VDIR && (mountStatus & DIR_MNTSTATUS_MNTPOINT))
-                continue;
-            if (d->rootDevValid && devid != d->rootDev)
-                continue;
+            if (objtype == VDIR && (mountStatus & DIR_MNTSTATUS_MNTPOINT)) continue;
+            if (d->rootDevValid && devid != d->rootDev) continue;
 
             // Hard links: count each file, and list each directory, once.
-            if (linkCount > 1 && !d->firstSighting(devid, fileid))
-                continue;
+            if (linkCount > 1 && !d->firstSighting(devid, fileid)) continue;
 
             // Names arrive as UTF-8, the format the tree stores: copy, don't convert.
             const QByteArrayView name(namePtr);
@@ -240,8 +220,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
                 listing.add(name, true, 0, 0);
                 listing.entries.back().entryCount = entryCount;
             } else
-                listing.add(name, false, static_cast<qint64>(totalsize),
-                            static_cast<qint64>(allocsize));
+                listing.add(name, false, static_cast<qint64>(totalsize), static_cast<qint64>(allocsize));
         }
     }
 
@@ -259,8 +238,7 @@ class MacPrefetch : public ScanPrefetch {
 public:
     static std::unique_ptr<ScanPrefetch> start(const QString& dirPath) {
         DIR* dir = opendir(dirPath.toUtf8().constData());
-        if (!dir)
-            return nullptr;
+        if (!dir) return nullptr;
         std::unique_ptr<MacPrefetch> p(new MacPrefetch(dir));
         while (const struct dirent* e = readdir(dir)) {
             if (e->d_type != DT_REG)   // folders get listed anyway
@@ -277,8 +255,7 @@ public:
 
     bool runChunk() override {
         const size_t begin = m_next.fetch_add(ChunkSize, std::memory_order_relaxed);
-        if (begin >= m_files.size())
-            return false;
+        if (begin >= m_files.size()) return false;
         const size_t end = std::min(m_files.size(), begin + ChunkSize);
         const int fd = dirfd(m_dir);
         for (size_t i = begin; i < end; ++i) {

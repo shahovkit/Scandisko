@@ -1,16 +1,27 @@
 #pragma once
 
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include <QColor>
 #include <QString>
 #include <QVector>
-#include "models/app_types.h"
-#include "models/scan_tree.h"
 
 // What a chart block is colored by: folders share one color, files by type,
 // plus the two special root entries.
 enum class ColorKey {
-    Folder, Video, Image, Audio, Archive, Document, Code, Executable, Database, Font, Other,
-    Inaccessible, Free,
+    Folder,
+    Video,
+    Image,
+    Audio,
+    Archive,
+    Document,
+    Code,
+    Executable,
+    Database,
+    Font,
+    Other,
+    Inaccessible,
+    Free,
     Count
 };
 
@@ -50,5 +61,5 @@ struct GroupResult {
 
 // Splits `parent`'s children into those at least `threshold` of `referenceSize`
 // (measured in `mode`) and a group of the rest.
-GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize,
-                            double threshold, SizeMode mode);
+GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize, double threshold,
+                            SizeMode mode);

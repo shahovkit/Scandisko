@@ -10,8 +10,22 @@ class QPainter;
 // Stroke icons from the design, drawn with QPainter on a 24x24 grid (no SVG
 // module needed).
 enum class Icon {
-    Logo, Settings, Back, Home, Rescan, Plus, ChevronRight, Drive, Folder,
-    Search, Shield, ShieldAlert, External, Copy, Trash, TrashX,
+    Logo,
+    Settings,
+    Back,
+    Home,
+    Rescan,
+    Plus,
+    ChevronRight,
+    Drive,
+    Folder,
+    Search,
+    Shield,
+    ShieldAlert,
+    External,
+    Copy,
+    Trash,
+    TrashX,
 };
 
 namespace Icons {

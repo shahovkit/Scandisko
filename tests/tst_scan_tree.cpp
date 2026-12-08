@@ -1,6 +1,6 @@
-#include <QtTest>
 #include "models/scan_tree.h"
 #include "test_util.h"
+#include <QtTest>
 
 using namespace Qt::StringLiterals;
 
@@ -355,8 +355,8 @@ void TestScanTree::finishBuildingKeepsOperationsWorking() {
 void TestScanTree::inaccessibleDirs() {
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("C:\\"), ScanNodeKind::Directory, 0);
-    const NodeIndex inacc = t.addNode(root, QStringLiteral("[Inaccessible]"),
-                                      ScanNodeKind::Inaccessible, 10, false);
+    const NodeIndex inacc =
+        t.addNode(root, QStringLiteral("[Inaccessible]"), ScanNodeKind::Inaccessible, 10, false);
     QVERIFY(t.inaccessibleDirs(inacc).isEmpty());
 
     const QStringList dirs{QStringLiteral("C:\\System Volume Information"), QStringLiteral("C:\\x")};

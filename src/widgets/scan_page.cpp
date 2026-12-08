@@ -1,12 +1,12 @@
 #include "scan_page.h"
-#include "icons.h"
-#include "theme.h"
 #include "charts/chart_colors.h"
-#include "ray_keys.h"
 #include "charts/disco_ball.h"
-#include "results_page.h"
 #include "i18n/strings.h"
+#include "icons.h"
+#include "ray_keys.h"
+#include "results_page.h"
 #include "state/app_state.h"
+#include "theme.h"
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
-
 
 namespace {
 
@@ -80,8 +79,7 @@ QString compactCount(double n) {
 
 QString clock(qint64 seconds) {
     const qint64 h = seconds / 3600, m = (seconds / 60) % 60, s = seconds % 60;
-    if (h > 0)
-        return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QChar(u'0')).arg(s, 2, 10, QChar(u'0'));
+    if (h > 0) return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QChar(u'0')).arg(s, 2, 10, QChar(u'0'));
     return QStringLiteral("%1:%2").arg(m, 2, 10, QChar(u'0')).arg(s, 2, 10, QChar(u'0'));
 }
 
@@ -105,8 +103,8 @@ QPainterPath beamPath(QPointF c, double s, double a0, double a1, double r0) {
     return beam;
 }
 
-void paintBeam(QPainter& p, QPointF c, double s, double a0, double a1, double r0,
-               const QColor& color, double env) {
+void paintBeam(QPainter& p, QPointF c, double s, double a0, double a1, double r0, const QColor& color,
+               double env) {
     const double rb = 96 * s;
     QRadialGradient ray(c, r0);
     ray.setColorAt(rb / r0, withAlpha(Theme::blend(color, White, 0.5), 0));
@@ -127,8 +125,8 @@ QPainterPath litBlockPath(QPointF c, double s, int ring, double a0, double a1, d
 
 // Glow: two faint, slightly larger copies behind the block. Filled rather
 // than stroked with a wide pen, which costs far more to draw.
-void paintBlockGlow(QPainter& p, QPointF c, double s, int ring, double a0, double a1,
-                    const QColor& color, double env) {
+void paintBlockGlow(QPainter& p, QPointF c, double s, int ring, double a0, double a1, const QColor& color,
+                    double env) {
     p.setPen(Qt::NoPen);
     for (const auto& [grow, alpha] : {std::pair{5.0, 0.10}, std::pair{2.0, 0.22}}) {
         p.setBrush(withAlpha(color, alpha * env));
@@ -138,8 +136,8 @@ void paintBlockGlow(QPainter& p, QPointF c, double s, int ring, double a0, doubl
 
 // The block itself: `env` sets how opaque it is, `whiten` how far its inner
 // edge goes toward white (both `env` when drawn afresh).
-void paintBlockFill(QPainter& p, QPointF c, double s, int ring, double a0, double a1,
-                    const QColor& color, double env, double whiten) {
+void paintBlockFill(QPainter& p, QPointF c, double s, int ring, double a0, double a1, const QColor& color,
+                    double env, double whiten) {
     const double r0 = FlashRings[ring][0] * s, r1 = FlashRings[ring][1] * s;
     QRadialGradient fill(c, r1);
     fill.setColorAt(r0 / r1, withAlpha(Theme::blend(color, White, 0.55 * whiten), env));
@@ -157,8 +155,9 @@ void paintBlockWhitening(QPainter& p, QPointF c, double s, int ring, double a0, 
                          const QColor& color) {
     const double r0 = FlashRings[ring][0] * s, r1 = FlashRings[ring][1] * s;
     QRadialGradient light(c, r1);
-    light.setColorAt(r0 / r1, QColor::fromRgbF(0.55f * (1 - color.redF()), 0.55f * (1 - color.greenF()),
-                                               0.55f * (1 - color.blueF())));
+    light.setColorAt(r0 / r1,
+                     QColor::fromRgbF(0.55f * (1 - color.redF()), 0.55f * (1 - color.greenF()),
+                                      0.55f * (1 - color.blueF())));
     light.setColorAt((r0 + (r1 - r0) * 0.35) / r1, Qt::black);
     light.setColorAt(1, Qt::black);
     p.setPen(Qt::NoPen);
@@ -182,8 +181,8 @@ void paintRim(QPainter& p, QPointF c, double s, int ring, double a0, double a1, 
     p.drawPath(rim);
 }
 
-void paintLitBlock(QPainter& p, QPointF c, double s, int ring, double a0, double a1,
-                   const QColor& color, double env) {
+void paintLitBlock(QPainter& p, QPointF c, double s, int ring, double a0, double a1, const QColor& color,
+                   double env) {
     paintBlockGlow(p, c, s, ring, a0, a1, color, env);
     paintBlockFill(p, c, s, ring, a0, a1, color, env, env);
     paintRim(p, c, s, ring, a0, a1, env);
@@ -211,9 +210,10 @@ void paintTicks(QPainter& p, QPointF c, double s, double progress) {
 // being where the dial falls between device pixels), filled with `fill`, and
 // with `paint` drawn into them in the dial's coordinates. `at`: its place.
 template <class Paint>
-QImage paintedImage(const QRectF& logical, qreal dpr, QPointF grid, QPoint& at, const QColor& fill, Paint paint) {
-    const QRect device = QRectF(logical.topLeft() * dpr + grid, logical.size() * dpr)
-                             .toAlignedRect().adjusted(-2, -2, 2, 2);
+QImage paintedImage(const QRectF& logical, qreal dpr, QPointF grid, QPoint& at, const QColor& fill,
+                    Paint paint) {
+    const QRect device =
+        QRectF(logical.topLeft() * dpr + grid, logical.size() * dpr).toAlignedRect().adjusted(-2, -2, 2, 2);
     QImage image(device.size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(fill);
     QPainter q(&image);
@@ -270,7 +270,8 @@ QRect ScanDial::flashArea(Flash& f, QPointF c, double s) const {
         flashAngles(f.start, f.sweep, a0, a1);
         f.area = (beamPath(c, s, a0, a1, FlashRings[f.ring][0] * s).boundingRect()
                   | litBlockPath(c, s, f.ring, a0, a1, 5).boundingRect())
-                     .toAlignedRect().adjusted(-2, -2, 2, 2);
+                     .toAlignedRect()
+                     .adjusted(-2, -2, 2, 2);
     }
     return f.area;
 }
@@ -326,8 +327,9 @@ void ScanDial::paintEvent(QPaintEvent*) {
 
     // The ball: its glow, body and rim kept as images, the mirrors coloured afresh.
     if (m_ballBase.isNull()) {
-        m_ballBase = paintedImage(QRectF(c.x() - 114 * s, c.y() - 114 * s, 228 * s, 228 * s), dpr, m_gridOffset,
-                                  m_ballBaseAt, Qt::transparent, [&](QPainter& q) { paintDiscoBallBase(q, c, s); });
+        m_ballBase =
+            paintedImage(QRectF(c.x() - 114 * s, c.y() - 114 * s, 228 * s, 228 * s), dpr, m_gridOffset,
+                         m_ballBaseAt, Qt::transparent, [&](QPainter& q) { paintDiscoBallBase(q, c, s); });
         const double r = 101 * s + std::max(0.7, s);
         m_ballRim = paintedImage(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), dpr, m_gridOffset, m_ballRimAt,
                                  Qt::transparent, [&](QPainter& q) { paintDiscoBallRim(q, c, s); });
@@ -343,7 +345,8 @@ void ScanDial::checkCaches(QPainter& p) {
     const QTransform device = p.deviceTransform();
     const qreal dpr = device.m11();
     const QPointF grid(device.dx() - std::floor(device.dx()), device.dy() - std::floor(device.dy()));
-    const bool sameGrid = std::abs(grid.x() - m_gridOffset.x()) < 1e-6 && std::abs(grid.y() - m_gridOffset.y()) < 1e-6;
+    const bool sameGrid =
+        std::abs(grid.x() - m_gridOffset.x()) < 1e-6 && std::abs(grid.y() - m_gridOffset.y()) < 1e-6;
     if (size() == m_cacheSize && dpr == m_cacheDpr && sameGrid) return;
     m_cacheSize = size();
     m_cacheDpr = dpr;
@@ -418,7 +421,8 @@ void ScanDial::spawnToMusic(double now, double beats) {
 
     auto firstAfter = [&keys](double t) {
         return int(std::upper_bound(keys.begin(), keys.end(), t,
-                                    [](double v, const RayKey& k) { return v < k.time; }) - keys.begin());
+                                    [](double v, const RayKey& k) { return v < k.time; })
+                   - keys.begin());
     };
     if (position < m_scheduledUntil - lookahead - 0.1 || position > m_scheduledUntil + 0.5) {
         // A jump (a new scan, a seek, the track looping): pick up from here.
@@ -461,8 +465,8 @@ void ScanDial::playKey(const RayKey& k, double at) {
         attack = std::min(attack, life * 0.5);
         if (angle < 0 && count > 1) angle = QRandomGenerator::global()->generateDouble() * 2 * Pi;
         for (int i = 0; i < count; ++i)
-            addFlash(ring, at - attack, life, gain, carryOn,
-                     angle < 0 ? -1 : angle + i * 2 * Pi / count, attack / life);
+            addFlash(ring, at - attack, life, gain, carryOn, angle < 0 ? -1 : angle + i * 2 * Pi / count,
+                     attack / life);
     };
     const double held = std::clamp(double(k.length), 0.0, 1.0);
 
@@ -481,17 +485,17 @@ void ScanDial::playKey(const RayKey& k, double at) {
         break;
     }
     case RayKeys::Piano:
-        burst(k.pitch >= 72 ? 2 : 1, 1, pitchAngle(k.pitch), 0.3 + std::min(held, 0.4),
-              0.45 + 0.55 * s, 0.35, 0.02);
+        burst(k.pitch >= 72 ? 2 : 1, 1, pitchAngle(k.pitch), 0.3 + std::min(held, 0.4), 0.45 + 0.55 * s, 0.35,
+              0.02);
         break;
     case RayKeys::Strings:
-        burst(k.pitch >= 72 ? 3 : 2, 1, pitchAngle(k.pitch), 0.45 + std::min(held, 0.6),
-              0.35 + 0.6 * s, 0.25, 0.1);
+        burst(k.pitch >= 72 ? 3 : 2, 1, pitchAngle(k.pitch), 0.45 + std::min(held, 0.6), 0.35 + 0.6 * s, 0.25,
+              0.1);
         break;
     case RayKeys::Voice: {
         const int count = std::max(3, int(std::lround(VoiceRays * (0.5 + 0.5 * s))));
-        const double angle = k.pitch >= 0 ? pitchAngle(k.pitch)
-                                          : QRandomGenerator::global()->generateDouble() * 2 * Pi;
+        const double angle =
+            k.pitch >= 0 ? pitchAngle(k.pitch) : QRandomGenerator::global()->generateDouble() * 2 * Pi;
         const double life = 0.35 + std::min(held, 0.45);
         burst(3, count, angle, life, 0.5 + 0.5 * s, 0, 0.03);
         burst(2, std::max(2, count / 2), angle + Pi / count, life * 0.85, 0.4 + 0.5 * s, 0, 0.03);
@@ -502,18 +506,17 @@ void ScanDial::playKey(const RayKey& k, double at) {
         burst(ring, 2, pitchAngle(k.pitch), 0.3 + std::min(held, 0.3), 0.6 + 0.4 * s, 0.5 * s, 0.015);
         break;
     }
-    default:
-        break;
+    default: break;
     }
 }
 
 // A ray onto `ring` at `angle` (relighting any ray already there), or at a
 // free random spot; sometimes it carries on and lights the block behind it too.
-bool ScanDial::addFlash(int ring, double born, double life, double gain, double carryOn,
-                        double angle, double rise, bool clearPath) {
+bool ScanDial::addFlash(int ring, double born, double life, double gain, double carryOn, double angle,
+                        double rise, bool clearPath) {
     static const ColorKey keys[] = {
-        ColorKey::Folder, ColorKey::Folder, ColorKey::Video, ColorKey::Image, ColorKey::Audio,
-        ColorKey::Archive, ColorKey::Document, ColorKey::Code, ColorKey::Executable, ColorKey::Database,
+        ColorKey::Folder,  ColorKey::Folder,   ColorKey::Video, ColorKey::Image,      ColorKey::Audio,
+        ColorKey::Archive, ColorKey::Document, ColorKey::Code,  ColorKey::Executable, ColorKey::Database,
     };
     auto* rng = QRandomGenerator::global();
     // Whether `f` is in the way of a ray onto `ring` at a0..a0+sweep born at
@@ -534,8 +537,7 @@ bool ScanDial::addFlash(int ring, double born, double life, double gain, double 
     // Inner rings get wider blocks, as in a real chart.
     const double maxSweep = (0.75 - ring * 0.13), minSweep = 0.12;
     const double sweep = minSweep + std::pow(rng->generateDouble(), 1.6) * (maxSweep - minSweep);
-    double a0 = angle >= 0 ? std::fmod(angle - sweep / 2 + 4 * Pi, 2 * Pi)
-                           : rng->generateDouble() * 2 * Pi;
+    double a0 = angle >= 0 ? std::fmod(angle - sweep / 2 + 4 * Pi, 2 * Pi) : rng->generateDouble() * 2 * Pi;
     if (angle >= 0) {
         // A placed ray: it takes the spot from whatever lit it before.
         m_flashes.erase(std::remove_if(m_flashes.begin(), m_flashes.end(),
@@ -577,8 +579,8 @@ void ScanDial::paintFlashes(QPainter& p, QPointF c, double s, double now) {
         if (t < 0 || t > 1) continue;
         // Snaps on, then fades out softly.
         const double rise = f.rise;
-        const double env = f.gain * (t < rise ? 1 - std::pow(1 - t / rise, 3)
-                                              : std::pow(1 - (t - rise) / (1 - rise), 2));
+        const double env =
+            f.gain * (t < rise ? 1 - std::pow(1 - t / rise, 3) : std::pow(1 - (t - rise) / (1 - rise), 2));
         if (env <= 0.01) continue;
         if (areasKnown) m_painted |= flashArea(f, c, s);
 
@@ -612,7 +614,9 @@ ScanDial::RaySprite ScanDial::makeRaySprite(const Flash& f, QPointF c, double s)
     const double r0 = FlashRings[f.ring][0] * s;
     const qreal dpr = m_cacheDpr;
     auto toDevice = [&](const QRectF& r) {
-        return QRectF(r.topLeft() * dpr + m_gridOffset, r.size() * dpr).toAlignedRect().adjusted(-2, -2, 2, 2);
+        return QRectF(r.topLeft() * dpr + m_gridOffset, r.size() * dpr)
+            .toAlignedRect()
+            .adjusted(-2, -2, 2, 2);
     };
     const QRect glow = toDevice(beamPath(c, s, a0, a1, r0).boundingRect()
                                 | litBlockPath(c, s, f.ring, a0, a1, 5).boundingRect());
@@ -730,16 +734,15 @@ void PulseDot::paintEvent(QPaintEvent*) {
 
 // --- ScanPage ---
 
-ScanPage::ScanPage(AppState* state, QWidget* parent)
-    : QWidget(parent), m_state(state)
-{
+ScanPage::ScanPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
     auto* toolbar = m_toolbar = new QFrame;
     toolbar->setObjectName(QStringLiteral("bar"));
-    toolbar->setStyleSheet(QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-bottom: 1px solid #1A202B; }"));
+    toolbar->setStyleSheet(
+        QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-bottom: 1px solid #1A202B; }"));
     toolbar->setFixedHeight(44);
     auto* tl = new QHBoxLayout(toolbar);
     tl->setContentsMargins(16, 0, 8, 0);
@@ -791,8 +794,8 @@ ScanPage::ScanPage(AppState* state, QWidget* parent)
 
     m_path = new QLabel;
     m_path->setFont(Theme::monoFont(11));
-    m_path->setStyleSheet(QStringLiteral(
-        "color: #AEB7C6; background: #0F131B; border: 1px solid #1C2230; border-radius: 7px; padding: 5px 12px;"));
+    m_path->setStyleSheet(QStringLiteral("color: #AEB7C6; background: #0F131B; border: 1px solid #1C2230; "
+                                         "border-radius: 7px; padding: 5px 12px;"));
     m_path->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     m_path->setMaximumWidth(600);
     m_path->setAlignment(Qt::AlignCenter);
@@ -801,10 +804,10 @@ ScanPage::ScanPage(AppState* state, QWidget* parent)
 
     auto* stats = new QFrame;
     stats->setObjectName(QStringLiteral("stats"));
-    stats->setStyleSheet(QStringLiteral(
-        "QFrame#stats { background: #0F131B; border: 1px solid #1C2230; border-radius: 12px; }"
-        "QFrame#cell { background: transparent; border: 0; border-left: 1px solid #1C2230; }"
-        "QFrame#cell0 { background: transparent; border: 0; }"));
+    stats->setStyleSheet(
+        QStringLiteral("QFrame#stats { background: #0F131B; border: 1px solid #1C2230; border-radius: 12px; }"
+                       "QFrame#cell { background: transparent; border: 0; border-left: 1px solid #1C2230; }"
+                       "QFrame#cell0 { background: transparent; border: 0; }"));
     auto* sl = new QHBoxLayout(stats);
     sl->setContentsMargins(1, 1, 1, 1);
     sl->setSpacing(0);
@@ -880,10 +883,11 @@ void ScanPage::syncMusic() {
     const ScanState state = m_state->scanState();
     const bool on = m_state->scanMusic();
     m_dial->setMusic(on ? &m_music : nullptr);
-    if (on && (state == ScanState::Scanning || state == ScanState::Building)) m_music.start();
-    else m_music.stop();   // fades out; nothing if it isn't playing
+    if (on && (state == ScanState::Scanning || state == ScanState::Building))
+        m_music.start();
+    else
+        m_music.stop();   // fades out; nothing if it isn't playing
 }
-
 
 void ScanPage::resizeEvent(QResizeEvent* e) {
     QWidget::resizeEvent(e);
@@ -896,7 +900,8 @@ void ScanPage::resizeEvent(QResizeEvent* e) {
 void ScanPage::placeDial() {
     const int legend = LegendWidget::reservedHeight(width() - ChartFrame::Left - ChartFrame::Right);
     m_dialBox->setContentsMargins(ChartFrame::Left, ChartFrame::Top - m_line->height(), ChartFrame::Right,
-                                  ChartFrame::LegendGap + legend + ChartFrame::Bottom + ChartFrame::StatusBar);
+                                  ChartFrame::LegendGap + legend + ChartFrame::Bottom
+                                      + ChartFrame::StatusBar);
 }
 
 void ScanPage::updatePathText() {
@@ -909,8 +914,7 @@ void ScanPage::updatePathText() {
 void ScanPage::updateFromState() {
     auto& s = Strings::instance();
     const ScanProgress pr = m_state->progress();
-    const bool building = m_state->scanState() == ScanState::Building
-                          || pr.phase == ScanPhase::Finalizing;
+    const bool building = m_state->scanState() == ScanState::Building || pr.phase == ScanPhase::Finalizing;
 
     m_title->setText(s.t("scan.title", {{"name", m_state->targetLabel()}}));
     m_cancelBtn->setText(s.t("toolbar.cancel"));
@@ -926,17 +930,19 @@ void ScanPage::updateFromState() {
 
     QString sub;
     if (pr.estimatedTotalBytes > 0)
-        sub = s.t("progress.accounted", {{"accounted", formatSize(pr.bytesAccounted)},
-                                         {"total", formatSize(pr.estimatedTotalBytes)}});
+        sub = s.t(
+            "progress.accounted",
+            {{"accounted", formatSize(pr.bytesAccounted)}, {"total", formatSize(pr.estimatedTotalBytes)}});
     else
         sub = formatSize(pr.bytesAccounted);
 
     const QString label = s.t(building ? "progress.building_chart" : "progress.scanning_items");
     const QString amount = building ? QStringLiteral("100%")
-                           : fraction >= 0 ? QString::number(static_cast<int>(fraction * 100)) + u'%'
-                                           : compactCount(pr.itemsProcessed);
-    m_scanStatus->setText(QStringLiteral("%1 &nbsp; <span style=\"color:#F1F4F9; font-weight:700;\">%2</span> &nbsp;·&nbsp; %3")
-                              .arg(label.toHtmlEscaped(), amount.toHtmlEscaped(), sub.toHtmlEscaped()));
+        : fraction >= 0             ? QString::number(static_cast<int>(fraction * 100)) + u'%'
+                                    : compactCount(pr.itemsProcessed);
+    m_scanStatus->setText(
+        QStringLiteral("%1 &nbsp; <span style=\"color:#F1F4F9; font-weight:700;\">%2</span> &nbsp;·&nbsp; %3")
+            .arg(label.toHtmlEscaped(), amount.toHtmlEscaped(), sub.toHtmlEscaped()));
 
     m_fullPath = QDir::toNativeSeparators(pr.currentPath);
     updatePathText();
@@ -949,7 +955,8 @@ void ScanPage::updateFromState() {
     m_statValue[0]->setText(Strings::instance().locale().toString(pr.itemsProcessed));
     m_statValue[1]->setText(formatSize(pr.bytesAccounted));
     m_statValue[2]->setText(clock(elapsedMs / 1000));
-    m_statValue[3]->setText(compactCount(perSec)
-                            + QStringLiteral("<span style=\"font-size:12px; font-weight:500; color:#9AA4B5;\"> ")
-                            + s.t("scan.per_sec") + QStringLiteral("</span>"));
+    m_statValue[3]->setText(
+        compactCount(perSec)
+        + QStringLiteral("<span style=\"font-size:12px; font-weight:500; color:#9AA4B5;\"> ")
+        + s.t("scan.per_sec") + QStringLiteral("</span>"));
 }

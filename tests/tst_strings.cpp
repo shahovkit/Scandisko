@@ -1,7 +1,7 @@
+#include "i18n/strings.h"
 #include <QRegularExpression>
 #include <QSet>
 #include <QtTest>
-#include "i18n/strings.h"
 
 using namespace Qt::StringLiterals;
 
@@ -29,8 +29,7 @@ static QSet<QString> keySet(const QString& lang) {
 static QSet<QString> placeholders(const QString& text) {
     static const QRegularExpression rx(QStringLiteral("\\{(\\w+)\\}"));
     QSet<QString> names;
-    for (const auto& m : rx.globalMatch(text))
-        names.insert(m.captured(1));
+    for (const auto& m : rx.globalMatch(text)) names.insert(m.captured(1));
     return names;
 }
 
@@ -43,8 +42,9 @@ void TestStrings::sameKeysInEveryLanguage() {
     QVERIFY(en.size() > 50);
     for (const QString& lang : Strings::instance().languages()) {
         const QSet<QString> other = keySet(lang);
-        QVERIFY2((en - other).isEmpty(),
-                 qPrintable(QString(lang + u" is missing: " + QStringList((en - other).values()).join(u", "))));
+        QVERIFY2(
+            (en - other).isEmpty(),
+            qPrintable(QString(lang + u" is missing: " + QStringList((en - other).values()).join(u", "))));
         QVERIFY2((other - en).isEmpty(),
                  qPrintable(QString(u"en is missing (from " + lang + u"): "
                                     + QStringList((other - en).values()).join(u", "))));

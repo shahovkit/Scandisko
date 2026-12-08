@@ -1,11 +1,9 @@
 #include "scan_backend.h"
-
 #include <QByteArrayList>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QStorageInfo>
-
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -45,15 +43,13 @@ ScanDiskSpace ScanBackend::queryDiskSpace(const QString& path) const {
 
 ScanStorageKind ScanBackend::storageKind(const QString& path) const {
     QStorageInfo info(path);
-    if (!info.isValid())
-        return ScanStorageKind::Unknown;
+    if (!info.isValid()) return ScanStorageKind::Unknown;
 
     static const QByteArrayList networkFileSystems = {
-        "nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph",
-        "glusterfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2",
+        "nfs",  "nfs4",      "cifs",       "smb3",        "smbfs", "9p",          "afs",
+        "ceph", "glusterfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2",
     };
-    if (networkFileSystems.contains(info.fileSystemType()))
-        return ScanStorageKind::Network;
+    if (networkFileSystems.contains(info.fileSystemType())) return ScanStorageKind::Network;
 
     // Linux exposes the drive type as /sys/class/block/<dev>/queue/rotational.
     // For a partition (sda1) the queue lives on the parent disk (sda). Anywhere
@@ -61,11 +57,10 @@ ScanStorageKind ScanBackend::storageKind(const QString& path) const {
     // Resolve /dev/mapper/... style symlinks to the kernel name (dm-0).
     QString device = QFileInfo(QString::fromLocal8Bit(info.device())).canonicalFilePath();
     QString name = QFileInfo(device).fileName();
-    if (name.isEmpty())
-        return ScanStorageKind::Unknown;
+    if (name.isEmpty()) return ScanStorageKind::Unknown;
     const QString base = QStringLiteral("/sys/class/block/") + name;
-    for (const QString& candidate : {base + QStringLiteral("/queue/rotational"),
-                                     base + QStringLiteral("/../queue/rotational")}) {
+    for (const QString& candidate :
+         {base + QStringLiteral("/queue/rotational"), base + QStringLiteral("/../queue/rotational")}) {
         QFile f(candidate);
         if (f.open(QIODevice::ReadOnly)) {
             const QByteArray value = f.readAll().trimmed();
@@ -79,8 +74,7 @@ ScanStorageKind ScanBackend::storageKind(const QString& path) const {
 ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     ScanDirListing listing;
 
-    const int fd = open(QFile::encodeName(dirPath).constData(),
-                        O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    const int fd = open(QFile::encodeName(dirPath).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
         listing.accessible = false;
         return listing;
@@ -94,8 +88,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
 
     while (const struct dirent* de = readdir(dir)) {
         const char* name = de->d_name;
-        if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0')))
-            continue;
+        if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) continue;
 
 #ifdef DT_UNKNOWN
         // d_type tells folders apart without a stat. Some filesystems leave it
@@ -104,20 +97,18 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             listing.add(QByteArrayView(name), true, 0, 0);
             continue;
         }
-        if (de->d_type != DT_REG && de->d_type != DT_UNKNOWN)
-            continue;   // symlinks, devices, sockets, fifos
+        if (de->d_type != DT_REG && de->d_type != DT_UNKNOWN) continue; // symlinks, devices, sockets, fifos
 #endif
 
         // Relative to the open directory: the kernel doesn't re-resolve the
         // full path, and no path string has to be built.
         struct stat st;
-        if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0)
-            continue;
+        if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
         if (S_ISDIR(st.st_mode))
             listing.add(QByteArrayView(name), true, 0, 0);
         else if (S_ISREG(st.st_mode))
             listing.add(QByteArrayView(name), false, static_cast<qint64>(st.st_size),
-                        static_cast<qint64>(st.st_blocks) * 512);   // st_blocks counts 512-byte units
+                        static_cast<qint64>(st.st_blocks) * 512); // st_blocks counts 512-byte units
     }
 
     closedir(dir);

@@ -1,17 +1,17 @@
 #include "drives_page.h"
-#include "icons.h"
-#include "theme.h"
 #include "charts/chart_colors.h"
 #include "i18n/strings.h"
+#include "icons.h"
 #include "state/app_state.h"
+#include "theme.h"
+#include <QDir>
 #include <QFileDialog>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
-#include <QDir>
 #include <QKeyEvent>
-#include <QMouseEvent>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
@@ -24,11 +24,11 @@ namespace {
 QString kindLabel(SystemInfo::VolumeKind kind) {
     auto& s = Strings::instance();
     switch (kind) {
-    case SystemInfo::VolumeKind::System:    return s.t("drives.kind.system");
+    case SystemInfo::VolumeKind::System: return s.t("drives.kind.system");
     case SystemInfo::VolumeKind::Removable: return s.t("drives.kind.removable");
-    case SystemInfo::VolumeKind::Network:   return s.t("drives.kind.network");
-    case SystemInfo::VolumeKind::Optical:   return s.t("drives.kind.optical");
-    case SystemInfo::VolumeKind::Local:     break;
+    case SystemInfo::VolumeKind::Network: return s.t("drives.kind.network");
+    case SystemInfo::VolumeKind::Optical: return s.t("drives.kind.optical");
+    case SystemInfo::VolumeKind::Local: break;
     }
     return s.t("drives.kind.local");
 }
@@ -42,8 +42,9 @@ int usedPercent(const SystemInfo::Volume& v) {
 QFrame* makeBar(QWidget* parent, bool top) {
     auto* bar = new QFrame(parent);
     bar->setObjectName(QStringLiteral("bar"));
-    bar->setStyleSheet(QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
-                           .arg(top ? QStringLiteral("top") : QStringLiteral("bottom")));
+    bar->setStyleSheet(
+        QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
+            .arg(top ? QStringLiteral("top") : QStringLiteral("bottom")));
     return bar;
 }
 
@@ -52,8 +53,8 @@ QFrame* makeBar(QWidget* parent, bool top) {
 // --- DriveCard ---
 
 DriveCard::DriveCard(const SystemInfo::Volume& volume, QWidget* parent)
-    : QAbstractButton(parent), m_volume(volume)
-{
+    : QAbstractButton(parent),
+      m_volume(volume) {
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_Hover);
@@ -67,8 +68,16 @@ void DriveCard::setSelected(bool on) {
     update();
 }
 
-void DriveCard::enterEvent(QEnterEvent* e) { m_hover = true; update(); QAbstractButton::enterEvent(e); }
-void DriveCard::leaveEvent(QEvent* e) { m_hover = false; update(); QAbstractButton::leaveEvent(e); }
+void DriveCard::enterEvent(QEnterEvent* e) {
+    m_hover = true;
+    update();
+    QAbstractButton::enterEvent(e);
+}
+void DriveCard::leaveEvent(QEvent* e) {
+    m_hover = false;
+    update();
+    QAbstractButton::leaveEvent(e);
+}
 
 void DriveCard::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
@@ -99,8 +108,9 @@ void DriveCard::paintEvent(QPaintEvent*) {
         }
     }
     p.setBrush(m_selected ? Theme::CardOn : m_hover ? Theme::CardHover : Theme::Card);
-    p.setPen(QPen(m_selected ? Theme::Accent : (m_hover || hasFocus()) ? Theme::CardBorderHover
-                                                                     : Theme::CardBorder,
+    p.setPen(QPen(m_selected                    ? Theme::Accent
+                      : (m_hover || hasFocus()) ? Theme::CardBorderHover
+                                                : Theme::CardBorder,
                   m_selected ? 1.5 : 1.0));
     p.drawRoundedRect(box, 12, 12);
 
@@ -175,7 +185,8 @@ void DriveCard::paintEvent(QPaintEvent*) {
     p.drawRoundedRect(bar, 2.5, 2.5);
     if (pct > 0) {
         p.setBrush(color);
-        p.drawRoundedRect(QRectF(bar.left(), bar.top(), std::max(5.0, bar.width() * pct / 100.0), 5), 2.5, 2.5);
+        p.drawRoundedRect(QRectF(bar.left(), bar.top(), std::max(5.0, bar.width() * pct / 100.0), 5), 2.5,
+                          2.5);
     }
 
     // "<b>493 GB</b> free of 931 GB"            "Almost full"
@@ -223,8 +234,16 @@ FolderButton::FolderButton(QWidget* parent) : QAbstractButton(parent) {
     setFixedHeight(58);
 }
 
-void FolderButton::enterEvent(QEnterEvent* e) { m_hover = true; update(); QAbstractButton::enterEvent(e); }
-void FolderButton::leaveEvent(QEvent* e) { m_hover = false; update(); QAbstractButton::leaveEvent(e); }
+void FolderButton::enterEvent(QEnterEvent* e) {
+    m_hover = true;
+    update();
+    QAbstractButton::enterEvent(e);
+}
+void FolderButton::leaveEvent(QEvent* e) {
+    m_hover = false;
+    update();
+    QAbstractButton::leaveEvent(e);
+}
 
 void FolderButton::paintEvent(QPaintEvent*) {
     QPainter p(this);
@@ -232,7 +251,8 @@ void FolderButton::paintEvent(QPaintEvent*) {
     auto& s = Strings::instance();
 
     const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    QPen dash(m_hover || hasFocus() ? QColor(0x4A, 0x56, 0x70) : QColor(0x2E, 0x37, 0x48), 1, Qt::CustomDashLine);
+    QPen dash(m_hover || hasFocus() ? QColor(0x4A, 0x56, 0x70) : QColor(0x2E, 0x37, 0x48), 1,
+              Qt::CustomDashLine);
     dash.setDashPattern({4, 3});
     p.setPen(dash);
     p.setBrush(m_hover ? Theme::Card : Qt::transparent);
@@ -252,7 +272,8 @@ void FolderButton::paintEvent(QPaintEvent*) {
     p.drawText(QRectF(x, tile.top() - 1, w, 19), Qt::AlignLeft | Qt::AlignVCenter, s.t("drives.folder"));
     p.setFont(Theme::font(12));
     p.setPen(Theme::TextDim);
-    p.drawText(QRectF(x, tile.top() + 19, w, 17), Qt::AlignLeft | Qt::AlignVCenter, s.t("drives.folder_hint"));
+    p.drawText(QRectF(x, tile.top() + 19, w, 17), Qt::AlignLeft | Qt::AlignVCenter,
+               s.t("drives.folder_hint"));
 
     Icons::paint(p, Icon::ChevronRight, QRectF(width() - 30, (height() - 16) / 2.0, 16, 16),
                  QColor(0x6B, 0x75, 0x89), 2.0);
@@ -260,9 +281,7 @@ void FolderButton::paintEvent(QPaintEvent*) {
 
 // --- DrivesPage ---
 
-DrivesPage::DrivesPage(AppState* state, QWidget* parent)
-    : QWidget(parent), m_state(state)
-{
+DrivesPage::DrivesPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
@@ -320,8 +339,8 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     m_error = new QLabel;
     m_error->setWordWrap(true);
     m_error->setFont(Theme::font(12));
-    m_error->setStyleSheet(QStringLiteral(
-        "color: #FFB3B7; background: #1E1215; border: 1px solid #4A2A30; border-radius: 10px; padding: 9px 12px;"));
+    m_error->setStyleSheet(QStringLiteral("color: #FFB3B7; background: #1E1215; border: 1px solid #4A2A30; "
+                                          "border-radius: 10px; padding: 9px 12px;"));
     m_error->hide();
     cl->addWidget(m_error);
 
@@ -448,11 +467,11 @@ void DrivesPage::refresh() {
         if (kept.isEmpty()) {
             for (const QString& target : m_state->targetPaths())
                 for (DriveCard* c : m_cards)
-                    if (QDir::cleanPath(c->volume().rootPath) == QDir::cleanPath(QDir::fromNativeSeparators(target)))
+                    if (QDir::cleanPath(c->volume().rootPath)
+                        == QDir::cleanPath(QDir::fromNativeSeparators(target)))
                         kept << c->volume().rootPath;
         }
-        if (kept.isEmpty() && !m_cards.isEmpty())
-            kept << m_cards.first()->volume().rootPath;
+        if (kept.isEmpty() && !m_cards.isEmpty()) kept << m_cards.first()->volume().rootPath;
         m_defaultPicked = true;
     }
     m_selected = QSet<QString>(kept.begin(), kept.end());
@@ -462,9 +481,7 @@ void DrivesPage::refresh() {
 void DrivesPage::updateAccessNote() {
     auto& s = Strings::instance();
     switch (SystemInfo::accessFix()) {
-    case SystemInfo::AccessFix::None:
-        m_accessNote->hide();
-        return;
+    case SystemInfo::AccessFix::None: m_accessNote->hide(); return;
     case SystemInfo::AccessFix::RestartAsAdmin:
         m_accessText->setText(s.t("admin.note"));
         m_accessBtn->setText(s.t("admin.restart"));
@@ -484,8 +501,10 @@ void DrivesPage::clearSelection() {
 }
 
 void DrivesPage::toggle(const QString& rootPath) {
-    if (m_selected.contains(rootPath)) m_selected.remove(rootPath);
-    else m_selected.insert(rootPath);
+    if (m_selected.contains(rootPath))
+        m_selected.remove(rootPath);
+    else
+        m_selected.insert(rootPath);
     updateSelection();
 }
 
@@ -516,7 +535,8 @@ void DrivesPage::updateActionBar() {
             names << v->shortName;
             total += v->total;
         }
-        m_selectedLabel->setText(names.join(QStringLiteral(", ")) + QStringLiteral(" · ") + formatSize(total));
+        m_selectedLabel->setText(names.join(QStringLiteral(", ")) + QStringLiteral(" · ")
+                                 + formatSize(total));
         m_scanBtn->setText(s.t("drives.scan_many", {{"count", QString::number(sel.size())}}));
         m_scanBtn->setEnabled(true);
     } else {
@@ -529,13 +549,11 @@ void DrivesPage::updateActionBar() {
 void DrivesPage::startSelected() {
     QStringList roots;
     for (const auto* v : selectedVolumes()) roots << v->rootPath;
-    if (!roots.isEmpty())
-        m_state->startScan(roots);
+    if (!roots.isEmpty()) m_state->startScan(roots);
 }
 
 void DrivesPage::chooseFolder() {
-    const QString dir = QFileDialog::getExistingDirectory(
-        this, Strings::instance().t("drives.folder"), m_state->targetPath());
-    if (!dir.isEmpty())
-        m_state->startScan(dir);
+    const QString dir = QFileDialog::getExistingDirectory(this, Strings::instance().t("drives.folder"),
+                                                          m_state->targetPath());
+    if (!dir.isEmpty()) m_state->startScan(dir);
 }

@@ -1,10 +1,10 @@
+#include "state/app_state.h"
+#include "widgets/main_window.h"
+#include "widgets/theme.h"
 #include <QApplication>
 #include <QIcon>
 #include <QTimer>
 #include <QTranslator>
-#include "state/app_state.h"
-#include "widgets/main_window.h"
-#include "widgets/theme.h"
 
 #ifdef Q_OS_MACOS
 // Qt titles the app menu's settings item "Preferences...", the name macOS
@@ -15,7 +15,7 @@ public:
     bool isEmpty() const override { return false; }
     QString translate(const char* context, const char* sourceText, const char*, int) const override {
         if (qstrcmp(sourceText, "Preferences...") == 0
-                && (qstrcmp(context, "MAC_APPLICATION_MENU") == 0 || qstrcmp(context, "QMenuBar") == 0))
+            && (qstrcmp(context, "MAC_APPLICATION_MENU") == 0 || qstrcmp(context, "QMenuBar") == 0))
             return QString::fromUtf8("Settings…");
         return {};
     }
@@ -44,8 +44,7 @@ int main(int argc, char* argv[]) {
         QStringList paths;
         for (qsizetype i = at + 1; i < args.size() && !args.at(i).startsWith(QLatin1String("--")); ++i)
             paths << args.at(i);
-        if (!paths.isEmpty())
-            QTimer::singleShot(0, &state, [&state, paths]() { state.startScan(paths); });
+        if (!paths.isEmpty()) QTimer::singleShot(0, &state, [&state, paths]() { state.startScan(paths); });
     }
 
     return app.exec();
