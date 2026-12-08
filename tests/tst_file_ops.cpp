@@ -1,7 +1,7 @@
 #include "platform/file_ops.h"
 #include "test_util.h"
 #include <QStorageInfo>
-#include <QtTest>
+#include <QTest>
 #include <cstring>
 #include <memory>
 

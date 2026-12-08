@@ -1,7 +1,7 @@
 #include "core/app_types.h"
 #include "core/file_types.h"
 #include "core/scan_tree.h"
-#include <QtTest>
+#include <QTest>
 #include <utility>
 
 class TestFileTypes : public QObject {

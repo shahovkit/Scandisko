@@ -1,7 +1,7 @@
 #include "i18n/strings.h"
 #include <QRegularExpression>
 #include <QSet>
-#include <QtTest>
+#include <QTest>
 
 using namespace Qt::StringLiterals;
 

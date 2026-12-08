@@ -1,7 +1,7 @@
 #include "core/app_types.h"
 #include "core/scan_tree.h"
 #include "test_util.h"
-#include <QtTest>
+#include <QTest>
 
 using namespace Qt::StringLiterals;
 

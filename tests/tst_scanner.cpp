@@ -3,7 +3,7 @@
 #include "scanner/scan_backend.h"
 #include "scanner/scan_engine.h"
 #include "test_util.h"
-#include <QtTest>
+#include <QTest>
 #include <cstdint>
 #include <filesystem>
 #include <memory>

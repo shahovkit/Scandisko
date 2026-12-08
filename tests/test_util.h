@@ -6,7 +6,7 @@
 #include <QFile>
 #include <QString>
 #include <QTemporaryDir>
-#include <QtTest>
+#include <QTest>
 
 namespace TestUtil {
 

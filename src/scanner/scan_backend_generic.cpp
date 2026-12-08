@@ -59,8 +59,10 @@ ScanStorageKind ScanBackend::storageKind(const QString& path) const {
     QString name = QFileInfo(device).fileName();
     if (name.isEmpty()) return ScanStorageKind::Unknown;
     const QString base = QStringLiteral("/sys/class/block/") + name;
-    for (const QString& candidate :
-         {base + QStringLiteral("/queue/rotational"), base + QStringLiteral("/../queue/rotational")}) {
+    // QStrings, not the QStringBuilder expressions `base + ...` would be.
+    const QString candidates[] = {base + QStringLiteral("/queue/rotational"),
+                                  base + QStringLiteral("/../queue/rotational")};
+    for (const QString& candidate : candidates) {
         QFile f(candidate);
         if (f.open(QIODevice::ReadOnly)) {
             const QByteArray value = f.readAll().trimmed();

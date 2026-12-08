@@ -117,7 +117,8 @@ QString volumeName(const QStorageInfo& vol) {
 
 QList<Volume> volumes() {
     QList<Volume> list;
-    for (const QStorageInfo& vol : QStorageInfo::mountedVolumes()) {
+    const QList<QStorageInfo> mounted = QStorageInfo::mountedVolumes();
+    for (const QStorageInfo& vol : mounted) {
         if (!vol.isValid() || !vol.isReady() || vol.bytesTotal() <= 0) continue;
         if (isVirtualVolume(vol)) continue;
         Volume v;

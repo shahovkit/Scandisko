@@ -7,7 +7,7 @@
 #include <QPointF>
 #include <QSet>
 #include <QString>
-#include <QtTest>
+#include <QTest>
 #include <cmath>
 
 using RingGeometry::Pi;

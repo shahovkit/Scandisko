@@ -3,7 +3,7 @@
 #include "state/app_state.h"
 #include "test_util.h"
 #include <QSignalSpy>
-#include <QtTest>
+#include <QTest>
 #include <memory>
 
 using TestUtil::child;

@@ -3,7 +3,7 @@
 #include "scanner/scan_backend.h"
 #include "scanner/tree_finalizer.h"
 #include "test_util.h"
-#include <QtTest>
+#include <QTest>
 #include <vector>
 
 using namespace Qt::StringLiterals;

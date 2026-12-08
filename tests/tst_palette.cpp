@@ -3,7 +3,7 @@
 #include "ui/style/palette.h"
 #include <QColor>
 #include <QSet>
-#include <QtTest>
+#include <QTest>
 
 class TestPalette : public QObject {
     Q_OBJECT
