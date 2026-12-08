@@ -70,7 +70,8 @@ MainWindow::MainWindow(AppState* state, QWidget* parent) : QMainWindow(parent), 
         for (QFrame* bar : {m_drivesPage->toolbar(), m_scanPage->toolbar(), m_resultsPage->toolbar()}) {
             bar->setFixedHeight(titleBar.height);
             bar->layout()->setContentsMargins(titleBar.leftInset + gap, 0, gap, 0);
-            for (QPushButton* b : bar->findChildren<QPushButton*>(Qt::FindDirectChildrenOnly)) {
+            const QList<QPushButton*> buttons = bar->findChildren<QPushButton*>(Qt::FindDirectChildrenOnly);
+            for (QPushButton* b : buttons) {
                 b->setProperty("compact", true);   // see the style sheet in theme.cpp
                 b->setFixedHeight(titleBar.height - 14);
             }
