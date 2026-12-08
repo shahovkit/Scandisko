@@ -30,6 +30,10 @@ function(scandisko_add_test name)
     target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     scandisko_set_strict_options(${name})
+    # QSKIP(message) is Qt's documented form, but the macro is variadic, and
+    # Clang's -Wpedantic calls an empty `...` a C++20 extension.
+    target_compile_options(${name} PRIVATE
+        $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-variadic-macro-arguments-omitted>)
     scandisko_quality_depends(${name})
     add_test(NAME ${name} COMMAND ${name})
     set_property(GLOBAL APPEND PROPERTY SCANDISKO_TEST_TARGETS ${name})

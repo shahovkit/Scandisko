@@ -9,6 +9,9 @@
 #            (Qt's linter, a Clang plugin): its warnings are errors too.
 #   macos    Apple Clang, warnings as errors, ctest.
 #
+# The Linux and macOS builds keep going after a failed file (ninja -k 0), so
+# one run lists every compile error.
+#
 # Qt comes from download.qt.io (tools/install_qt.py, qtbase only) and is
 # cached per platform. The linters are the versions pinned in
 # tools/requirements.txt.
@@ -88,11 +91,12 @@ jobs:
 
       - name: Install the build packages
         # OpenGL, EGL and xkbcommon for Qt Gui's CMake package and libraries;
-        # clazy pulls in the Clang it was built with.
+        # clazy pulls in the Clang it was built with; bsdtar (libarchive-tools)
+        # extracts Qt.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clazy libgl-dev libegl-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev
+            clazy libarchive-tools libgl-dev libegl-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev
 
       - name: Cache Qt
         uses: actions/cache@v6
@@ -102,14 +106,17 @@ jobs:
 
       - name: Install Qt
         id: qt
-        run: echo "QT_PREFIX=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")" >> "$GITHUB_ENV"
+        # A failing command inside echo's argument wouldn't fail the step.
+        run: |
+          prefix=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")
+          echo "QT_PREFIX=$prefix" >> "$GITHUB_ENV"
 
       - name: Build (GCC)
         run: |
           g++ --version | head -1
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_COMPILER=g++ -DCMAKE_PREFIX_PATH="$QT_PREFIX"
-          cmake --build build
+          cmake --build build -- -k 0
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
@@ -129,7 +136,7 @@ jobs:
           echo "clazy $(dpkg-query -W -f='${Version}' clazy) with $($CLANGXX --version | head -1)"
           cmake -G Ninja -S . -B build-clazy -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_COMPILER=clazy -DCMAKE_PREFIX_PATH="$QT_PREFIX"
-          cmake --build build-clazy
+          cmake --build build-clazy -- -k 0
 
   macos:
     name: macOS (Apple Clang)
@@ -151,13 +158,16 @@ jobs:
           key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
 
       - name: Install Qt
-        run: echo "QT_PREFIX=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")" >> "$GITHUB_ENV"
+        # A failing command inside echo's argument wouldn't fail the step.
+        run: |
+          prefix=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")
+          echo "QT_PREFIX=$prefix" >> "$GITHUB_ENV"
 
       - name: Build
         run: |
           clang++ --version | head -1
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
-          cmake --build build
+          cmake --build build -- -k 0
 
       - name: Test
         run: ctest --test-dir build --output-on-failure

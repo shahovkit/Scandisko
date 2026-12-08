@@ -13,8 +13,8 @@ CI uses it (.github/workflows/ci.yml); it works on a developer machine too.
 aqtinstall would do this, but its latest release (3.3.0) can't read the
 repository layout Qt uses since 6.11.
 
-Stdlib only. Extracting a .7z needs 7-Zip (7z, 7zz or 7za on PATH) or, on
-Windows and macOS, the bsdtar that ships with the system.
+Stdlib only. Extracting a .7z needs bsdtar (Windows and macOS ship it; on
+Linux it is in libarchive-tools) or, failing that, an older 7-Zip.
 """
 
 import argparse
@@ -91,18 +91,22 @@ def download(url: str, sha1: str) -> bytes:
 
 
 def extract_command(archive: Path, target: Path) -> list[str]:
+    # bsdtar first: recent 7-Zip (26.00 on Ubuntu 26.04) refuses Qt's chains of library symlinks
+    # (libQt6DBus.so -> libQt6DBus.so.6 -> ...) as "dangerous links".
+    bsdtar = shutil.which("bsdtar")
+    if not bsdtar and sys.platform == "win32":
+        # System32's bsdtar, not the GNU tar Git for Windows puts on PATH.
+        system_tar = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
+        bsdtar = str(system_tar) if system_tar.exists() else None
+    if not bsdtar and sys.platform == "darwin":
+        bsdtar = "/usr/bin/tar"
+    if bsdtar:
+        return [bsdtar, "-xf", str(archive), "-C", str(target)]
     for name in ("7z", "7zz", "7za"):
         exe = shutil.which(name)
         if exe:
             return [exe, "x", "-y", "-bd", f"-o{target}", str(archive)]
-    if sys.platform == "win32":
-        # System32's bsdtar, not the GNU tar Git for Windows puts on PATH.
-        bsdtar = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
-        if bsdtar.exists():
-            return [str(bsdtar), "-xf", str(archive), "-C", str(target)]
-    if sys.platform == "darwin":
-        return ["/usr/bin/tar", "-xf", str(archive), "-C", str(target)]
-    raise SystemExit("install_qt: no 7-Zip (7z, 7zz or 7za) on PATH to extract the archives")
+    raise SystemExit("install_qt: no bsdtar (Linux: package libarchive-tools) or 7-Zip to extract the archives")
 
 
 def main() -> int:
