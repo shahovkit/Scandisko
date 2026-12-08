@@ -7,6 +7,9 @@
 #include <QStringList>
 #include <QThread>
 
+struct ScanTarget;
+struct ScanCounters;
+
 class ScanEngine : public QThread {
     Q_OBJECT
 
@@ -31,6 +34,11 @@ protected:
     void run() override;
 
 private:
+    // Lists `target`'s folders into `tree`. False if the scan was cancelled.
+    bool listTarget(ScanTarget& target, ScanTree& tree, ScanCounters& counters);
+    // Sends the progress so far, at most every ProgressIntervalMs.
+    void reportProgress(ScanCounters& counters);
+
     QStringList m_targetPaths;
     QString m_jobId;
 #ifdef SCANDISKO_DEV_TOOLS

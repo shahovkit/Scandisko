@@ -9,6 +9,7 @@
 #include "ui/pages/drives_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/pages/scan_page.h"
+#include "ui/style/theme.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
@@ -119,7 +120,7 @@ MainWindow::MainWindow(AppState* state, QWidget* parent) : QMainWindow(parent), 
         QMessageBox::warning(this, Strings::instance().t("delete.error_title"), message);
     });
 
-    SystemInfo::useDarkTitleBar(reinterpret_cast<void*>(winId()));
+    SystemInfo::useDarkTitleBar(reinterpret_cast<void*>(winId()), Theme::Bar);
     WinWindow::removeTitleBar(this);
     showPageForState();
 }

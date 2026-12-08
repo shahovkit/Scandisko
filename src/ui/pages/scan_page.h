@@ -1,145 +1,21 @@
 #pragma once
 
 #include "audio/scan_music.h"
-#include "platform/frame_timer.h"
-#include "ui/chart/disco_ball_mirrors.h"
-#include <QColor>
-#include <QElapsedTimer>
-#include <QImage>
+#include "ui/chart/scan_dial.h"
+#include <QString>
 #include <QTimer>
-#include <QVector>
 #include <QWidget>
 
 class AppState;
-struct RayKey;
+class ProgressLine;
+class PulseDot;
 class QFrame;
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
-// Scanning dial with a rotating mirrored ball and progress ticks. Around the
-// ball, rays light up sunburst blocks in time with the scan music (at random
-// when there is no music).
-class ScanDial : public QWidget {
-    Q_OBJECT
-public:
-    explicit ScanDial(QWidget* parent = nullptr);
-    void setMusic(const ScanMusic* music) { m_music = music; }
-    void setProgress(double fraction);   // < 0: unknown
-    void setAnimating(bool on);
-    double animationSeconds() const;
-    QSize sizeHint() const override { return {500, 500}; }
-    QSize minimumSizeHint() const override { return {200, 200}; }
-    bool hasHeightForWidth() const override { return false; }
-
-signals:
-    // Each animation frame, for the page's other moving parts to keep step
-    // (one timer, so the window repaints once a frame).
-    void frame();
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-
-private:
-    // A ray drawn once at full strength into one image, its layers stacked:
-    // beam and glow, block, the block's whitening, rim. Drawn back with the
-    // ray's brightness as opacity (the whitening with its square, added), it
-    // looks the same as the ray drawn afresh, for a fraction of the cost.
-    struct RaySprite {
-        QImage image;                    // device pixels
-        QRect glow, fill, light, rim;    // its layers; rim empty if none
-        QPoint glowAt, blockAt;          // where they go, device pixels from the dial's own
-    };
-    // A sunburst block that lights up briefly, as if a ray from the ball hit it.
-    struct Flash {
-        int ring = 0;
-        double start = 0, sweep = 0;   // radians, 0 = 12 o'clock, clockwise
-        QColor color;
-        double born = 0, life = 0;     // animation seconds
-        double gain = 0;               // peak brightness, 0..1
-        double rise = 0.12;    // share of the life spent lighting up
-        RaySprite sprite;      // made when there is time; drawn afresh until then
-        QRect area;            // what it covers, beam to glow (dial pixels); empty until known
-    };
-    // One frame: new rays, then a repaint of only what moves.
-    void tick();
-    QRect flashArea(Flash& f, QPointF c, double s) const;
-    void spawnFlashes(double now);
-    void spawnAtRandom(double now);
-    void spawnToMusic(double now, double beats);
-    void playKey(const RayKey& key, double at);
-    // angle < 0: a free random spot; otherwise the spot, relighting any ray
-    // already there. rise: see Flash. clearPath: keep off every ray still
-    // showing, on any ring, so no beam crosses another.
-    bool addFlash(int ring, double born, double life, double gain, double carryOn, double angle = -1,
-                  double rise = 0.12, bool clearPath = false);
-    void paintFlashes(QPainter& p, QPointF c, double s, double now);
-    RaySprite makeRaySprite(const Flash& f, QPointF c, double s) const;
-    void drawRaySprite(QPainter& p, const RaySprite& sprite, double env) const;
-    // The images below are for this size, scale and pixel grid; drops them if not.
-    void checkCaches(QPainter& p);
-    // Draws a cached image 1:1 onto the device pixels.
-    void blit(QPainter& p, QPoint at, const QImage& image) const;
-
-    double m_progress = -1;
-    // What doesn't move is drawn once into images (device pixels): the page
-    // colour with the ticks, the ball's glow and body, and its rim.
-    QImage m_backdrop, m_ballBase, m_ballRim;
-    QPoint m_backdropAt, m_ballBaseAt, m_ballRimAt;
-    DiscoBallMirrors m_mirrors;   // the ball's mirrors, coloured pixel by pixel
-    QSize m_cacheSize;
-    qreal m_cacheDpr = 0;
-    QPointF m_gridOffset;   // where the dial falls between device pixels
-    QRect m_painted;        // round the rays drawn last frame, to clear next frame
-    QSize m_areaSize;       // the size the rays' areas are for
-    FrameTimer m_anim{16};
-    QElapsedTimer m_clock;
-    qint64 m_elapsed = 0;
-    QVector<Flash> m_flashes;
-    double m_nextFlash = 0;
-
-    const ScanMusic* m_music = nullptr;
-    // Playing the ray timeline (RayKeys).
-    int m_nextKey = 0;            // the next key to schedule
-    double m_scheduledUntil = 0;  // track seconds scheduled so far
-};
-
-// Thin progress line under the toolbar; slides when progress is unknown.
-class ProgressLine : public QWidget {
-    Q_OBJECT
-public:
-    explicit ProgressLine(QWidget* parent = nullptr);
-    void setProgress(double fraction);   // < 0: unknown
-    // Sliding: repainted on the dial's frames (ScanDial::frame).
-    void setAnimating(bool on);
-    bool animating() const { return m_animating; }
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-
-private:
-    double m_progress = -1;
-    bool m_animating = false;
-    QElapsedTimer m_clock;
-};
-
-// Pulsing dot beside "Scanning …".
-class PulseDot : public QWidget {
-    Q_OBJECT
-public:
-    explicit PulseDot(QWidget* parent = nullptr);
-    // Pulsing: repainted on the dial's frames (ScanDial::frame).
-    void setAnimating(bool on);
-    bool animating() const { return m_animating; }
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-
-private:
-    bool m_animating = false;
-    QElapsedTimer m_clock;
-};
-
+// The page shown while a scan runs: the dial where the results chart will
+// be, with the status, the current path and the counts over its foot.
 class ScanPage : public QWidget {
     Q_OBJECT
 
@@ -159,7 +35,10 @@ protected:
     void resizeEvent(QResizeEvent*) override;
 
 private:
-    QFrame* m_toolbar;
+    QFrame* buildToolbar();
+    // The readouts under the dial: status, path and stats.
+    QWidget* buildReadouts();
+    QFrame* buildStats();
     void updatePathText();
     void placeDial();
     // Plays the music while a scan runs, if it is switched on; the dial
@@ -167,15 +46,16 @@ private:
     void syncMusic();
 
     AppState* m_state;
+    QFrame* m_toolbar = nullptr;
     QTimer m_tick;
-    PulseDot* m_pulse;
-    QLabel* m_title;
-    QPushButton* m_cancelBtn;
-    ProgressLine* m_line;
-    ScanDial* m_dial;
-    QVBoxLayout* m_dialBox;   // the dial's margins: where the results chart will be
-    QLabel* m_scanStatus;
-    QLabel* m_path;
+    PulseDot* m_pulse = nullptr;
+    QLabel* m_title = nullptr;
+    QPushButton* m_cancelBtn = nullptr;
+    ProgressLine* m_line = nullptr;
+    ScanDial* m_dial = nullptr;
+    QVBoxLayout* m_dialBox = nullptr;   // the dial's margins: where the results chart will be
+    QLabel* m_scanStatus = nullptr;
+    QLabel* m_path = nullptr;
     QString m_fullPath;
     QLabel* m_statCaption[4] = {};
     QLabel* m_statValue[4] = {};

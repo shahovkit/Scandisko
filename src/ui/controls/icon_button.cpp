@@ -37,7 +37,7 @@ void IconButton::paintEvent(QPaintEvent*) {
         p.setBrush(Theme::HoverFill);
         p.drawRoundedRect(rect(), 7, 7);
     }
-    QColor c = !isEnabled() ? QColor(0x3E, 0x46, 0x57) : lit ? Theme::TextStrong : Theme::TextMuted;
+    QColor c = !isEnabled() ? Theme::IconDisabled : lit ? Theme::TextStrong : Theme::TextMuted;
     const double off = (m_side - m_iconSize) / 2.0;
     Icons::paint(p, m_icon, QRectF(off, off, m_iconSize, m_iconSize), c, 2.0);
 }

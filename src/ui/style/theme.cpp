@@ -5,6 +5,15 @@
 
 namespace Theme {
 
+QString barStyle(bool borderOnTop) {
+    return QStringLiteral("QFrame#bar { background: %1; border: 0; border-%2: 1px solid %3; }")
+        .arg(css(Bar), borderOnTop ? QStringLiteral("top") : QStringLiteral("bottom"), css(BarBorder));
+}
+
+QString textStyle(const QColor& color) {
+    return QStringLiteral("color: %1;").arg(css(color));
+}
+
 void apply() {
     QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 

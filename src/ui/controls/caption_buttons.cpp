@@ -10,14 +10,8 @@
 
 namespace {
 
-// Sizes and colors of Windows 11's caption buttons in dark mode.
+// Width of Windows 11's caption buttons (their colors: Theme::Caption*).
 constexpr int ButtonWidth = 46;
-const QColor HoverFill{255, 255, 255, 15};
-const QColor PressFill{255, 255, 255, 10};
-const QColor CloseHover{0xC4, 0x2B, 0x1C};
-const QColor ClosePress{0xC4, 0x2B, 0x1C, 230};
-const QColor GlyphInactive{0x5A, 0x63, 0x75};
-const QColor GlyphDisabled{0x3A, 0x44, 0x58};
 
 QFont glyphFont() {
     // The icon font of the title bar: Windows 11's, else Windows 10's.
@@ -102,15 +96,16 @@ void CaptionButton::paintEvent(QPaintEvent*) {
     const bool pressed = hot && isDown();
     if (hot)
         p.fillRect(rect(),
-                   m_kind == Close ? (pressed ? ClosePress : CloseHover) : (pressed ? PressFill : HoverFill));
+                   m_kind == Close ? (pressed ? Theme::CaptionClosePress : Theme::CaptionCloseHover)
+                                   : (pressed ? Theme::CaptionPress : Theme::CaptionHover));
 
     QColor glyph = Theme::Text;
     if (!isEnabled())
-        glyph = GlyphDisabled;
+        glyph = Theme::CaptionGlyphDisabled;
     else if (m_kind == Close && hot)
         glyph = Theme::TextStrong;
     else if (!hot && !window()->isActiveWindow())
-        glyph = GlyphInactive;
+        glyph = Theme::CaptionGlyphInactive;
 
     QChar code;
     switch (m_kind) {

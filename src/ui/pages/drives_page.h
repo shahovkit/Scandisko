@@ -1,56 +1,18 @@
 #pragma once
 
 #include "platform/system_info.h"
-#include <QAbstractButton>
+#include <QList>
 #include <QSet>
+#include <QString>
 #include <QWidget>
 
 class AppState;
+class DriveCard;
+class FolderButton;
 class QGridLayout;
 class QLabel;
 class QPushButton;
 class QFrame;
-
-// One volume: icon, name, usage ring, usage bar, free space.
-class DriveCard : public QAbstractButton {
-    Q_OBJECT
-public:
-    explicit DriveCard(const SystemInfo::Volume& volume, QWidget* parent = nullptr);
-    const SystemInfo::Volume& volume() const { return m_volume; }
-    void setSelected(bool on);
-    QSize sizeHint() const override { return {300, 114}; }
-    QSize minimumSizeHint() const override { return {220, 114}; }
-
-signals:
-    void activated();   // Enter: scan this drive alone
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-    void enterEvent(QEnterEvent*) override;
-    void leaveEvent(QEvent*) override;
-    void keyPressEvent(QKeyEvent*) override;
-
-private:
-    SystemInfo::Volume m_volume;
-    bool m_selected = false;
-    bool m_hover = false;
-};
-
-// "Scan a specific folder…" with a dashed outline.
-class FolderButton : public QAbstractButton {
-    Q_OBJECT
-public:
-    explicit FolderButton(QWidget* parent = nullptr);
-    QSize sizeHint() const override { return {300, 58}; }
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-    void enterEvent(QEnterEvent*) override;
-    void leaveEvent(QEvent*) override;
-
-private:
-    bool m_hover = false;
-};
 
 // Start page: pick a drive (or a folder) to scan.
 class DrivesPage : public QWidget {
@@ -77,7 +39,13 @@ signals:
     void accessFixRequested();   // the note's button: see SystemInfo::accessFix()
 
 private:
-    QFrame* m_toolbar;
+    QFrame* buildToolbar();
+    // The page's middle, which scrolls: title, drive cards, folder button and notes.
+    QWidget* buildContent();
+    // Protected-folders note: administrator rights (Windows), Full Disk Access (macOS).
+    QFrame* buildAccessNote();
+    // The bar along the foot: what is picked, and the scan button.
+    QFrame* buildActionBar();
     void toggle(const QString& rootPath);
     void updateSelection();
     QList<const SystemInfo::Volume*> selectedVolumes() const;
@@ -85,20 +53,21 @@ private:
     void chooseFolder();
     void updateActionBar();
 
-    AppState* m_state;
-    QLabel* m_eyebrow;
-    QLabel* m_title;
-    QWidget* m_gridHost;
-    QGridLayout* m_grid;
+    AppState* m_state = nullptr;
+    QFrame* m_toolbar = nullptr;
+    QLabel* m_eyebrow = nullptr;
+    QLabel* m_title = nullptr;
+    QWidget* m_gridHost = nullptr;
+    QGridLayout* m_grid = nullptr;
     QList<DriveCard*> m_cards;
-    FolderButton* m_folderBtn;
-    QFrame* m_accessNote;
-    QLabel* m_accessText;
-    QPushButton* m_accessBtn;
-    QLabel* m_error;
-    QLabel* m_readyLabel;
-    QLabel* m_selectedLabel;
-    QPushButton* m_scanBtn;
+    FolderButton* m_folderBtn = nullptr;
+    QFrame* m_accessNote = nullptr;
+    QLabel* m_accessText = nullptr;
+    QPushButton* m_accessBtn = nullptr;
+    QLabel* m_error = nullptr;
+    QLabel* m_readyLabel = nullptr;
+    QLabel* m_selectedLabel = nullptr;
+    QPushButton* m_scanBtn = nullptr;
     QSet<QString> m_selected;   // root paths of the picked drives
     bool m_defaultPicked = false; // the default drive is picked only once
 };

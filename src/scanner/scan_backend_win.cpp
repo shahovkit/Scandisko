@@ -267,50 +267,58 @@ qint64 openedAllocationSize(const QString& dirPrefix, const WCHAR* name, DWORD c
     return ok ? static_cast<qint64>(standard.AllocationSize.QuadPart) : 0;
 }
 
-// Adds the entries of one GetFileInformationByHandleEx buffer to `listing`.
-// `seen` is null when hard links aren't deduplicated (or the listing type has
-// no file IDs); otherwise a file whose ID was already counted is left out.
+// Whether `info` is a further hard link to a file already counted. `seen` is
+// null when hard links aren't deduplicated; only FILE_ID_EXTD_DIR_INFO
+// listings carry file IDs.
+template <typename Info>
+bool alreadyCounted([[maybe_unused]] const Info* info, [[maybe_unused]] SeenFileIds* seen) {
+    if constexpr (std::is_same_v<Info, FILE_ID_EXTD_DIR_INFO>) {
+        if (!seen || (info->FileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+        FileId id;
+        static_assert(sizeof(info->FileId) == sizeof(id.low) + sizeof(id.high));
+        std::memcpy(&id.low, info->FileId.Identifier, sizeof(id.low));
+        std::memcpy(&id.high, info->FileId.Identifier + sizeof(id.low), sizeof(id.high));
+        // A zero ID means the filesystem didn't supply one.
+        if (id.low == 0 && id.high == 0) return false;
+        return !seen->insert(id);
+    } else {
+        return false;
+    }
+}
+
+// Adds one entry to `listing`. `filePrefix` is openPath plus a backslash,
+// built the first time a file has to be opened.
+template <typename Info>
+void addEntry(const Info* info, ScanDirListing& listing, const QString& openPath, QString& filePrefix) {
+    const DWORD nameChars = info->FileNameLength / sizeof(WCHAR);
+    const qsizetype nameOffset = listing.names.size();
+    appendUtf8(listing.names, info->FileName, static_cast<int>(nameChars));
+    if (info->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+        listing.add(nameOffset, true, 0, 0);
+        return;
+    }
+    qint64 allocated = info->AllocationSize.QuadPart;
+    if (listingAllocationUnreliable(info)) {
+        if (filePrefix.isEmpty()) {
+            filePrefix = openPath;
+            if (!filePrefix.endsWith(QLatin1Char('\\'))) filePrefix += QLatin1Char('\\');
+        }
+        allocated = openedAllocationSize(filePrefix, info->FileName, nameChars);
+    }
+    listing.add(nameOffset, false, info->EndOfFile.QuadPart, allocated);
+}
+
+// Adds the entries of one GetFileInformationByHandleEx buffer to `listing`,
+// leaving out ".", "..", reparse points and hard links already counted.
 template <typename Info>
 void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& openPath, QString& filePrefix,
                 SeenFileIds* seen) {
     const BYTE* p = buffer;
     for (;;) {
         const auto* info = reinterpret_cast<const Info*>(p);
-        const DWORD attrs = info->FileAttributes;
-
-        if (!(attrs & FILE_ATTRIBUTE_REPARSE_POINT) && !isDotOrDotDot(info)) {
-            bool counted = true;
-            if constexpr (std::is_same_v<Info, FILE_ID_EXTD_DIR_INFO>) {
-                if (seen && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-                    FileId id;
-                    static_assert(sizeof(info->FileId) == sizeof(id.low) + sizeof(id.high));
-                    std::memcpy(&id.low, info->FileId.Identifier, sizeof(id.low));
-                    std::memcpy(&id.high, info->FileId.Identifier + sizeof(id.low), sizeof(id.high));
-                    // A zero ID means the filesystem didn't supply one.
-                    if (id.low != 0 || id.high != 0) counted = seen->insert(id);
-                }
-            }
-
-            if (counted) {
-                const DWORD nameChars = info->FileNameLength / sizeof(WCHAR);
-                const qsizetype nameOffset = listing.names.size();
-                appendUtf8(listing.names, info->FileName, static_cast<int>(nameChars));
-                if (attrs & FILE_ATTRIBUTE_DIRECTORY) {
-                    listing.add(nameOffset, true, 0, 0);
-                } else {
-                    qint64 allocated = info->AllocationSize.QuadPart;
-                    if (listingAllocationUnreliable(info)) {
-                        if (filePrefix.isEmpty()) {
-                            filePrefix = openPath;
-                            if (!filePrefix.endsWith(QLatin1Char('\\'))) filePrefix += QLatin1Char('\\');
-                        }
-                        allocated = openedAllocationSize(filePrefix, info->FileName, nameChars);
-                    }
-                    listing.add(nameOffset, false, info->EndOfFile.QuadPart, allocated);
-                }
-            }
-        }
-
+        if (!(info->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && !isDotOrDotDot(info)
+            && !alreadyCounted(info, seen))
+            addEntry(info, listing, openPath, filePrefix);
         if (info->NextEntryOffset == 0) break;
         p += info->NextEntryOffset;
     }

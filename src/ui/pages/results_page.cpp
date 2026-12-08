@@ -6,12 +6,17 @@
 #include "platform/system_info.h"
 #include "state/app_state.h"
 #include "ui/chart/legend_widget.h"
+#include "ui/chart/sunburst_layout.h"
 #include "ui/chart/sunburst_widget.h"
+#include "ui/controls/bar_frame.h"
+#include "ui/controls/breadcrumb_bar.h"
 #include "ui/controls/icon_button.h"
 #include "ui/controls/item_menu.h"
 #include "ui/controls/logo_mark.h"
+#include "ui/controls/status_line.h"
 #include "ui/layout_metrics.h"
 #include "ui/style/icons.h"
+#include "ui/style/palette.h"
 #include "ui/style/theme.h"
 #include <QButtonGroup>
 #include <QDir>
@@ -19,8 +24,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
-#include <QMouseEvent>
-#include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -34,178 +37,36 @@ QString duration(qint64 ms) {
     return QStringLiteral("%1h %2m").arg(sec / 3600).arg((sec / 60) % 60);
 }
 
-QFrame* makeBar(bool top) {
-    auto* bar = new QFrame;
-    bar->setObjectName(QStringLiteral("bar"));
-    bar->setStyleSheet(
-        QStringLiteral("QFrame#bar { background: #090C11; border: 0; border-%1: 1px solid #1A202B; }")
-            .arg(top ? QStringLiteral("top") : QStringLiteral("bottom")));
-    return bar;
-}
-
 } // namespace
-
-// --- BreadcrumbBar ---
-
-void ResultsPage::setDiscoTime(double seconds) {
-    m_chart->setDiscoTime(seconds);
-}
-
-BreadcrumbBar::BreadcrumbBar(QWidget* parent) : QWidget(parent) {
-    setMouseTracking(true);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    setFixedHeight(28);
-}
-
-void BreadcrumbBar::setCrumbs(const QStringList& names, const QVector<NodeIndex>& nodes) {
-    m_names = names;
-    m_nodes = nodes;
-    m_hover = -1;
-    update();
-}
-
-QVector<BreadcrumbBar::Item> BreadcrumbBar::layoutItems() const {
-    const QFont normal = Theme::font(13, QFont::Medium);
-    const QFont last = Theme::font(13, QFont::DemiBold);
-    const double chevron = 12, padX = 6;
-    const int n = static_cast<int>(m_names.size());
-
-    auto textW = [&](int i) {
-        return QFontMetricsF(i == n - 1 ? last : normal).horizontalAdvance(m_names[i]);
-    };
-
-    // Drop leading crumbs (after an ellipsis) until the rest fits.
-    int first = 0;
-    const double ellipsisW = QFontMetricsF(normal).horizontalAdvance(QStringLiteral("…")) + 2 * padX;
-    auto total = [&](int from) {
-        double w = from > 0 ? ellipsisW + chevron : 0;
-        for (int i = from; i < n; ++i) w += textW(i) + 2 * padX + (i > from ? chevron : 0);
-        return w;
-    };
-    while (first < n - 1 && total(first) > width()) ++first;
-
-    QVector<Item> items;
-    double x = 0;
-    if (first > 0) {
-        items.append({QStringLiteral("…"), m_nodes[first - 1], QRectF(x, 2, ellipsisW, 24), false, false});
-        x += ellipsisW;
-    }
-    for (int i = first; i < n; ++i) {
-        const bool chev = i > first || first > 0;
-        if (chev) x += chevron;
-        double w = textW(i) + 2 * padX;
-        QString text = m_names[i];
-        if (x + w > width()) {
-            w = std::max(0.0, width() - x);
-            text = QFontMetricsF(i == n - 1 ? last : normal)
-                       .elidedText(text, Qt::ElideMiddle, std::max(0.0, w - 2 * padX));
-        }
-        items.append({text, m_nodes[i], QRectF(x, 2, w, 24), i == n - 1, chev});
-        x += w;
-    }
-    return items;
-}
-
-void BreadcrumbBar::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const auto items = layoutItems();
-    for (int i = 0; i < items.size(); ++i) {
-        const Item& it = items[i];
-        if (it.chevronBefore)
-            Icons::paint(p, Icon::ChevronRight, QRectF(it.rect.left() - 12, 8, 12, 12),
-                         QColor(0x4A, 0x54, 0x68), 2.2);
-        const bool hover = i == m_hover && !it.isLast;
-        if (hover) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0x1A, 0x21, 0x30));
-            p.drawRoundedRect(it.rect, 6, 6);
-        }
-        p.setFont(Theme::font(13, it.isLast ? QFont::DemiBold : QFont::Medium));
-        p.setPen(it.isLast ? QColor(0xF1, 0xF4, 0xF9) : hover ? Theme::TextStrong : Theme::TextMuted);
-        p.drawText(it.rect, Qt::AlignCenter, it.text);
-    }
-}
-
-void BreadcrumbBar::mouseMoveEvent(QMouseEvent* e) {
-    const auto items = layoutItems();
-    int h = -1;
-    for (int i = 0; i < items.size(); ++i)
-        if (items[i].rect.contains(e->position()) && !items[i].isLast) h = i;
-    if (h != m_hover) {
-        m_hover = h;
-        setCursor(h >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        update();
-    }
-}
-
-void BreadcrumbBar::mousePressEvent(QMouseEvent* e) {
-    if (e->button() != Qt::LeftButton) return;
-    const auto items = layoutItems();
-    for (const auto& it : items) {
-        if (it.rect.contains(e->position()) && !it.isLast) {
-            emit crumbClicked(it.node);
-            return;
-        }
-    }
-    e->ignore();   // not on a link: to the toolbar, which drags the window
-}
-
-void BreadcrumbBar::leaveEvent(QEvent*) {
-    m_hover = -1;
-    update();
-}
-
-// --- StatusLine ---
-
-StatusLine::StatusLine(QWidget* parent) : QWidget(parent) {
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-}
-
-void StatusLine::set(const QColor& chip, const QString& name, const QString& info) {
-    m_chip = chip;
-    m_name = name;
-    m_info = info;
-    update();
-}
-
-void StatusLine::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const QRectF chip(0, (height() - 8) / 2.0, 8, 8);
-    p.setPen(Qt::NoPen);
-    p.setBrush(m_chip);
-    p.drawRoundedRect(chip, 2, 2);
-
-    double x = 18;
-    const double maxX = width();
-    QFont nameFont = Theme::font(12, QFont::Medium);
-    QFont infoFont = Theme::font(12);
-    const QFontMetricsF nm(nameFont), im(infoFont);
-    // With nothing after it (a full path) the name may take the whole line.
-    const double nameRoom = m_info.isEmpty() ? maxX - x : std::min(maxX - x, maxX * 0.6);
-    const QString name = nm.elidedText(m_name, Qt::ElideMiddle, std::max(0.0, nameRoom));
-    p.setFont(nameFont);
-    p.setPen(Theme::Text);
-    p.drawText(QRectF(x, 0, maxX - x, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
-    x += nm.horizontalAdvance(name) + 6;
-    if (x < maxX && !m_info.isEmpty()) {
-        p.setFont(infoFont);
-        p.setPen(Theme::TextMuted);
-        p.drawText(QRectF(x, 0, maxX - x, height()), Qt::AlignLeft | Qt::AlignVCenter,
-                   im.elidedText(m_info, Qt::ElideRight, maxX - x));
-    }
-}
-
-// --- ResultsPage ---
 
 ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
+    root->addWidget(m_toolbar = buildToolbar());
 
-    // Toolbar
-    auto* toolbar = m_toolbar = makeBar(false);
+    // Chart + key
+    auto* body = new QVBoxLayout;
+    body->setContentsMargins(ChartFrame::Left, ChartFrame::Top, ChartFrame::Right, ChartFrame::Bottom);
+    body->setSpacing(ChartFrame::LegendGap);
+    m_chart = new SunburstWidget;
+    body->addWidget(m_chart, 1);
+    m_legend = new LegendWidget;
+    body->addWidget(m_legend);
+    root->addLayout(body, 1);
+
+    root->addWidget(buildStatusBar());
+    m_menu = new ItemMenu(this);
+    connectSignals();
+    updateTexts();
+}
+
+void ResultsPage::setDiscoTime(double seconds) {
+    m_chart->setDiscoTime(seconds);
+}
+
+QFrame* ResultsPage::buildToolbar() {
+    QFrame* toolbar = makeBarFrame(false);
     toolbar->setFixedHeight(44);
     auto* tl = new QHBoxLayout(toolbar);
     tl->setContentsMargins(12, 0, 8, 0);
@@ -218,39 +79,14 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     m_homeBtn = new IconButton(Icon::Home, 30, 15);
     tl->addWidget(m_backBtn);
     tl->addWidget(m_homeBtn);
-    auto* sep = new QWidget;
-    sep->setFixedSize(1, 16);
-    sep->setStyleSheet(QStringLiteral("background: #2A3242;"));
     tl->addSpacing(6);
-    tl->addWidget(sep);
+    tl->addWidget(makeBarSeparator(16));
     tl->addSpacing(6);
     m_crumbs = new BreadcrumbBar;
     tl->addWidget(m_crumbs, 1);
 
-    auto* seg = new QFrame;
-    seg->setObjectName(QStringLiteral("seg"));
-    seg->setStyleSheet(
-        QStringLiteral("QFrame#seg { background: #10141D; border: 1px solid #222937; border-radius: 7px; }"
-                       "QPushButton { border: 0; background: transparent; color: #9AA4B5; padding: 0 10px;"
-                       "  min-height: 24px; max-height: 24px; border-radius: 5px; font-weight: 500; }"
-                       "QPushButton:hover { color: #FFFFFF; background: transparent; }"
-                       "QPushButton:checked { background: #232B3B; color: #FFFFFF; }"));
-    seg->setFixedHeight(30);
-    auto* sl = new QHBoxLayout(seg);
-    sl->setContentsMargins(2, 2, 2, 2);
-    sl->setSpacing(2);
-    m_sizeBtn = new QPushButton;
-    m_diskBtn = new QPushButton;
-    auto* group = new QButtonGroup(this);
-    for (QPushButton* b : {m_sizeBtn, m_diskBtn}) {
-        b->setCheckable(true);
-        b->setFont(Theme::font(12, QFont::Medium));
-        b->setCursor(Qt::PointingHandCursor);
-        group->addButton(b);
-        sl->addWidget(b);
-    }
     tl->addSpacing(4);
-    tl->addWidget(seg);
+    tl->addWidget(buildSizeSwitch());
     tl->addSpacing(4);
     m_rescanBtn = new IconButton(Icon::Rescan, 30, 15);
     m_settingsBtn = new IconButton(Icon::Settings, 30, 15);
@@ -268,20 +104,39 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     m_newScanBtn->setCursor(Qt::PointingHandCursor);
     tl->addSpacing(4);
     tl->addWidget(m_newScanBtn);
-    root->addWidget(toolbar);
+    return toolbar;
+}
 
-    // Chart + key
-    auto* body = new QVBoxLayout;
-    body->setContentsMargins(ChartFrame::Left, ChartFrame::Top, ChartFrame::Right, ChartFrame::Bottom);
-    body->setSpacing(ChartFrame::LegendGap);
-    m_chart = new SunburstWidget;
-    body->addWidget(m_chart, 1);
-    m_legend = new LegendWidget;
-    body->addWidget(m_legend);
-    root->addLayout(body, 1);
+QFrame* ResultsPage::buildSizeSwitch() {
+    auto* seg = new QFrame;
+    seg->setObjectName(QStringLiteral("seg"));
+    seg->setStyleSheet(
+        QStringLiteral("QFrame#seg { background: %1; border: 1px solid %2; border-radius: 7px; }"
+                       "QPushButton { border: 0; background: transparent; color: %3; padding: 0 10px;"
+                       "  min-height: 24px; max-height: 24px; border-radius: 5px; font-weight: 500; }"
+                       "QPushButton:hover { color: %4; background: transparent; }"
+                       "QPushButton:checked { background: %5; color: %4; }")
+            .arg(Theme::css(Theme::SegmentFill), Theme::css(Theme::SegmentBorder),
+                 Theme::css(Theme::TextMuted), Theme::css(Theme::TextStrong), Theme::css(Theme::SegmentOn)));
+    seg->setFixedHeight(30);
+    auto* sl = new QHBoxLayout(seg);
+    sl->setContentsMargins(2, 2, 2, 2);
+    sl->setSpacing(2);
+    m_sizeBtn = new QPushButton;
+    m_diskBtn = new QPushButton;
+    auto* group = new QButtonGroup(this);
+    for (QPushButton* b : {m_sizeBtn, m_diskBtn}) {
+        b->setCheckable(true);
+        b->setFont(Theme::font(12, QFont::Medium));
+        b->setCursor(Qt::PointingHandCursor);
+        group->addButton(b);
+        sl->addWidget(b);
+    }
+    return seg;
+}
 
-    // Status bar
-    auto* status = makeBar(true);
+QFrame* ResultsPage::buildStatusBar() {
+    QFrame* status = makeBarFrame(true);
     status->setFixedHeight(ChartFrame::StatusBar);
     auto* stl = new QHBoxLayout(status);
     stl->setContentsMargins(14, 0, 14, 0);
@@ -296,7 +151,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     warnIcon->setPixmap(Icons::make(Icon::ShieldAlert, Theme::Warn, 13, 2.0).pixmap(13, 13));
     m_skippedText = new QLabel;
     m_skippedText->setFont(Theme::font(12));
-    m_skippedText->setStyleSheet(QStringLiteral("color: #F5B868;"));
+    m_skippedText->setStyleSheet(Theme::textStyle(Theme::Warn));
     skl->addWidget(warnIcon);
     skl->addWidget(m_skippedText);
     stl->addWidget(m_skipped);
@@ -307,11 +162,10 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
         "QPushButton { min-height: 20px; max-height: 20px; padding: 0 9px; border-radius: 6px; }"));
     m_accessBtn->setCursor(Qt::PointingHandCursor);
     stl->addWidget(m_accessBtn);
-    root->addWidget(status);
+    return status;
+}
 
-    m_menu = new ItemMenu(this);
-
-    // Wiring
+void ResultsPage::connectSignals() {
     connect(m_backBtn, &QAbstractButton::clicked, m_state, &AppState::navigateBack);
     connect(m_homeBtn, &QAbstractButton::clicked, m_state, &AppState::navigateToRoot);
     connect(m_crumbs, &BreadcrumbBar::crumbClicked, this, [this](NodeIndex n) {
@@ -352,8 +206,6 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
         const NodeIndex n = m_menuNode;
         QMetaObject::invokeMethod(this, [this, n] { confirmAndDelete(n); }, Qt::QueuedConnection);
     });
-
-    updateTexts();
 }
 
 void ResultsPage::updateTexts() {
@@ -390,17 +242,7 @@ void ResultsPage::updateFromState() {
     m_backBtn->setEnabled(m_state->canNavigateBack());
     m_homeBtn->setEnabled(!atRoot);
 
-    QStringList names;
-    QVector<NodeIndex> nodes;
-    for (NodeIndex n = cur; n != NoNode; n = tree->parent(n)) {
-        QString name = tree->name(n);
-        if (n == tree->root())
-            name = tree->hasVirtualRoot() ? m_state->targetLabel()
-                                          : QDir::toNativeSeparators(m_state->targetPath());
-        names.prepend(name);
-        nodes.prepend(n);
-    }
-    m_crumbs->setCrumbs(names, nodes);
+    updateCrumbs();
 
     const bool logical = m_state->sizeMode() == SizeMode::Logical;
     m_sizeBtn->setChecked(logical);
@@ -418,6 +260,21 @@ void ResultsPage::updateFromState() {
     updateAccess();
 
     updateStatus();
+}
+
+void ResultsPage::updateCrumbs() {
+    const ScanTree* tree = m_state->tree();
+    QStringList names;
+    QVector<NodeIndex> nodes;
+    for (NodeIndex n = m_state->chartRoot(); n != NoNode; n = tree->parent(n)) {
+        QString name = tree->name(n);
+        if (n == tree->root())
+            name = tree->hasVirtualRoot() ? m_state->targetLabel()
+                                          : QDir::toNativeSeparators(m_state->targetPath());
+        names.prepend(name);
+        nodes.prepend(n);
+    }
+    m_crumbs->setCrumbs(names, nodes);
 }
 
 void ResultsPage::updateStatus() {
@@ -440,7 +297,7 @@ void ResultsPage::updateStatus() {
             info += QStringLiteral(" · ") + s.t("status.allow_fda");
         m_status->set(Theme::Warn, s.t("legend.inaccessible"), info);
     } else if (seg->kind == ScanNodeKind::FreeSpace) {
-        m_status->set(QColor(0x2A, 0x33, 0x44), s.t("legend.free"), QStringLiteral("· ") + onDisk);
+        m_status->set(keyColor(ColorKey::Free), s.t("legend.free"), QStringLiteral("· ") + onDisk);
     } else if (seg->isSmallGroup) {
         m_status->set(seg->color, seg->name,
                       QStringLiteral("· ") + sizes + QStringLiteral(" · ") + s.t("status.click_show"));

@@ -14,8 +14,8 @@ namespace {
 // Diagonal stripes for the swatches of the two special root entries.
 QBrush swatchStripes(ColorKey key) {
     const bool free = key == ColorKey::Free;
-    const QColor a = free ? QColor(0x13, 0x18, 0x22) : QColor(0xF5, 0xB8, 0x68);
-    const QColor b = free ? QColor(0x2A, 0x33, 0x44) : QColor(0xB9, 0x80, 0x2F);
+    const QColor a = free ? Theme::FreeStripeBase : Theme::Warn;
+    const QColor b = free ? Theme::FreeSwatchStripe : Theme::InaccessibleStripe;
     QImage img(16, 16, QImage::Format_ARGB32_Premultiplied);
     img.fill(a);
     QPainter p(&img);
@@ -95,7 +95,7 @@ void LegendWidget::paintEvent(QPaintEvent*) {
             else
                 p.setBrush(keyColor(key));
             p.drawRoundedRect(sw, 3, 3);
-            p.setPen(QColor(0xAE, 0xB7, 0xC6));
+            p.setPen(Theme::TextSecondary);
             p.drawText(QRectF(sw.right() + 6, y, itemWidth(key), 22), Qt::AlignLeft | Qt::AlignVCenter,
                        keyLabel(key));
             x += itemWidth(key) + 2;

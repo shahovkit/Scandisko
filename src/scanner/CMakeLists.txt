@@ -1,7 +1,9 @@
 # scanner: the scan engine and the filesystem backend of this platform.
 add_library(scandisko_scanner STATIC
+    listing_pool.cpp listing_pool.h
     scan_backend.h
     scan_engine.cpp scan_engine.h
+    tree_finalizer.cpp tree_finalizer.h
 )
 scandisko_layer(scandisko_scanner)
 target_link_libraries(scandisko_scanner PUBLIC scandisko_core Qt6::Core)

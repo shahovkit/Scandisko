@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -46,7 +47,8 @@ AccessFix accessFix();
 // Open System Settings at Privacy & Security > Full Disk Access (macOS only).
 void openFullDiskAccessSettings();
 
-// Dark window title bar on Windows 10/11; no-op elsewhere.
-void useDarkTitleBar(void* nativeWindowHandle);
+// Dark window title bar on Windows 10/11, filled with `caption` on Windows 11;
+// no-op elsewhere.
+void useDarkTitleBar(void* nativeWindowHandle, const QColor& caption);
 
 } // namespace SystemInfo

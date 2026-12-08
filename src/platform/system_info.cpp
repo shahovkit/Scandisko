@@ -212,7 +212,7 @@ void openFullDiskAccessSettings() {
 #endif
 }
 
-void useDarkTitleBar(void* nativeWindowHandle) {
+void useDarkTitleBar(void* nativeWindowHandle, const QColor& caption) {
 #ifdef Q_OS_WIN
     const BOOL dark = TRUE;
     // DWMWA_USE_IMMERSIVE_DARK_MODE: 20 on Windows 11 / 10 20H1+, 19 before that.
@@ -220,10 +220,11 @@ void useDarkTitleBar(void* nativeWindowHandle) {
     if (FAILED(DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark))))
         DwmSetWindowAttribute(hwnd, 19, &dark, sizeof(dark));
     // Title bar fill to match the toolbar (Windows 11 only; ignored elsewhere).
-    const COLORREF caption = RGB(0x09, 0x0C, 0x11);
-    DwmSetWindowAttribute(hwnd, 35 /* DWMWA_CAPTION_COLOR */, &caption, sizeof(caption));
+    const COLORREF fill = RGB(caption.red(), caption.green(), caption.blue());
+    DwmSetWindowAttribute(hwnd, 35 /* DWMWA_CAPTION_COLOR */, &fill, sizeof(fill));
 #else
     Q_UNUSED(nativeWindowHandle);
+    Q_UNUSED(caption);
 #endif
 }
 

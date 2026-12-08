@@ -11,9 +11,6 @@
 #   performance-no-int-to-ptr: Win32 and Qt hand window handles and message
 #     data over as integers (WId, LPARAM); turning them back into pointers is
 #     the API, not a choice.
-#
-# Functions still over the size and complexity limits are listed in
-# tools/tidy-baseline.txt; that list may only shrink.
 Checks: >
   -*,
   bugprone-*,

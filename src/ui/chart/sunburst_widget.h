@@ -3,33 +3,18 @@
 #include "core/app_types.h"
 #include "core/file_types.h"
 #include "core/scan_tree.h"
+#include "ui/chart/sunburst_layout.h"
+#include "ui/chart/sunburst_painting.h"
 #include <QImage>
-#include <QPainterPath>
 #include <QPixmap>
 #include <QSet>
 #include <QVector>
 #include <QWidget>
 
-struct ArcSegment {
-    double startAngle = 0;    // radians, 0 = 12 o'clock, clockwise
-    double sweepAngle = 0;
-    int depth = 0;            // 0 = the center disc (current folder)
-    QString name;
-    NodeIndex nodeIndex = NoNode;
-    ScanNodeKind kind = ScanNodeKind::File;
-    qint64 size = 0;          // on disk
-    qint64 logicalSize = 0;   // real size
-    ColorKey key = ColorKey::Other;
-    QColor color;             // base color (before the sheen)
-    bool isSmallGroup = false;
-    NodeIndex smallGroupParent = NoNode;
-    int parentSeg = -1;
-    bool canOpen = false;     // a folder with contents
-};
-
 // Sunburst of the current folder: four rings around a center disc, colored by
 // kind (folders) and file type, as in the design. Clicking a folder opens it,
-// the center goes up, right-click asks for the item menu.
+// the center goes up, right-click asks for the item menu. SunburstLayout
+// places the segments; this draws them and handles the pointer.
 class SunburstWidget : public QWidget {
     Q_OBJECT
 
@@ -44,9 +29,9 @@ public:
     void setDiscoTime(double seconds);
 
     const ArcSegment* hoveredSegment() const;
-    const ArcSegment* segment(int index) const;
-    QVector<ColorKey> legendKeys() const { return m_legendKeys; }
-    qint64 value(const ArcSegment& seg) const;
+    const ArcSegment* segment(int index) const { return m_layout.segment(index); }
+    QVector<ColorKey> legendKeys() const { return m_layout.legendKeys(); }
+    qint64 value(const ArcSegment& seg) const { return m_layout.value(seg); }
 
     // Keep a segment lit while its context menu is open; -1 releases it.
     void setMenuSegment(int index);
@@ -72,28 +57,21 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    void buildSegments();
-    void addChildren(NodeIndex idx, int parentSeg, int depth, double a0, double sweep, qint64 referenceSize);
     int hitTest(const QPointF& pos) const;
     void setHovered(int index);
 
     double scale() const;
     QPointF chartCenter() const;
-    QPainterPath segmentPath(const ArcSegment& seg, QPointF c, double s) const;
-    void paintSegment(QPainter& p, const ArcSegment& seg, QPointF c, double s, bool lit) const;
-    // A block's name, drawn once into an image; null if it has none or it doesn't fit.
-    struct Label {
-        QImage image;   // device pixels
-        QPoint at;      // where it goes, device pixels
-    };
-    Label makeLabel(const ArcSegment& seg, QPointF c, double s, qreal dpr) const;
-    // Draws a cached image 1:1 onto the device pixels.
-    void blit(QPainter& p, QPoint at, const QImage& image, qreal dpr) const;
-    void paintTicks(QPainter& p, QPointF c, double s) const;
-    // The center disc's backdrop (with the faint ball), and its text over it.
-    void paintCenterDisc(QPainter& p, QPointF c, double s) const;
+    // Redraws the images below when they are out of date.
+    void updateCache(QPointF c, double s, qreal dpr);
+    void updateCenterDisc(QPointF c, double s, qreal dpr);
+    // The hovered item, its parents and its contents at full strength, the rest faded.
+    void paintHovered(QPainter& p, int hovered, QPointF c, double s, qreal dpr) const;
     void paintCenterText(QPainter& p, QPointF c, double s) const;
-    bool isRelated(int index, int hovered) const;
+    // The center's three lines: what it shows, its size, and a note under it.
+    void centerTexts(QString& label, QString& big, QString& sub) const;
+    // Free space under the root, or under each drive of a multi-drive scan; -1 if none.
+    qint64 freeBytes() const;
 
     ScanTree* m_tree = nullptr;
     NodeIndex m_rootIdx = NoNode;
@@ -105,17 +83,16 @@ private:
     bool m_showLabels = false;
     double m_discoTime = 0;
 
-    QVector<ArcSegment> m_segments;
-    QVector<ColorKey> m_legendKeys;
+    SunburstLayout m_layout;
     int m_hoveredIndex = -1;
     int m_menuIndex = -1;
 
     // Kept as images, so hovering only redraws the lit blocks: all segments
     // at full strength with their names, each name on its own (indexed like
-    // m_segments; empty with names off), and the center disc's backdrop.
+    // the segments; empty with names off), and the center disc's backdrop.
     QPixmap m_cache;
     bool m_cacheValid = false;
-    QVector<Label> m_labels;
+    QVector<SunburstPainting::Label> m_labels;
     QImage m_centerDisc;
     QPoint m_centerDiscAt;
 };

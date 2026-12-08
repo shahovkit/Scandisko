@@ -2,16 +2,12 @@
 
 #include "core/scan_tree.h"
 #include "platform/system_info.h"
-#include <QColor>
-#include <QRectF>
-#include <QSize>
-#include <QString>
-#include <QStringList>
-#include <QVector>
 #include <QWidget>
 
 class AppState;
+class BreadcrumbBar;
 class LegendWidget;
+class StatusLine;
 class SunburstWidget;
 class IconButton;
 class ItemMenu;
@@ -19,55 +15,8 @@ class QFrame;
 class QLabel;
 class QPushButton;
 
-// Clickable path of the current folder; drops leading parts when narrow.
-class BreadcrumbBar : public QWidget {
-    Q_OBJECT
-public:
-    explicit BreadcrumbBar(QWidget* parent = nullptr);
-    void setCrumbs(const QStringList& names, const QVector<NodeIndex>& nodes);
-    QSize sizeHint() const override { return {200, 28}; }
-    QSize minimumSizeHint() const override { return {40, 28}; }
-
-signals:
-    void crumbClicked(NodeIndex node);
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-    void mouseMoveEvent(QMouseEvent*) override;
-    void mousePressEvent(QMouseEvent*) override;
-    void leaveEvent(QEvent*) override;
-
-private:
-    struct Item {
-        QString text;
-        NodeIndex node;
-        QRectF rect;
-        bool isLast;
-        bool chevronBefore;
-    };
-    QVector<Item> layoutItems() const;
-
-    QStringList m_names;
-    QVector<NodeIndex> m_nodes;
-    int m_hover = -1;
-};
-
-// Status bar line: color chip, bright name, muted details; elided to fit.
-class StatusLine : public QWidget {
-    Q_OBJECT
-public:
-    explicit StatusLine(QWidget* parent = nullptr);
-    void set(const QColor& chip, const QString& name, const QString& info);
-    QSize minimumSizeHint() const override { return {40, 20}; }
-
-protected:
-    void paintEvent(QPaintEvent*) override;
-
-private:
-    QColor m_chip;
-    QString m_name, m_info;
-};
-
+// The scan results: the sunburst of the current folder with its legend, a
+// toolbar to move about and switch the size mode, and a status bar.
 class ResultsPage : public QWidget {
     Q_OBJECT
 
@@ -89,28 +38,34 @@ signals:
     void accessFixRequested();   // the status bar's button: see SystemInfo::accessFix()
 
 private:
-    QFrame* m_toolbar;
+    QFrame* buildToolbar();
+    // The Size / On disk switch.
+    QFrame* buildSizeSwitch();
+    QFrame* buildStatusBar();
+    void connectSignals();
     void updateTexts();
+    void updateCrumbs();
     void updateStatus();
     void showItemMenu(int segmentIndex, const QPoint& globalPos);
     void confirmAndDelete(NodeIndex idx);
 
-    AppState* m_state;
-    IconButton* m_backBtn;
-    IconButton* m_homeBtn;
-    BreadcrumbBar* m_crumbs;
-    QPushButton* m_sizeBtn;
-    QPushButton* m_diskBtn;
-    IconButton* m_rescanBtn;
-    IconButton* m_settingsBtn;
-    QPushButton* m_newScanBtn;
-    SunburstWidget* m_chart;
-    LegendWidget* m_legend;
-    StatusLine* m_status;
-    QWidget* m_skipped;
-    QLabel* m_skippedText;
-    QPushButton* m_accessBtn;
+    AppState* m_state = nullptr;
+    QFrame* m_toolbar = nullptr;
+    IconButton* m_backBtn = nullptr;
+    IconButton* m_homeBtn = nullptr;
+    BreadcrumbBar* m_crumbs = nullptr;
+    QPushButton* m_sizeBtn = nullptr;
+    QPushButton* m_diskBtn = nullptr;
+    IconButton* m_rescanBtn = nullptr;
+    IconButton* m_settingsBtn = nullptr;
+    QPushButton* m_newScanBtn = nullptr;
+    SunburstWidget* m_chart = nullptr;
+    LegendWidget* m_legend = nullptr;
+    StatusLine* m_status = nullptr;
+    QWidget* m_skipped = nullptr;
+    QLabel* m_skippedText = nullptr;
+    QPushButton* m_accessBtn = nullptr;
     SystemInfo::AccessFix m_accessFix = SystemInfo::AccessFix::None;
-    ItemMenu* m_menu;
+    ItemMenu* m_menu = nullptr;
     NodeIndex m_menuNode = NoNode;
 };

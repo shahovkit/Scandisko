@@ -9,18 +9,13 @@
 #include <QVBoxLayout>
 
 namespace {
-const QColor MenuBg(0x14, 0x19, 0x23);
-const QColor MenuBorder(0x2A, 0x32, 0x42);
-const QColor MenuDivider(0x22, 0x29, 0x37);
-const QColor RowHover(0x1F, 0x26, 0x35);
-const QColor DangerHover(0x2A, 0x1A, 0x1F);
 
 QWidget* divider() {
     auto* line = new QWidget;
     line->setFixedHeight(1);
     line->setAutoFillBackground(true);
     QPalette pal = line->palette();
-    pal.setColor(QPalette::Window, MenuDivider);
+    pal.setColor(QPalette::Window, Theme::MenuDivider);
     line->setPalette(pal);
     return line;
 }
@@ -41,10 +36,10 @@ ItemMenu::ItemMenu(QWidget* parent)
     hl->setSpacing(1);
     m_name = new QLabel;
     m_name->setFont(Theme::font(13, QFont::DemiBold));
-    m_name->setStyleSheet(QStringLiteral("color: #E6EAF2;"));
+    m_name->setStyleSheet(Theme::textStyle(Theme::Text));
     m_sizes = new QLabel;
     m_sizes->setFont(Theme::font(12));
-    m_sizes->setStyleSheet(QStringLiteral("color: #9AA4B5;"));
+    m_sizes->setStyleSheet(Theme::textStyle(Theme::TextMuted));
     hl->addWidget(m_name);
     hl->addWidget(m_sizes);
     layout->addWidget(header);
@@ -121,8 +116,8 @@ void ItemMenu::setDeleteVisible(bool visible) {
 void ItemMenu::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(MenuBorder, 1));
-    p.setBrush(MenuBg);
+    p.setPen(QPen(Theme::MenuBorder, 1));
+    p.setBrush(Theme::MenuBg);
     p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
 }
 
@@ -163,7 +158,7 @@ void MenuRow::paintEvent(QPaintEvent*) {
     p.setRenderHint(QPainter::Antialiasing);
     if (m_hover) {
         p.setPen(Qt::NoPen);
-        p.setBrush(m_danger ? DangerHover : RowHover);
+        p.setBrush(m_danger ? Theme::MenuDangerHover : Theme::MenuRowHover);
         p.drawRoundedRect(rect(), 6, 6);
     }
     const QColor fg = m_danger ? Theme::Danger : Theme::Text;
