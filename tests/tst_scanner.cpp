@@ -1,9 +1,13 @@
 #include "core/app_types.h"
 #include "core/scan_tree.h"
+#include "scanner/scan_backend.h"
 #include "scanner/scan_engine.h"
 #include "test_util.h"
 #include <QtTest>
+#include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <system_error>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -21,6 +25,10 @@ private slots:
     void folderScanPathsAreAbsolute();
     void scanSeveralFolders();
     void missingFolderIsInaccessible();
+    void hardLinksCountOnce();
+    void largeFolder();
+    void diskSpace();
+    void nothingToScan();
     void cancel();
 
 private:
@@ -168,6 +176,69 @@ void TestScanner::missingFolderIsInaccessible() {
     QCOMPARE(tree->nodeCount(), 1u);
     QVERIFY(!tree->accessible(tree->root()));
     QCOMPARE(tree->size(tree->root()), 0);
+}
+
+void TestScanner::hardLinksCountOnce() {
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QDir d(dir.path());
+    TestUtil::writeFile(d, QStringLiteral("file.bin"), 5000);
+    QVERIFY(d.mkpath(QStringLiteral("sub")));
+    std::error_code error;
+    for (const char* link : {"link1.bin", "sub/link2.bin"}) {
+        std::filesystem::create_hard_link(d.filePath(QStringLiteral("file.bin")).toStdWString(),
+                                          d.filePath(QString::fromLatin1(link)).toStdWString(), error);
+        if (error)
+            QSKIP(
+                qPrintable(QStringLiteral("no hard links here: ") + QString::fromStdString(error.message())));
+    }
+    const auto tree = scan({dir.path()});
+    QVERIFY(tree);
+    // Three names, one file: whichever name is listed first counts it.
+    QCOMPARE(tree->logicalSize(tree->root()), 5000);
+    QCOMPARE(tree->nodeCount(), 1u + 1u + 1u);   // the root, sub and one file
+#else
+    QSKIP("this platform's backend counts every hard link");
+#endif
+}
+
+void TestScanner::largeFolder() {
+    // More entries than the backend's prefetch threshold (16,000; macOS reads
+    // such folders' inode records ahead on every worker), and more files than
+    // the hard-link set's first table holds (Windows).
+    constexpr int Files = 16500;
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QDir big(QDir(dir.path()).filePath(QStringLiteral("big")));
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("big")));
+    for (int i = 0; i < Files; ++i) {
+        QFile f(big.filePath(QStringLiteral("f%1").arg(i)));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QCOMPARE(f.write("x", 1), 1);
+    }
+    const auto tree = scan({dir.path()});
+    QVERIFY(tree);
+    const NodeIndex bigNode = child(*tree, tree->root(), QStringLiteral("big"));
+    QVERIFY(bigNode != NoNode);
+    QCOMPARE(tree->childCount(bigNode), static_cast<uint32_t>(Files));
+    QCOMPARE(tree->logicalSize(bigNode), Files);
+}
+
+void TestScanner::diskSpace() {
+    ScanBackend backend;
+    const ScanDiskSpace space = backend.queryDiskSpace(m_dir.path());
+    QVERIFY(space.valid);
+    QVERIFY(space.total > 0);
+    QVERIFY(space.free >= 0 && space.free <= space.total);
+    QVERIFY(!backend.isDriveRoot(m_dir.path()));
+}
+
+void TestScanner::nothingToScan() {
+    QString error;
+    const auto tree = scan({}, &error);
+    QVERIFY(!tree);
+    QCOMPARE(error, QStringLiteral("Nothing to scan"));
 }
 
 void TestScanner::cancel() {

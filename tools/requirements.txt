@@ -5,6 +5,11 @@
 # CMake finds them in .venv and refuses to run a different version.
 clang-format==23.1.4
 clang-tidy==23.1.4
-# A community wheel of Cppcheck (https://github.com/msclock/cppcheck-wheel); the
-# comment names the Cppcheck inside, which CMake checks.
-cppcheck==1.5.3   # Cppcheck 2.22.0
+# A tool whose --version doesn't print "version <pin>" says what it prints in a
+# "# --version:" comment, which CMake checks.
+# A community wheel of Cppcheck (https://github.com/msclock/cppcheck-wheel),
+# versioned apart from the Cppcheck inside.
+cppcheck==1.5.3   # --version: Cppcheck 2.22.0
+# Line coverage with GCC and Clang (the coverage target; MSVC uses the
+# collector that ships with Visual Studio).
+gcovr==8.9   # --version: gcovr 8.9

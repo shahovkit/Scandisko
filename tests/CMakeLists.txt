@@ -32,6 +32,7 @@ function(scandisko_add_test name)
     scandisko_set_strict_options(${name})
     scandisko_quality_depends(${name})
     add_test(NAME ${name} COMMAND ${name})
+    set_property(GLOBAL APPEND PROPERTY SCANDISKO_TEST_TARGETS ${name})
     # A system dialog (e.g. from a delete) would wait forever; fail instead.
     set_tests_properties(${name} PROPERTIES TIMEOUT 120)
     if(WIN32)
@@ -44,7 +45,14 @@ endfunction()
 scandisko_add_test(tst_scan_tree scandisko_core)
 scandisko_add_test(tst_file_types scandisko_core)
 scandisko_add_test(tst_palette scandisko_ui)
+scandisko_add_test(tst_sunburst_layout scandisko_ui)
 scandisko_add_test(tst_strings scandisko_i18n)
 scandisko_add_test(tst_scanner scandisko_scanner)
+scandisko_add_test(tst_tree_finalizer scandisko_scanner)
 scandisko_add_test(tst_app_state scandisko_state)
 scandisko_add_test(tst_file_ops scandisko_platform)
+
+# Line coverage per layer against its floor (cmake/Coverage.cmake,
+# tools/check_coverage.py), once the app and every test are built.
+get_property(_tests GLOBAL PROPERTY SCANDISKO_TEST_TARGETS)
+scandisko_add_coverage_target(Scandisko ${_tests})

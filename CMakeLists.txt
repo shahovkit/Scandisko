@@ -47,6 +47,8 @@ message(STATUS "Scandisko: Qt ${Qt6_VERSION} (required >= ${SCANDISKO_QT_MIN_VER
 # The layer rules (which folder may include which), checked before any of
 # the code compiles; scandisko_layer() below hooks every target to it.
 include(StructureCheck)
+# SCANDISKO_COVERAGE: the instrumented build's flags, set before any target.
+include(Coverage)
 
 # One static library per layer, lowest first; each links only the layers it
 # may use (see tools/check_structure.py for the rules). src/app builds the
@@ -67,3 +69,6 @@ if(SCANDISKO_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+# Everything in one target: cmake --build <dir> --target check.
+include(Check)

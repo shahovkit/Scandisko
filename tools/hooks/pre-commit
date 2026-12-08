@@ -1,0 +1,84 @@
+#!/bin/sh
+# Scandisko's pre-commit hook: the two checks that take seconds.
+#
+#   format     the staged .cpp/.h/.mm files are in the .clang-format style
+#              (the pinned clang-format, as the format-check target runs it)
+#   structure  tools/check_structure.py (layers, cycles, layout, sizes,
+#              colors, i18n, resources, markers)
+#
+# Both run on the staged snapshot, not the working tree, so what is checked is
+# what gets committed. Install once per clone:
+#
+#   git config core.hooksPath tools/hooks
+#
+# The full set (tidy, cppcheck, tests, coverage) is `cmake --build <dir> --target check`.
+# `git commit --no-verify` skips this hook.
+
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+fail() {
+    echo "pre-commit: $*" >&2
+    exit 1
+}
+
+# The pinned clang-format (tools/requirements.txt), from the project's .venv first.
+pin=$(sed -n 's/^clang-format==\([^ #]*\).*/\1/p' tools/requirements.txt)
+[ -n "$pin" ] || fail "tools/requirements.txt pins no clang-format"
+clang_format=""
+for candidate in .venv/Scripts/clang-format.exe .venv/bin/clang-format "$(command -v clang-format 2>/dev/null)"; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+    if "$candidate" --version 2>/dev/null | grep -Eq "version $pin([^0-9.]|\$)"; then
+        clang_format=$candidate
+        break
+    fi
+done
+case "$clang_format" in
+    "" | /*) ;;
+    *) clang_format="$root/$clang_format" ;;   # it runs from the snapshot below
+esac
+[ -n "$clang_format" ] || fail "clang-format $pin not found. Install the pinned tools:
+  python -m venv .venv && .venv/Scripts/pip install -r tools/requirements.txt
+  (.venv/bin/pip on macOS and Linux)"
+
+python=""
+for candidate in .venv/Scripts/python.exe .venv/bin/python python3 python; do
+    if "$candidate" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null; then
+        python=$candidate
+        break
+    fi
+done
+[ -n "$python" ] || fail "Python 3.9 or later not found"
+
+# The staged snapshot.
+snapshot=$(mktemp -d) || fail "cannot create a temporary folder"
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/" || fail "cannot export the staged files"
+
+status=0
+
+# Format: the staged sources under src/ and tests/, as format-check covers them.
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- \
+    'src/*.cpp' 'src/*.h' 'src/*.mm' 'tests/*.cpp' 'tests/*.h')
+unformatted=""
+for file in $staged; do
+    if ! (cd "$snapshot" && "$clang_format" --dry-run --Werror "$file") >/dev/null 2>&1; then
+        unformatted="$unformatted $file"
+    fi
+done
+if [ -n "$unformatted" ]; then
+    echo "pre-commit: not formatted (clang-format $pin):" >&2
+    for file in $unformatted; do echo "  $file" >&2; done
+    echo "  fix: $clang_format -i$unformatted   (or the format target), then git add them" >&2
+    status=1
+fi
+
+# Structure: the staged copy of the script on the staged tree.
+if ! "$python" "$snapshot/tools/check_structure.py" --source-dir "$snapshot" >&2; then
+    echo "pre-commit: the structure rules failed on the staged files (tools/check_structure.py)" >&2
+    status=1
+fi
+
+exit $status

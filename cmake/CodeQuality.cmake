@@ -14,14 +14,14 @@ file(STRINGS ${SCANDISKO_REQUIREMENTS} _requirements)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SCANDISKO_REQUIREMENTS})
 
 # The version `name==<version>` pins, and the text its --version output must
-# contain. Cppcheck's wheel has its own version; its line says which Cppcheck
-# it holds (`cppcheck==1.5.3   # Cppcheck 2.22.0`).
+# contain: `version <pin>`, or what the line's `# --version:` comment says
+# (Cppcheck's wheel has its own version: `cppcheck==1.5.3   # --version: Cppcheck 2.22.0`).
 function(_scandisko_pinned name out_pin out_expect)
     foreach(line IN LISTS _requirements)
         if(line MATCHES "^${name}==([^ #]+)")
             set(pin ${CMAKE_MATCH_1})
             set(expect "version ${pin}")
-            if(line MATCHES "# *(Cppcheck [0-9.]+)")
+            if(line MATCHES "# *--version: *([^#]*[^# ])")
                 set(expect "${CMAKE_MATCH_1}")
             endif()
         endif()
