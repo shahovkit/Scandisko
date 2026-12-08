@@ -18,47 +18,87 @@ Backends are selected per platform at configure time:
 
 ## Requirements
 
-Common to both platforms:
-
-- **CMake** ≥ 3.16
-- **Qt 6** with the **Widgets** module — **≥ 6.11 and < 7.0** (any Qt 6.11+ patch
-  or minor release; the Qt 7 series is not supported)
-- A **C++17** compiler
+- **CMake** ≥ 3.22 (3.16 builds the app alone, without the tests)
+- **Qt 6** with the **Widgets** module — **≥ 6.11 and < 7.0**. The tests also need
+  **Qt Test**; Qt's installers include it, a Qt built with `-no-feature-testlib` doesn't
+- A **C++17** compiler: MSVC 2022, Apple Clang, GCC or Clang
 - **Python** ≥ 3.9 (standard library only): every build first runs
   `tools/check_structure.py`, which checks the layer rules
-- **Ninja** *or* the platform's native build tool (Make / MSBuild)
+- **Ninja** (Visual Studio's command prompt has it) or the platform's native build tool
 
 > These versions are enforced in `CMakeLists.txt` and checked at configure time —
 > CMake aborts with a clear message if Qt is out of range or CMake is too old.
 > The Qt range lives in the `SCANDISKO_QT_MIN_VERSION` / `SCANDISKO_QT_MAX_VERSION`
 > variables, so edit those if you need to widen it.
 
-### macOS
+Qt can come from the [Qt Online Installer](https://www.qt.io/download-open-source),
+Homebrew (`brew install qt`), or `tools/install_qt.py`, which downloads just the parts
+Scandisko needs (qtbase) from download.qt.io, checks their SHA-1 and prints the
+`CMAKE_PREFIX_PATH` to use:
 
-- Xcode Command Line Tools — `xcode-select --install`
-- Qt 6, easiest via Homebrew:
-  ```bash
-  brew install qt cmake
-  ```
-  This installs Qt under `/opt/homebrew/opt/qt` and provides `macdeployqt`.
+```bash
+python tools/install_qt.py --version 6.11.1 --out ~/Qt
+```
 
-### Windows
+The code-quality tools (clang-format, clang-tidy, Cppcheck, gcovr) are pinned in
+`tools/requirements.txt` and only needed for the checks, not to build the app. See
+[Checks](#tests-and-checks).
 
-- **Visual Studio 2019/2022** with the *Desktop development with C++* workload
-  (provides the MSVC compiler), or the standalone Build Tools.
-- **Qt 6** for MSVC, via the [Qt Online Installer](https://www.qt.io/download-open-source)
-  (e.g. `C:\Qt\6.11.0\msvc2022_64`). `windeployqt.exe` ships with it.
-- CMake (bundled with Visual Studio, or install separately).
+---
+
+## Build — Windows
+
+Needs Visual Studio 2022 or its Build Tools with the *Desktop development with C++*
+workload, and Qt for MSVC (`msvc2022_64`).
+
+`tools/build.ps1` does everything: it finds Visual Studio, sets up its x64 environment,
+configures with Ninja and builds. It expects Qt under `C:\Qt\6.11.1`; point it elsewhere
+with `-QtRoot` or the `SCANDISKO_QT_ROOT` environment variable (the folder holding
+`msvc2022_64`).
+
+```powershell
+tools\build.ps1                      # Release build       → build-msvc\Scandisko.exe
+tools\build.ps1 -Deploy              # ...and copy the Qt DLLs next to it (windeployqt)
+tools\build.ps1 -Check               # Release build, then every check
+tools\build.ps1 -Variant static      # one exe, no DLLs    → build-static\Scandisko.exe
+tools\build.ps1 -Variant dev         # with the developer tools → build-dev
+tools\build.ps1 -Target format       # build one target (here: reformat the sources)
+tools\build.ps1 -Clean               # delete the build folder first
+```
+
+| Variant | Folder | Qt | What for |
+|---|---|---|---|
+| `release` (default) | `build-msvc` | `msvc2022_64` | Everyday build and the checks |
+| `static` | `build-static` | `msvc2022_64_static` | A single `Scandisko.exe` to share: static Qt and runtime |
+| `dev` | `build-dev` | `msvc2022_64` | `SCANDISKO_DEV_TOOLS=ON` (see `docs/ARCHITECTURE.md`) |
+| `coverage` | `build-cov` | `msvc2022_64` | Instrumented build for the coverage floors |
+
+The static variant needs a Qt built with `-static -static-runtime`; Qt's installer doesn't
+ship one. That Qt has no Qt Test, so the static build runs only the structure and
+dev-tools checks.
+
+By hand, from a *x64 Native Tools Command Prompt for VS 2022*:
+
+```bat
+cmake -G Ninja -S . -B build-msvc -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/msvc2022_64
+cmake --build build-msvc
+C:\Qt\6.11.1\msvc2022_64\bin\windeployqt6.exe --release --no-translations build-msvc\Scandisko.exe
+```
+
+The result is **`build-msvc\Scandisko.exe`** (a GUI app, so no console window appears).
+`windeployqt6` copies the Qt DLLs and plugins next to it, so the folder runs on a machine
+without Qt.
 
 ---
 
 ## Build — macOS
 
-From the project root:
+Needs the Xcode Command Line Tools (`xcode-select --install`) and Qt, e.g.
+`brew install qt cmake ninja` (Qt lands in `/opt/homebrew/opt/qt`, with `macdeployqt`).
 
 ```bash
 # 1. Configure (point CMake at Homebrew's Qt)
-cmake -S . -B build-mac -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt
+cmake -G Ninja -S . -B build-mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt
 
 # 2a. Build just the app bundle (links against your local Qt)
 cmake --build build-mac --target Scandisko
@@ -75,7 +115,6 @@ The result is **`build-mac/Scandisko.app`**.
   warning. The app then runs on any Apple-Silicon Mac without Qt installed.
 - The signature is **ad-hoc** (local use). Distributing to other machines
   cleanly through Gatekeeper requires a Developer ID certificate + notarization.
-- An app icon is picked up automatically if `resources/Disco.icns` exists.
 
 > **Do not run the `deploy` target twice concurrently** — two `macdeployqt`
 > passes on the same bundle corrupt its code signature.
@@ -105,40 +144,99 @@ with every build, so after rebuilding, remove Scandisko from the list with
 
 ---
 
-## Build — Windows
+## Build — Linux
 
-Use a **Developer Command Prompt / PowerShell for VS** (so MSVC is on `PATH`),
-or pass the Qt path explicitly. Adjust the Qt path to your installed version.
+Needs GCC or Clang, CMake, Ninja, and Qt's build dependencies (on Ubuntu:
+`libgl-dev libegl-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev`). Qt from
+`tools/install_qt.py` lands in `<out>/6.11.1/gcc_64`.
 
-```powershell
-# 1. Configure (point CMake at your Qt MSVC kit)
-cmake -S . -B build-win -DCMAKE_PREFIX_PATH="C:\Qt\6.11.0\msvc2022_64"
-
-# 2. Build (Release)
-cmake --build build-win --config Release
+```bash
+cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.1/gcc_64
+cmake --build build
+./build/Scandisko
 ```
 
-The result is **`build-win\Release\Scandisko.exe`** (built as a GUI app, so no
-console window appears).
+The Linux backend is the generic one: it works, but has no hard-link or mount-boundary
+handling and plays no scan music (see `docs/ARCHITECTURE.md`, Known issues).
 
-### Bundling Qt DLLs for distribution
+---
 
-Running the `.exe` outside the Qt environment needs the Qt runtime DLLs beside
-it. Use `windeployqt`:
+## Tests and checks
 
-```powershell
-C:\Qt\6.11.0\msvc2022_64\bin\windeployqt.exe build-win\Release\Scandisko.exe
+### Tests
+
+The tests are Qt Test programs in `tests/`, registered with ctest. Any build with Qt Test
+builds them (turn them off with `-DSCANDISKO_BUILD_TESTS=OFF`):
+
+```bash
+cmake --build build-msvc
+ctest --test-dir build-msvc --output-on-failure
 ```
 
-This copies the required Qt DLLs and plugins next to the executable so it can be
-zipped and run on a machine without Qt installed.
+Without a display (CI, SSH), set `QT_QPA_PLATFORM=offscreen`. ctest also runs
+`check_structure` (the layer and layout rules) and `dev_tools_absent` (no developer tools
+in a normal build).
+
+### Every check at once
+
+```bash
+cmake --build build-msvc --target check      # or on Windows: tools\build.ps1 -Check
+```
+
+It builds the app and the tests, then runs, failing on the first problem:
+
+| Step | Target | What it checks |
+|---|---|---|
+| Format | `format-check` | Every source is in the `.clang-format` style (`--target format` fixes it) |
+| Structure | `check-structure` | Layers, include cycles, layout, file sizes, colors, i18n keys, resources, `TODO` markers |
+| clang-tidy | `tidy` | `.clang-tidy`'s checks on every compiled source; any finding fails |
+| Cppcheck | `cppcheck` | Functions the app never calls |
+| Tests | — | ctest |
+| Coverage | `coverage` | Line coverage per layer against its floor (`tools/check_coverage.py`) |
+
+Each step is a target of its own as well. The coverage step configures an instrumented
+build in `<build>/coverage` and runs the tests there (MSVC: Visual Studio's
+`Microsoft.CodeCoverage.Console`; GCC and Clang: gcovr). The floors are `core/` and
+`i18n/` 95%, the sunburst layout 90%, `state/`, `scanner/` and `platform/file_ops` 80%;
+they may only go up.
+
+CI (`.github/workflows/ci.yml`) runs on every push: Windows runs `tools/build.ps1 -Check`,
+Linux builds with GCC and then with clazy, macOS builds; all three run the tests.
+
+### The pinned tools
+
+clang-format, clang-tidy, Cppcheck and gcovr are pinned to one version each in
+`tools/requirements.txt` and installed from pip into a `.venv` at the repository root:
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r tools/requirements.txt    # Windows
+.venv/bin/pip install -r tools/requirements.txt        # macOS, Linux
+```
+
+Then reconfigure. CMake looks in `.venv` first and refuses another version: the targets
+of a missing or wrong tool fail with a message saying so. Nothing else from LLVM needs
+installing.
+
+### The pre-commit hook
+
+Install once per clone:
+
+```bash
+git config core.hooksPath tools/hooks
+```
+
+Before each commit, `tools/hooks/pre-commit` checks the staged files (not the working
+tree) with the pinned clang-format and `tools/check_structure.py`. It takes a second or
+two; the slower checks are left to `check` and CI.
 
 ---
 
 ## Project layout
 
 Each folder under `src/` is a static library (a layer), and may only use the
-layers below it; `tools/check_structure.py` enforces this on every build.
+layers below it; `tools/check_structure.py` enforces this on every build. The rules,
+and where new code goes, are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```
 src/
@@ -155,13 +253,18 @@ src/
   core/                    Scan tree, file types, formatSize       → QtCore only
 resources/                 App icons, scan music and its ray timeline
 tests/                     Qt Test suite (ctest)
-tools/                     Structure check, clang-tidy runner, pinned tool versions
+tools/                     build.ps1, the structure, dev-tools and coverage checks,
+                           the clang-tidy runner, install_qt.py, the pre-commit hook,
+                           pinned tool versions (requirements.txt)
+cmake/                     Compiler warnings, the check targets, coverage
+docs/ARCHITECTURE.md       Layer rules, where new code goes, how-tos, known issues
+.github/workflows/ci.yml   CI: Windows, macOS and Linux on every push
 CMakeLists.txt             Project setup; each src/<layer>/CMakeLists.txt builds its library
 ```
 
 ## Notes
 
-- Build directories (`build/`, `build-mac/`, `build-win/`, …) are git-ignored;
-  build out-of-source as shown above.
+- Build directories (`build/`, `build-*/`) are git-ignored; build out-of-source as
+  shown above.
 - If CMake can't find Qt, double-check `CMAKE_PREFIX_PATH` points at the Qt
   kit directory that contains `lib/cmake/Qt6`.
