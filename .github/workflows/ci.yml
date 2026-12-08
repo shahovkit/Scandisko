@@ -1,0 +1,163 @@
+# Builds and checks Scandisko on every push, on Windows, Linux and macOS.
+#
+#   windows  MSVC, warnings as errors. tools/build.ps1 -Check: the Release
+#            build, then the `check` target: format-check, the structure
+#            rules, clang-tidy, Cppcheck, the tests (ctest) and the coverage
+#            floors (an instrumented build of its own). The same command a
+#            developer runs.
+#   linux    GCC, warnings as errors, ctest. Then a second build with clazy
+#            (Qt's linter, a Clang plugin): its warnings are errors too.
+#   macos    Apple Clang, warnings as errors, ctest.
+#
+# Qt comes from download.qt.io (tools/install_qt.py, qtbase only) and is
+# cached per platform. The linters are the versions pinned in
+# tools/requirements.txt.
+
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: 6.11.1
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  windows:
+    name: Windows (MSVC, all checks)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+
+      - name: Install the pinned tools
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python -m pip install --disable-pip-version-check -r tools/requirements.txt
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
+
+      - name: Install Qt
+        run: python tools/install_qt.py --version $env:QT_VERSION --out "$env:RUNNER_TEMP/Qt"
+
+      - name: Build and check
+        run: tools/build.ps1 -Check
+        env:
+          SCANDISKO_QT_ROOT: ${{ runner.temp }}/Qt/${{ env.QT_VERSION }}
+
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-windows
+          path: build-msvc/coverage/coverage.xml
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux (GCC; clazy)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # The tests open widgets; there is no display.
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the build packages
+        # OpenGL, EGL and xkbcommon for Qt Gui's CMake package and libraries;
+        # clazy pulls in the Clang it was built with.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clazy libgl-dev libegl-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
+
+      - name: Install Qt
+        id: qt
+        run: echo "QT_PREFIX=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")" >> "$GITHUB_ENV"
+
+      - name: Build (GCC)
+        run: |
+          g++ --version | head -1
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=g++ -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: clazy
+        # Also when the GCC build or a test failed: its findings are separate.
+        if: ${{ !cancelled() && steps.qt.outcome == 'success' }}
+        # The clazy wrapper runs the Clang that clazy was built with, with the
+        # clazy plugin loaded; -Werror (cmake/CompilerWarnings.cmake) makes
+        # each clazy warning an error. Locally:
+        #   CLAZY_CHECKS=level1 CLANGXX=clang++-<its version> cmake -DCMAKE_CXX_COMPILER=clazy ...
+        env:
+          CLAZY_CHECKS: level1
+        run: |
+          llvm=$(dpkg-query -W -f='${Depends}' clazy | grep -o 'libclang-cpp[0-9]*' | head -1 | grep -o '[0-9]*$')
+          export CLANGXX=clang++-$llvm
+          echo "clazy $(dpkg-query -W -f='${Version}' clazy) with $($CLANGXX --version | head -1)"
+          cmake -G Ninja -S . -B build-clazy -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=clazy -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build-clazy
+
+  macos:
+    name: macOS (Apple Clang)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
+
+      - name: Install Qt
+        run: echo "QT_PREFIX=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          clang++ --version | head -1
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
