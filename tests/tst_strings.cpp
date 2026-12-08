@@ -1,0 +1,94 @@
+#include <QRegularExpression>
+#include <QSet>
+#include <QtTest>
+#include "i18n/strings.h"
+
+class TestStrings : public QObject {
+    Q_OBJECT
+
+private slots:
+    void cleanup() { Strings::instance().setLanguage(QStringLiteral("en")); }
+
+    void languages();
+    void sameKeysInEveryLanguage();
+    void noEmptyTranslations();
+    void samePlaceholdersInEveryLanguage();
+    void translate();
+    void unknownKeyReturnsKey();
+    void unknownLanguageFallsBackToEnglish();
+};
+
+static QSet<QString> keySet(const QString& lang) {
+    const QStringList keys = Strings::instance().keys(lang);
+    return QSet<QString>(keys.begin(), keys.end());
+}
+
+static QSet<QString> placeholders(const QString& text) {
+    static const QRegularExpression rx(QStringLiteral("\\{(\\w+)\\}"));
+    QSet<QString> names;
+    for (const auto& m : rx.globalMatch(text))
+        names.insert(m.captured(1));
+    return names;
+}
+
+void TestStrings::languages() {
+    QCOMPARE(Strings::instance().languages(), (QStringList{"en", "ru"}));
+}
+
+void TestStrings::sameKeysInEveryLanguage() {
+    const QSet<QString> en = keySet(QStringLiteral("en"));
+    QVERIFY(en.size() > 50);
+    for (const QString& lang : Strings::instance().languages()) {
+        const QSet<QString> other = keySet(lang);
+        QVERIFY2((en - other).isEmpty(),
+                 qPrintable(lang + " is missing: " + QStringList((en - other).values()).join(", ")));
+        QVERIFY2((other - en).isEmpty(),
+                 qPrintable("en is missing (from " + lang + "): "
+                            + QStringList((other - en).values()).join(", ")));
+    }
+}
+
+void TestStrings::noEmptyTranslations() {
+    Strings& s = Strings::instance();
+    for (const QString& lang : s.languages()) {
+        s.setLanguage(lang);
+        for (const QString& key : s.keys(lang))
+            QVERIFY2(!s.t(key).isEmpty(), qPrintable(lang + ": " + key));
+    }
+}
+
+void TestStrings::samePlaceholdersInEveryLanguage() {
+    Strings& s = Strings::instance();
+    for (const QString& key : s.keys(QStringLiteral("en"))) {
+        s.setLanguage(QStringLiteral("en"));
+        const QSet<QString> en = placeholders(s.t(key));
+        for (const QString& lang : s.languages()) {
+            s.setLanguage(lang);
+            QVERIFY2(placeholders(s.t(key)) == en, qPrintable(lang + ": " + key));
+        }
+    }
+}
+
+void TestStrings::translate() {
+    Strings& s = Strings::instance();
+    QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QStringLiteral("Scan"));
+    QCOMPARE(s.t(QStringLiteral("drives.free_of"), {{"free", "1 GB"}, {"total", "2 GB"}}),
+             QStringLiteral("1 GB free of 2 GB"));
+    s.setLanguage(QStringLiteral("ru"));
+    QCOMPARE(s.language(), QStringLiteral("ru"));
+    QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QString::fromUtf8("Сканировать"));
+    QCOMPARE(s.t(QStringLiteral("drives.count"), {{"count", "3"}}), QString::fromUtf8("Дисков: 3"));
+}
+
+void TestStrings::unknownKeyReturnsKey() {
+    QCOMPARE(Strings::instance().t(QStringLiteral("no.such.key")), QStringLiteral("no.such.key"));
+}
+
+void TestStrings::unknownLanguageFallsBackToEnglish() {
+    Strings& s = Strings::instance();
+    s.setLanguage(QStringLiteral("xx"));
+    QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QStringLiteral("Scan"));
+}
+
+QTEST_GUILESS_MAIN(TestStrings)
+#include "tst_strings.moc"

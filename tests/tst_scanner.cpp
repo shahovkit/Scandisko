@@ -1,0 +1,171 @@
+#include <QtTest>
+#include <memory>
+#include "scanner/scan_engine.h"
+#include "test_util.h"
+
+using TestUtil::child;
+using TestUtil::childNames;
+
+class TestScanner : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void scanFolder();
+    void folderSizesRollUp();
+    void folderScanPathsAreAbsolute();
+    void scanSeveralFolders();
+    void missingFolderIsInaccessible();
+    void cancel();
+
+private:
+    // Runs a scan to the end on this thread's behalf; null on error.
+    std::unique_ptr<ScanTree> scan(const QStringList& paths, QString* error = nullptr);
+
+    QTemporaryDir m_dir;
+    QTemporaryDir m_dir2;
+};
+
+void TestScanner::initTestCase() {
+    QVERIFY(m_dir.isValid());
+    QVERIFY(m_dir2.isValid());
+    TestUtil::makeSampleTree(QDir(m_dir.path()));
+    TestUtil::writeFile(QDir(m_dir2.path()), QStringLiteral("only.txt"), 123);
+}
+
+std::unique_ptr<ScanTree> TestScanner::scan(const QStringList& paths, QString* error) {
+    std::unique_ptr<ScanTree> tree;
+    QString err;
+    ScanEngine engine(paths, QStringLiteral("job"));
+    connect(&engine, &ScanEngine::scanCompleted, this,
+            [&tree](ScanTree* t) { tree.reset(t); }, Qt::DirectConnection);
+    connect(&engine, &ScanEngine::scanError, this,
+            [&err](const QString& m) { err = m; }, Qt::DirectConnection);
+    engine.start();
+    if (!engine.wait(30000))
+        qWarning("scan did not finish");
+    if (error) *error = err;
+    return tree;
+}
+
+void TestScanner::scanFolder() {
+    const auto tree = scan({m_dir.path()});
+    QVERIFY(tree);
+    const ScanTree& t = *tree;
+    const NodeIndex root = t.root();
+
+    // A folder is no drive root: no free-space or inaccessible entries.
+    QCOMPARE(t.nodeCount(), 8u);
+    QVERIFY(!t.hasVirtualRoot());
+    QCOMPARE(t.name(root), QFileInfo(m_dir.path()).fileName());
+    QCOMPARE(t.kind(root), ScanNodeKind::Directory);
+
+    QStringList top = childNames(t, root);
+    top.sort();
+    QCOMPARE(top, (QStringList{"a.bin", "docs", "empty"}));
+
+    const NodeIndex a = child(t, root, QStringLiteral("a.bin"));
+    const NodeIndex docs = child(t, root, QStringLiteral("docs"));
+    const NodeIndex empty = child(t, root, QStringLiteral("empty"));
+    QVERIFY(a != NoNode && docs != NoNode && empty != NoNode);
+    QCOMPARE(t.kind(a), ScanNodeKind::File);
+    QCOMPARE(t.kind(docs), ScanNodeKind::Directory);
+    QCOMPARE(t.kind(empty), ScanNodeKind::Directory);
+    QCOMPARE(t.childCount(empty), 0u);
+    QVERIFY(t.accessible(docs));
+
+    QStringList inDocs = childNames(t, docs);
+    inDocs.sort();
+    QCOMPARE(inDocs, (QStringList{"big.dat", "deep", "readme.txt"}));
+    const NodeIndex deep = child(t, docs, QStringLiteral("deep"));
+    QCOMPARE(childNames(t, deep), QStringList{"inner.txt"});
+
+    // Logical sizes are the bytes written.
+    QCOMPARE(t.logicalSize(a), 1000);
+    QCOMPARE(t.logicalSize(child(t, docs, QStringLiteral("readme.txt"))), 300);
+    QCOMPARE(t.logicalSize(child(t, docs, QStringLiteral("big.dat"))), 5000);
+    QCOMPARE(t.logicalSize(child(t, deep, QStringLiteral("inner.txt"))), 50);
+    QCOMPARE(t.logicalSize(deep), 50);
+    QCOMPARE(t.logicalSize(docs), 5350);
+    QCOMPARE(t.logicalSize(empty), 0);
+    QCOMPARE(t.logicalSize(root), 6350);
+}
+
+void TestScanner::folderSizesRollUp() {
+    const auto tree = scan({m_dir.path()});
+    QVERIFY(tree);
+    const ScanTree& t = *tree;
+    // Space on disk depends on the file system (tiny files can live inside
+    // the MFT on NTFS and take none), but folders always hold their sum.
+    for (NodeIndex n = 0; n < t.nodeCount(); ++n) {
+        QVERIFY(t.size(n) >= 0);
+        if (t.kind(n) != ScanNodeKind::Directory) continue;
+        qint64 sum = 0, logical = 0;
+        for (NodeIndex c = t.firstChild(n); c != NoNode; c = t.nextSibling(c)) {
+            sum += t.size(c);
+            logical += t.logicalSize(c);
+        }
+        QCOMPARE(t.size(n), sum);
+        QCOMPARE(t.logicalSize(n), logical);
+    }
+    const NodeIndex big = child(t, child(t, t.root(), QStringLiteral("docs")), QStringLiteral("big.dat"));
+    QVERIFY(t.size(big) >= 5000);   // too big to be stored inside the MFT
+}
+
+void TestScanner::folderScanPathsAreAbsolute() {
+    const auto tree = scan({m_dir.path()});
+    QVERIFY(tree);
+    const ScanTree& t = *tree;
+    const NodeIndex docs = child(t, t.root(), QStringLiteral("docs"));
+    const QString expected = QDir::toNativeSeparators(QDir(m_dir.path()).filePath(QStringLiteral("docs")));
+    // Known bug: the root of a folder scan holds only the folder's name, so
+    // paths (Copy path, Show in Explorer, Delete) come out relative.
+    QEXPECT_FAIL("", "folder scan root is named after the folder, not its full path", Continue);
+    QCOMPARE(t.path(docs), expected);
+    QCOMPARE(t.path(docs), QFileInfo(m_dir.path()).fileName() + QDir::separator() + "docs");
+}
+
+void TestScanner::scanSeveralFolders() {
+    const auto tree = scan({m_dir.path(), m_dir2.path()});
+    QVERIFY(tree);
+    const ScanTree& t = *tree;
+    QVERIFY(t.hasVirtualRoot());
+    QCOMPARE(t.childCount(t.root()), 2u);
+
+    const NodeIndex first = t.firstChild(t.root());
+    const NodeIndex second = t.nextSibling(first);
+    QCOMPARE(t.name(first), QFileInfo(m_dir.path()).fileName());
+    QCOMPARE(t.name(second), QFileInfo(m_dir2.path()).fileName());
+    QVERIFY(t.isScanRoot(first));
+    QVERIFY(t.isScanRoot(second));
+    QCOMPARE(t.logicalSize(first), 6350);
+    QCOMPARE(t.logicalSize(second), 123);
+    QCOMPARE(t.logicalSize(t.root()), 6350 + 123);
+    QCOMPARE(t.size(t.root()), t.size(first) + t.size(second));
+    QCOMPARE(t.nodeCount(), 1u + 8u + 2u);
+}
+
+void TestScanner::missingFolderIsInaccessible() {
+    const QString missing = QDir(m_dir.path()).filePath(QStringLiteral("does-not-exist"));
+    QString error;
+    const auto tree = scan({missing}, &error);
+    QVERIFY(tree);
+    QVERIFY(error.isEmpty());
+    QCOMPARE(tree->nodeCount(), 1u);
+    QVERIFY(!tree->accessible(tree->root()));
+    QCOMPARE(tree->size(tree->root()), 0);
+}
+
+void TestScanner::cancel() {
+    bool completed = false;
+    ScanEngine engine({m_dir.path()}, QStringLiteral("job"));
+    connect(&engine, &ScanEngine::scanCompleted, this,
+            [&completed](ScanTree* t) { completed = true; delete t; }, Qt::DirectConnection);
+    engine.cancel();
+    engine.start();
+    QVERIFY(engine.wait(30000));
+    QVERIFY(!completed);
+}
+
+QTEST_GUILESS_MAIN(TestScanner)
+#include "tst_scanner.moc"

@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
+# compile_commands.json for clang-tidy, clangd and the other tools.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(SCANDISKO_BUILD_TESTS "Build the Qt Test suite (needs Qt6::Test)" ON)
 
 # ---------------------------------------------------------------------------
 # Build requirements — enforced at configure time.
@@ -174,4 +178,9 @@ if(APPLE)
             COMMENT "Bundling Qt frameworks into Scandisko.app via macdeployqt"
             VERBATIM)
     endif()
+endif()
+
+if(SCANDISKO_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()

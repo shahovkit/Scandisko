@@ -3,6 +3,7 @@
 #include <QString>
 #include <QHash>
 #include <QMap>
+#include <QStringList>
 
 class Strings {
 public:
@@ -13,6 +14,10 @@ public:
 
     // Translate key with optional parameter interpolation: {param}
     QString t(const QString& key, const QHash<QString, QString>& params = {}) const;
+
+    // Languages with a translation table, and the keys one of them defines.
+    QStringList languages() const { return m_translations.keys(); }
+    QStringList keys(const QString& lang) const { return m_translations.value(lang).keys(); }
 
 private:
     Strings();
