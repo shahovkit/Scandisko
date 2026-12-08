@@ -45,7 +45,7 @@ constexpr int ExtraHeight = 90;
 MainWindow::MainWindow(AppState* state, QWidget* parent)
     : QMainWindow(parent), m_state(state)
 {
-    setWindowTitle("Scandisko");
+    setWindowTitle(QStringLiteral("Scandisko"));
     // The window keeps a fixed client shape; maximizing would break it.
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     // macOS: no separate title bar; the window buttons sit in the toolbars.

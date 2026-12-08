@@ -137,8 +137,8 @@ QString ScanTree::path(NodeIndex idx) const {
         result = name(chain.takeLast());
     }
 
-    for (int i = chain.size() - 1; i >= 0; --i) {
-        if (!result.endsWith('/') && !result.endsWith('\\'))
+    for (qsizetype i = chain.size() - 1; i >= 0; --i) {
+        if (!result.endsWith(u'/') && !result.endsWith(u'\\'))
             result += QDir::separator();
         result += name(chain[i]);
     }

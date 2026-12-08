@@ -37,8 +37,8 @@ void arcTo(QPainterPath& path, QPointF c, double r, double from, double to) {
 }
 
 QColor brighten(const QColor& c, double f) {
-    return QColor::fromRgbF(std::min(1.0, c.redF() * f), std::min(1.0, c.greenF() * f),
-                            std::min(1.0, c.blueF() * f));
+    const auto ch = [f](float n) { return static_cast<float>(std::min(1.0, n * f)); };
+    return QColor::fromRgbF(ch(c.redF()), ch(c.greenF()), ch(c.blueF()));
 }
 
 // Top light, Screen mode (picked on the design canvas: light 50%, shadow 75%).
@@ -48,13 +48,13 @@ constexpr double LightSpan = 280.0;   // gradient runs from y-280 to y+280 (view
 
 // The color screened over itself, `s` of the way: lighter, same hue.
 QColor screenLit(const QColor& c, double s) {
-    auto ch = [s](double n) { return n + s * ((1 - (1 - n) * (1 - n)) - n); };
+    auto ch = [s](float n) { return static_cast<float>(n + s * ((1 - (1 - n) * (1 - n)) - n)); };
     return QColor::fromRgbF(ch(c.redF()), ch(c.greenF()), ch(c.blueF()));
 }
 
 // The color multiplied by itself and dimmed, `sh` of the way: darker, same hue.
 QColor screenShade(const QColor& c, double sh) {
-    auto ch = [sh](double n) { return n * (1 - sh * (1 - n)) * (1 - 0.4 * sh); };
+    auto ch = [sh](float n) { return static_cast<float>(n * (1 - sh * (1 - n)) * (1 - 0.4 * sh)); };
     return QColor::fromRgbF(ch(c.redF()), ch(c.greenF()), ch(c.blueF()));
 }
 
@@ -102,8 +102,8 @@ bool isSpecial(ScanNodeKind k) {
 QStringList graphemes(const QString& text) {
     QStringList out;
     QTextBoundaryFinder f(QTextBoundaryFinder::Grapheme, text);
-    int prev = 0;
-    for (int pos = f.toNextBoundary(); pos != -1; pos = f.toNextBoundary()) {
+    qsizetype prev = 0;
+    for (qsizetype pos = f.toNextBoundary(); pos != -1; pos = f.toNextBoundary()) {
         out.append(text.mid(prev, pos - prev));
         prev = pos;
     }
@@ -254,7 +254,7 @@ void SunburstWidget::addChildren(NodeIndex idx, int parentSeg, int depth, double
         seg.parentSeg = parentSeg;
         seg.canOpen = seg.kind == ScanNodeKind::Directory && m_tree->childCount(c) > 0;
         m_segments.append(seg);
-        const int segIndex = m_segments.size() - 1;
+        const int segIndex = static_cast<int>(m_segments.size()) - 1;
 
         if (seg.kind == ScanNodeKind::Directory)
             addChildren(c, segIndex, depth + 1, a, sw, referenceSize);

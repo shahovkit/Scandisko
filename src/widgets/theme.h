@@ -54,9 +54,9 @@ inline QFont monoFont(int pixelSize) {
 
 // Blend `a` toward `b` by t (0..1).
 inline QColor blend(const QColor& a, const QColor& b, double t) {
-    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
-                            a.greenF() + (b.greenF() - a.greenF()) * t,
-                            a.blueF() + (b.blueF() - a.blueF()) * t);
+    const auto mix = [t](float from, float to) { return static_cast<float>(from + (to - from) * t); };
+    return QColor::fromRgbF(mix(a.redF(), b.redF()), mix(a.greenF(), b.greenF()),
+                            mix(a.blueF(), b.blueF()));
 }
 
 // Application-wide palette and stylesheet (dialogs, menus, scroll bars, buttons).

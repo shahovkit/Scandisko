@@ -68,14 +68,8 @@ QPainterPath ringBlock(QPointF c, double r0, double r1, double a0, double a1, do
 }
 
 QColor withAlpha(QColor c, double a) {
-    c.setAlphaF(std::clamp(a, 0.0, 1.0));
+    c.setAlphaF(static_cast<float>(std::clamp(a, 0.0, 1.0)));
     return c;
-}
-
-QColor mixed(const QColor& a, const QColor& b, double t) {
-    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
-                            a.greenF() + (b.greenF() - a.greenF()) * t,
-                            a.blueF() + (b.blueF() - a.blueF()) * t);
 }
 
 QString compactCount(double n) {
@@ -87,8 +81,8 @@ QString compactCount(double n) {
 QString clock(qint64 seconds) {
     const qint64 h = seconds / 3600, m = (seconds / 60) % 60, s = seconds % 60;
     if (h > 0)
-        return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QChar('0')).arg(s, 2, 10, QChar('0'));
-    return QStringLiteral("%1:%2").arg(m, 2, 10, QChar('0')).arg(s, 2, 10, QChar('0'));
+        return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QChar(u'0')).arg(s, 2, 10, QChar(u'0'));
+    return QStringLiteral("%1:%2").arg(m, 2, 10, QChar(u'0')).arg(s, 2, 10, QChar(u'0'));
 }
 
 } // namespace
@@ -115,8 +109,8 @@ void paintBeam(QPainter& p, QPointF c, double s, double a0, double a1, double r0
                const QColor& color, double env) {
     const double rb = 96 * s;
     QRadialGradient ray(c, r0);
-    ray.setColorAt(rb / r0, withAlpha(mixed(color, White, 0.5), 0));
-    ray.setColorAt(1, withAlpha(mixed(color, White, 0.3), 0.22 * env));
+    ray.setColorAt(rb / r0, withAlpha(Theme::blend(color, White, 0.5), 0));
+    ray.setColorAt(1, withAlpha(Theme::blend(color, White, 0.3), 0.22 * env));
     p.setPen(Qt::NoPen);
     p.setBrush(ray);
     p.drawPath(beamPath(c, s, a0, a1, r0));
@@ -148,9 +142,9 @@ void paintBlockFill(QPainter& p, QPointF c, double s, int ring, double a0, doubl
                     const QColor& color, double env, double whiten) {
     const double r0 = FlashRings[ring][0] * s, r1 = FlashRings[ring][1] * s;
     QRadialGradient fill(c, r1);
-    fill.setColorAt(r0 / r1, withAlpha(mixed(color, White, 0.55 * whiten), env));
+    fill.setColorAt(r0 / r1, withAlpha(Theme::blend(color, White, 0.55 * whiten), env));
     fill.setColorAt((r0 + (r1 - r0) * 0.35) / r1, withAlpha(color, env));
-    fill.setColorAt(1, withAlpha(mixed(color, Shadow, 0.55), 0.9 * env));
+    fill.setColorAt(1, withAlpha(Theme::blend(color, Shadow, 0.55), 0.9 * env));
     p.setPen(Qt::NoPen);
     p.setBrush(fill);
     p.drawPath(litBlockPath(c, s, ring, a0, a1));
@@ -163,8 +157,8 @@ void paintBlockWhitening(QPainter& p, QPointF c, double s, int ring, double a0, 
                          const QColor& color) {
     const double r0 = FlashRings[ring][0] * s, r1 = FlashRings[ring][1] * s;
     QRadialGradient light(c, r1);
-    light.setColorAt(r0 / r1, QColor::fromRgbF(0.55 * (1 - color.redF()), 0.55 * (1 - color.greenF()),
-                                               0.55 * (1 - color.blueF())));
+    light.setColorAt(r0 / r1, QColor::fromRgbF(0.55f * (1 - color.redF()), 0.55f * (1 - color.greenF()),
+                                               0.55f * (1 - color.blueF())));
     light.setColorAt((r0 + (r1 - r0) * 0.35) / r1, Qt::black);
     light.setColorAt(1, Qt::black);
     p.setPen(Qt::NoPen);
@@ -526,15 +520,15 @@ bool ScanDial::addFlash(int ring, double born, double life, double gain, double 
     // `from`: lighting that spot of the ring, mostly faded rays aside; or with a
     // clear path, showing at all anywhere along the way, as every beam starts
     // at the ball.
-    auto overlapping = [clearPath](const Flash& f, int ring, double a0, double sweep, double from) {
-        if (clearPath ? f.born + f.life < from : f.ring != ring || f.born + f.life * 0.6 < from)
+    auto overlapping = [clearPath](const Flash& f, int onRing, double a0, double sweep, double from) {
+        if (clearPath ? f.born + f.life < from : f.ring != onRing || f.born + f.life * 0.6 < from)
             return false;
         const double d = std::remainder(a0 + sweep / 2 - (f.start + f.sweep / 2), 2 * Pi);
         return std::abs(d) < (sweep + f.sweep) / 2 + 0.04;
     };
-    auto overlaps = [&](int ring, double a0, double sweep, double from) {
+    auto overlaps = [&](int onRing, double a0, double sweep, double from) {
         return std::any_of(m_flashes.begin(), m_flashes.end(),
-                           [&](const Flash& f) { return overlapping(f, ring, a0, sweep, from); });
+                           [&](const Flash& f) { return overlapping(f, onRing, a0, sweep, from); });
     };
 
     // Inner rings get wider blocks, as in a real chart.
@@ -563,10 +557,10 @@ bool ScanDial::addFlash(int ring, double born, double life, double gain, double 
     if (ring < 3 && rng->generateDouble() < carryOn) {
         const double inner = sweep * (0.45 + rng->generateDouble() * 0.4);
         const double outerA0 = a0 + rng->generateDouble() * (sweep - inner);
-        behind = {ring + 1, outerA0, inner, color, born + 0.05, life * 0.85, gain * 0.9, rise};
+        behind = {ring + 1, outerA0, inner, color, born + 0.05, life * 0.85, gain * 0.9, rise, {}, {}};
         carries = !overlaps(ring + 1, outerA0, inner, born);
     }
-    m_flashes.append({ring, a0, sweep, color, born, life, gain, rise});
+    m_flashes.append({ring, a0, sweep, color, born, life, gain, rise, {}, {}});
     if (carries) m_flashes.append(behind);
     return true;
 }

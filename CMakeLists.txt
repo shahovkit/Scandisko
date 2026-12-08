@@ -8,6 +8,9 @@ set(CMAKE_AUTORCC ON)
 # compile_commands.json for clang-tidy, clangd and the other tools.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+include(CompilerWarnings)
+
 option(SCANDISKO_BUILD_TESTS "Build the Qt Test suite (needs Qt6::Test)" ON)
 # Developer tools (the endless scan). Off by default: release and static builds
 # contain no trace of them.
@@ -120,6 +123,7 @@ add_executable(Scandisko MACOSX_BUNDLE ${SOURCES} ${HEADERS} ${QRC_SOURCES} ${WI
 target_include_directories(Scandisko PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(Scandisko PRIVATE Qt6::Widgets)
+scandisko_set_strict_options(Scandisko)
 
 if(APPLE)
     # Title bar integration (Objective-C++, AppKit).

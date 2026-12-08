@@ -14,7 +14,8 @@
 namespace {
 
 NSWindow* nsWindow(QWidget* window) {
-    NSView* view = (__bridge NSView*)reinterpret_cast<void*>(window->winId());
+    // No ARC here, so a plain cast (a __bridge cast would only draw a warning).
+    NSView* view = reinterpret_cast<NSView*>(window->winId());
     return view.window;
 }
 

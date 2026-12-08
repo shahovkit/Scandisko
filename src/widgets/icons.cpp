@@ -42,7 +42,7 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
 
     switch (icon) {
     case Icon::Logo: {
-        const QPixmap mark(":/disco-mark.png");
+        const QPixmap mark(QStringLiteral(":/disco-mark.png"));
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         p.drawPixmap(QRectF(0, 0, 24, 24), mark, mark.rect());
         break;

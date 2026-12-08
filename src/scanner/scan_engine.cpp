@@ -18,7 +18,9 @@
 
 // Scan diagnostics (worker count, timing). Off by default; enable with
 //   QT_LOGGING_RULES="scandisko.scan.debug=true"
-Q_LOGGING_CATEGORY(lcScan, "scandisko.scan", QtInfoMsg)
+// The messages use qCDebug's printf form: the stream form, qCDebug(lcScan) << ...,
+// passes nothing for the macro's "...", which -Wpedantic rejects before C++20.
+Q_STATIC_LOGGING_CATEGORY(lcScan, "scandisko.scan", QtInfoMsg)
 
 namespace {
 
@@ -172,10 +174,18 @@ public:
     }
 
 private:
+#ifdef _MSC_VER
+#pragma warning(push)
+// C4324 "structure was padded due to alignment specifier": the padding is the point.
+#pragma warning(disable : 4324)
+#endif
     struct alignas(64) WorkerQueue {   // own cache line: no false sharing
         std::mutex mutex;
         std::deque<DirJob> jobs;
     };
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
     void workerLoop(int self) {
         uint32_t seed = 0x9E3779B9u * static_cast<uint32_t>(self + 1);
@@ -429,8 +439,8 @@ void ScanEngine::run() {
             const ScanStorageKind storage = target.backend->storageKind(target.resolved);
             const int workerCount = overrideWorkers > 0 ? std::min(overrideWorkers, MaxWorkers)
                                                         : workersFor(storage);
-            qCDebug(lcScan) << "scan" << target.resolved << "storage:" << storageKindName(storage)
-                            << "workers:" << workerCount << (overrideWorkers > 0 ? "(override)" : "");
+            qCDebug(lcScan, "scan %s storage: %s workers: %d%s", qUtf8Printable(target.resolved),
+                    storageKindName(storage), workerCount, overrideWorkers > 0 ? " (override)" : "");
 
             // In an optional so it can be stopped before the backend it uses is freed.
             std::optional<ListingPool> pool;
@@ -490,8 +500,8 @@ void ScanEngine::run() {
             pool.reset();
             target.backend.reset();
         }
-        qCDebug(lcScan) << "listing done in" << scanTimer.elapsed() << "ms,"
-                        << tree->nodeCount() << "nodes";
+        qCDebug(lcScan, "listing done in %lld ms, %u nodes", static_cast<long long>(scanTimer.elapsed()),
+                static_cast<unsigned>(tree->nodeCount()));
 
 #ifdef SCANDISKO_DEV_TOOLS
         // Endless scan: the scan screen stays, music and all, until the scan
@@ -558,6 +568,6 @@ void ScanEngine::run() {
     } catch (const std::exception& e) {
         emit scanError(QString::fromStdString(e.what()));
     } catch (...) {
-        emit scanError("Unknown error during scan");
+        emit scanError(QStringLiteral("Unknown error during scan"));
     }
 }

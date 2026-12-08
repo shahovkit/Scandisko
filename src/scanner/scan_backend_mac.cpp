@@ -71,8 +71,8 @@ bool ScanBackend::isDriveRoot(const QString& path) const {
     const QString prefix = QStringLiteral("/Volumes/");
     if (path.startsWith(prefix)) {
         QString rest = path.mid(prefix.length());
-        if (rest.endsWith('/')) rest.chop(1);
-        return !rest.isEmpty() && !rest.contains('/');
+        if (rest.endsWith(u'/')) rest.chop(1);
+        return !rest.isEmpty() && !rest.contains(u'/');
     }
     return false;
 }
@@ -118,7 +118,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
         int e = errno;
         fprintf(stderr, "[scan] open() failed: %s — errno=%d (%s)  uid=%d euid=%d\n",
                 dirPath.toUtf8().constData(), e, strerror(e),
-                (int)getuid(), (int)geteuid());
+                static_cast<int>(getuid()), static_cast<int>(geteuid()));
         listing.accessible = false;
         return listing;
     }

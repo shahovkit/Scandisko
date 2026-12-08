@@ -21,8 +21,6 @@
 
 namespace {
 
-constexpr double Pi = 3.14159265358979323846;
-
 QString kindLabel(SystemInfo::VolumeKind kind) {
     auto& s = Strings::instance();
     switch (kind) {
@@ -194,7 +192,7 @@ void DriveCard::paintEvent(QPaintEvent*) {
     }
 
     const QString tmpl = s.t("drives.free_of", {{"total", formatSize(m_volume.total)}});
-    const int at = tmpl.indexOf(QStringLiteral("{free}"));
+    const qsizetype at = tmpl.indexOf(QStringLiteral("{free}"));
     const QString before = at >= 0 ? tmpl.left(at) : QString();
     const QString after = at >= 0 ? tmpl.mid(at + 6) : tmpl;
     const QString freeText = formatSize(m_volume.free);
@@ -360,7 +358,7 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     m_accessText->setStyleSheet(QStringLiteral("color: #D9CDB6; background: transparent; border: 0;"));
     al->addWidget(m_accessText, 1);
     m_accessBtn = new QPushButton;
-    m_accessBtn->setProperty("kind", "warn");
+    m_accessBtn->setProperty("kind", QStringLiteral("warn"));
     m_accessBtn->setIcon(Icons::make(Icon::Shield, QColor(0xF5, 0xD7, 0xA6), 13, 2.0));
     m_accessBtn->setIconSize(QSize(13, 13));
     m_accessBtn->setFixedHeight(30);
@@ -392,7 +390,7 @@ DrivesPage::DrivesPage(AppState* state, QWidget* parent)
     labels->addWidget(m_selectedLabel);
     bl->addLayout(labels, 1);
     m_scanBtn = new QPushButton;
-    m_scanBtn->setProperty("kind", "primary");
+    m_scanBtn->setProperty("kind", QStringLiteral("primary"));
     m_scanBtn->setIcon(Icons::make(Icon::Search, Theme::OnAccent, 15, 2.2));
     m_scanBtn->setIconSize(QSize(15, 15));
     m_scanBtn->setFixedHeight(36);

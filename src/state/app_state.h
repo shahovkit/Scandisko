@@ -119,7 +119,7 @@ private:
     QVector<NodeIndex> m_history;
     NodeIndex m_selectedNode = NoNode;
     QSet<NodeIndex> m_expandedSmallGroups;
-    QString m_language = "en";
+    QString m_language = QStringLiteral("en");
     bool m_chartLabels = false;
 #ifdef SCANDISKO_DEV_TOOLS
     bool m_endlessScan = false;

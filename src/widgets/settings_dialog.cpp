@@ -21,15 +21,15 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
 
     // Language
     m_langLabel = new QLabel;
-    m_langLabel->setStyleSheet("font-weight: 500;");
+    m_langLabel->setStyleSheet(QStringLiteral("font-weight: 500;"));
     layout->addWidget(m_langLabel);
 
-    m_langEn = new QRadioButton("English");
-    connect(m_langEn, &QRadioButton::clicked, this, [this]() { m_state->setLanguage("en"); });
+    m_langEn = new QRadioButton(QStringLiteral("English"));
+    connect(m_langEn, &QRadioButton::clicked, this, [this]() { m_state->setLanguage(QStringLiteral("en")); });
     layout->addWidget(m_langEn);
 
     m_langRu = new QRadioButton(QString::fromUtf8("Русский"));
-    connect(m_langRu, &QRadioButton::clicked, this, [this]() { m_state->setLanguage("ru"); });
+    connect(m_langRu, &QRadioButton::clicked, this, [this]() { m_state->setLanguage(QStringLiteral("ru")); });
     layout->addWidget(m_langRu);
 
     auto* langGroup = new QButtonGroup(this);
@@ -40,7 +40,7 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
 
     // Chart
     m_chartLabel = new QLabel;
-    m_chartLabel->setStyleSheet("font-weight: 500;");
+    m_chartLabel->setStyleSheet(QStringLiteral("font-weight: 500;"));
     layout->addWidget(m_chartLabel);
 
     m_chartLabels = new QCheckBox;
@@ -51,7 +51,7 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
 
     // Scan
     m_scanLabel = new QLabel;
-    m_scanLabel->setStyleSheet("font-weight: 500;");
+    m_scanLabel->setStyleSheet(QStringLiteral("font-weight: 500;"));
     layout->addWidget(m_scanLabel);
 
     m_scanMusic = new QCheckBox;
@@ -104,8 +104,8 @@ void SettingsDialog::updateTexts() {
 }
 
 void SettingsDialog::updateSelection() {
-    m_langEn->setChecked(m_state->language() == "en");
-    m_langRu->setChecked(m_state->language() == "ru");
+    m_langEn->setChecked(m_state->language() == u"en");
+    m_langRu->setChecked(m_state->language() == u"ru");
     m_chartLabels->setChecked(m_state->chartLabels());
     m_scanMusic->setChecked(m_state->scanMusic());
 #ifdef SCANDISKO_DEV_TOOLS

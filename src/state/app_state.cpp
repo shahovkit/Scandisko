@@ -242,7 +242,7 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
     };
     m_history.removeIf(inRemoved);
     // Drop repeats the removal left next to each other.
-    for (int i = m_history.size() - 1; i > 0; --i)
+    for (qsizetype i = m_history.size() - 1; i > 0; --i)
         if (m_history[i] == m_history[i - 1]) m_history.removeAt(i);
 
     const bool rootRemoved = inRemoved(m_chartRoot);
@@ -295,9 +295,10 @@ void AppState::openInExplorer(NodeIndex idx) {
     if (!m_tree || idx == NoNode) return;
     QString path = m_tree->path(idx);
 #if defined(Q_OS_WIN)
-    QProcess::startDetached("explorer", {"/select,", QDir::toNativeSeparators(path)});
+    QProcess::startDetached(QStringLiteral("explorer"),
+                            {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
 #elif defined(Q_OS_MACOS)
-    QProcess::startDetached("open", {"-R", path});
+    QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-R"), path});
 #else
     QFileInfo info(path);
     QString dir = info.isDir() ? info.absoluteFilePath() : info.absolutePath();

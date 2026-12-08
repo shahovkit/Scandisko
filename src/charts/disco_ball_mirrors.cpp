@@ -61,7 +61,7 @@ void DiscoBallMirrors::build() {
     m_latEdge.clear();
     m_cover.clear();
     m_rowBase.clear();
-    const int stride = m_image.bytesPerLine() / 4;
+    const int stride = static_cast<int>(m_image.bytesPerLine() / 4);
     for (int y = 0; y < side; ++y) {
         for (int x = 0; x < side; ++x) {
             // Where the pixel's centre lands on the sphere (seen straight on).
@@ -109,7 +109,8 @@ void DiscoBallMirrors::paint(QPainter& p, QPointF c, double s, double seconds, q
     // The mirrors' colours, less the body's.
     std::array<QRgb, Rows * Columns> colour;
     mirrorColours(seconds, colour);
-    const float br = Body.red(), bg = Body.green(), bb = Body.blue();
+    const auto br = static_cast<float>(Body.red()), bg = static_cast<float>(Body.green()),
+               bb = static_cast<float>(Body.blue());
     alignas(16) float dr[Rows * Columns], dg[Rows * Columns], db[Rows * Columns];
     for (int i = 0; i < Rows * Columns; ++i) {
         dr[i] = qRed(colour[i]) - br;

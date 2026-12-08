@@ -77,7 +77,7 @@ QVector<BreadcrumbBar::Item> BreadcrumbBar::layoutItems() const {
     const QFont normal = Theme::font(13, QFont::Medium);
     const QFont last = Theme::font(13, QFont::DemiBold);
     const double chevron = 12, padX = 6;
-    const int n = m_names.size();
+    const int n = static_cast<int>(m_names.size());
 
     auto textW = [&](int i) {
         return QFontMetricsF(i == n - 1 ? last : normal).horizontalAdvance(m_names[i]);
@@ -345,7 +345,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     m_settingsBtn->hide();   // in the app menu: Scandisko > Settings…
 #endif
     m_newScanBtn = new QPushButton;
-    m_newScanBtn->setProperty("kind", "primary");
+    m_newScanBtn->setProperty("kind", QStringLiteral("primary"));
     m_newScanBtn->setIcon(Icons::make(Icon::Plus, Theme::OnAccent, 13, 2.4));
     m_newScanBtn->setIconSize(QSize(13, 13));
     m_newScanBtn->setFixedHeight(30);
@@ -386,7 +386,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent)
     skl->addWidget(m_skippedText);
     stl->addWidget(m_skipped);
     m_accessBtn = new QPushButton;
-    m_accessBtn->setProperty("kind", "warn");
+    m_accessBtn->setProperty("kind", QStringLiteral("warn"));
     m_accessBtn->setFont(Theme::font(11, QFont::DemiBold));
     m_accessBtn->setStyleSheet(QStringLiteral(
         "QPushButton { min-height: 20px; max-height: 20px; padding: 0 9px; border-radius: 6px; }"));
@@ -560,9 +560,9 @@ void ResultsPage::confirmAndDelete(NodeIndex idx) {
                              {{"name", tree->name(idx)}, {"size", formatSize(tree->size(idx))}});
 
     QMessageBox box(QMessageBox::Warning, s.t("delete.confirm_title"), text, QMessageBox::NoButton, this);
-    box.setInformativeText(QDir::toNativeSeparators(tree->path(idx)) + "\n\n" + s.t("delete.cannot_undo"));
+    box.setInformativeText(QDir::toNativeSeparators(tree->path(idx)) + u"\n\n" + s.t("delete.cannot_undo"));
     QPushButton* deleteBtn = box.addButton(s.t("actions.delete_permanently_confirm"), QMessageBox::DestructiveRole);
-    deleteBtn->setProperty("kind", "danger");
+    deleteBtn->setProperty("kind", QStringLiteral("danger"));
     QPushButton* cancelBtn = box.addButton(s.t("actions.cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(cancelBtn);
     box.setEscapeButton(cancelBtn);

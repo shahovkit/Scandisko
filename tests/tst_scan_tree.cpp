@@ -2,6 +2,8 @@
 #include "models/scan_tree.h"
 #include "test_util.h"
 
+using namespace Qt::StringLiterals;
+
 using TestUtil::childNames;
 
 class TestScanTree : public QObject {
@@ -99,7 +101,7 @@ void TestScanTree::prependChild() {
     t.addNode(root, QStringLiteral("b"), ScanNodeKind::File, 1);
     const NodeIndex free = t.prependChild(root, QStringLiteral("Free"), ScanNodeKind::FreeSpace, 500);
 
-    QCOMPARE(childNames(t, root), (QStringList{"Free", "a", "b"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"Free"_s, u"a"_s, u"b"_s}));
     QCOMPARE(t.firstChild(root), free);
     QCOMPARE(t.parent(free), root);
     QCOMPARE(t.childCount(root), 3u);
@@ -114,7 +116,7 @@ void TestScanTree::prependIntoEmptyParentThenAppend() {
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
     t.prependChild(root, QStringLiteral("first"), ScanNodeKind::File, 1);
     t.addNode(root, QStringLiteral("second"), ScanNodeKind::File, 1);
-    QCOMPARE(childNames(t, root), (QStringList{"first", "second"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"first"_s, u"second"_s}));
 }
 
 void TestScanTree::insertAfter() {
@@ -124,7 +126,7 @@ void TestScanTree::insertAfter() {
     t.addNode(root, QStringLiteral("b"), ScanNodeKind::File, 1);
     const NodeIndex x = t.insertAfter(root, a, QStringLiteral("x"), ScanNodeKind::Inaccessible, 9, false);
 
-    QCOMPARE(childNames(t, root), (QStringList{"a", "x", "b"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"a"_s, u"x"_s, u"b"_s}));
     QCOMPARE(t.parent(x), root);
     QCOMPARE(t.childCount(root), 3u);
     QVERIFY(!t.accessible(x));
@@ -137,7 +139,7 @@ void TestScanTree::insertAfterLastThenAppend() {
     const NodeIndex a = t.addNode(root, QStringLiteral("a"), ScanNodeKind::File, 1);
     t.insertAfter(root, a, QStringLiteral("x"), ScanNodeKind::File, 1);
     t.addNode(root, QStringLiteral("b"), ScanNodeKind::File, 1);
-    QCOMPARE(childNames(t, root), (QStringList{"a", "x", "b"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"a"_s, u"x"_s, u"b"_s}));
 }
 
 void TestScanTree::rollUpSizes() {
@@ -183,7 +185,7 @@ void TestScanTree::removeSubtreeUpdatesAncestors() {
     QCOMPARE(t.size(t.root()), 300);
     QCOMPARE(t.logicalSize(t.root()), 30);
     QCOMPARE(t.childCount(d), 1u);
-    QCOMPARE(childNames(t, d), QStringList{"f2"});
+    QCOMPARE(childNames(t, d), QStringList{u"f2"_s});
     QCOMPARE(t.nodeCount(), 6u);   // the array keeps the removed nodes
 }
 
@@ -200,7 +202,7 @@ void TestScanTree::removeSubtreeClearsRemovedNodes() {
         QCOMPARE(t.size(n), 0);
         QCOMPARE(t.logicalSize(n), 0);
     }
-    QCOMPARE(childNames(t, t.root()), QStringList{"f1"});
+    QCOMPARE(childNames(t, t.root()), QStringList{u"f1"_s});
     QCOMPARE(t.size(t.root()), 100);
 }
 
@@ -214,10 +216,10 @@ void TestScanTree::removeFirstAndLastChild() {
     t.removeSubtree(c);
     // Appending after removing the last child links behind the new last one.
     t.addNode(root, QStringLiteral("d"), ScanNodeKind::File, 8);
-    QCOMPARE(childNames(t, root), (QStringList{"a", "b", "d"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"a"_s, u"b"_s, u"d"_s}));
 
     t.removeSubtree(a);
-    QCOMPARE(childNames(t, root), (QStringList{"b", "d"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"b"_s, u"d"_s}));
     QCOMPARE(t.childCount(root), 2u);
     // Sizes were never rolled up, so subtracting leaves the root negative.
     QCOMPARE(t.size(root), -5);
@@ -244,13 +246,13 @@ void TestScanTree::path() {
     QCOMPARE(t.path(root), QStringLiteral("C:\\"));
     // No second separator after a root that ends in one.
     QCOMPARE(t.path(win), QStringLiteral("C:\\Windows"));
-    QCOMPARE(t.path(dll), QStringLiteral("C:\\Windows") + sep + "System32" + sep + "x.dll");
+    QCOMPARE(t.path(dll), QStringLiteral("C:\\Windows") + sep + u"System32"_s + sep + u"x.dll"_s);
 
     // Without a recorded scan root path, the root's name starts the path.
     ScanTree f;
     const NodeIndex froot = f.addNode(NoNode, QStringLiteral("Music"), ScanNodeKind::Directory, 0);
     const NodeIndex song = f.addNode(froot, QStringLiteral("a.mp3"), ScanNodeKind::File, 1);
-    QCOMPARE(f.path(song), QStringLiteral("Music") + sep + "a.mp3");
+    QCOMPARE(f.path(song), QStringLiteral("Music") + sep + u"a.mp3"_s);
 }
 
 void TestScanTree::scanRootPath() {
@@ -263,7 +265,7 @@ void TestScanTree::scanRootPath() {
 
     QCOMPARE(t.name(root), QStringLiteral("Music"));   // the display name stays short
     QCOMPARE(t.path(root), QStringLiteral("D:\\Users\\me\\Music"));
-    QCOMPARE(t.path(song), QStringLiteral("D:\\Users\\me\\Music") + sep + "Album" + sep + "a.mp3");
+    QCOMPARE(t.path(song), QStringLiteral("D:\\Users\\me\\Music") + sep + u"Album"_s + sep + u"a.mp3"_s);
 
     // Under the unnamed root of a scan of several targets.
     ScanTree m;
@@ -275,7 +277,7 @@ void TestScanTree::scanRootPath() {
     m.setScanRootPath(music, QStringLiteral("/home/me/Music"));
     m.setScanRootPath(games, QStringLiteral("/"));
     QCOMPARE(m.path(v), QString());
-    QCOMPARE(m.path(track), QStringLiteral("/home/me/Music") + sep + "t.flac");
+    QCOMPARE(m.path(track), QStringLiteral("/home/me/Music") + sep + u"t.flac"_s);
     QCOMPARE(m.path(save), QStringLiteral("/save"));   // no doubled separator
 
     // Removing a scan root forgets its path.
@@ -303,7 +305,7 @@ void TestScanTree::virtualRoot() {
     QCOMPARE(t.path(root), QString());
     QCOMPARE(t.path(c), QStringLiteral("C:\\"));
     QCOMPARE(t.path(games), QStringLiteral("D:\\Games"));
-    QCOMPARE(t.path(save), QStringLiteral("D:\\Games") + sep + "save");
+    QCOMPARE(t.path(save), QStringLiteral("D:\\Games") + sep + u"save"_s);
 }
 
 void TestScanTree::isScanRoot() {
@@ -340,14 +342,14 @@ void TestScanTree::finishBuildingKeepsOperationsWorking() {
     t.addNode(root, QStringLiteral("c"), ScanNodeKind::File, 4);
     t.prependChild(root, QStringLiteral("Free"), ScanNodeKind::FreeSpace, 8);
     t.insertAfter(root, a, QStringLiteral("x"), ScanNodeKind::File, 16);
-    QCOMPARE(childNames(t, root), (QStringList{"Free", "a", "x", "b", "c"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"Free"_s, u"a"_s, u"x"_s, u"b"_s, u"c"_s}));
     QCOMPARE(t.childCount(root), 5u);
 
     t.removeSubtree(b);
-    QCOMPARE(childNames(t, root), (QStringList{"Free", "a", "x", "c"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"Free"_s, u"a"_s, u"x"_s, u"c"_s}));
     QCOMPARE(t.size(root), 1);
     t.addNode(root, QStringLiteral("d"), ScanNodeKind::File, 1);
-    QCOMPARE(childNames(t, root), (QStringList{"Free", "a", "x", "c", "d"}));
+    QCOMPARE(childNames(t, root), (QStringList{u"Free"_s, u"a"_s, u"x"_s, u"c"_s, u"d"_s}));
 }
 
 void TestScanTree::inaccessibleDirs() {

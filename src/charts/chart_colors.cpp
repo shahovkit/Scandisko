@@ -32,7 +32,7 @@ ColorKey fileColorKey(const QString& name) {
     if (memoryFiles.contains(name, Qt::CaseInsensitive))
         return ColorKey::Other;
 
-    const int dot = name.lastIndexOf(u'.');
+    const qsizetype dot = name.lastIndexOf(u'.');
     if (dot <= 0) return ColorKey::Other;
     return extKeyMap().value(name.mid(dot + 1).toLower(), ColorKey::Other);
 }
@@ -75,7 +75,7 @@ QString keyLabel(ColorKey key) {
     };
     const int i = static_cast<int>(key);
     if (i < 0 || i >= static_cast<int>(ColorKey::Count)) return {};
-    return Strings::instance().t(QString::fromLatin1(keys[i]));
+    return Strings::instance().t(keys[i]);
 }
 
 QString formatSize(qint64 bytes) {
@@ -96,7 +96,7 @@ QString formatSize(qint64 bytes) {
 }
 
 QString displayName(const QString& name, ScanNodeKind kind) {
-    return kind == ScanNodeKind::Directory ? name + "/" : name;
+    return kind == ScanNodeKind::Directory ? name + u'/' : name;
 }
 
 GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize,
@@ -129,7 +129,7 @@ GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 refer
         result.smallGroup.kind = ScanNodeKind::File;
         result.smallGroup.size = smallTotal;
         result.smallGroup.logicalSize = smallLogicalTotal;
-        result.smallGroup.count = smallItems.size();
+        result.smallGroup.count = static_cast<int>(smallItems.size());
         result.hasSmallGroup = true;
     } else if (smallItems.size() == 1) {
         result.significant.append(smallItems[0]);

@@ -28,8 +28,8 @@ int main(int argc, char* argv[]) {
     AppMenuTitles appMenuTitles;
     app.installTranslator(&appMenuTitles);
 #endif
-    app.setApplicationName("Scandisko");
-    app.setWindowIcon(QIcon(":/icon.png"));
+    app.setApplicationName(QStringLiteral("Scandisko"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icon.png")));
     Theme::apply();
 
     AppState state;

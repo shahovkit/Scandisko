@@ -3,6 +3,8 @@
 #include "scanner/scan_engine.h"
 #include "test_util.h"
 
+using namespace Qt::StringLiterals;
+
 using TestUtil::child;
 using TestUtil::childNames;
 
@@ -62,7 +64,7 @@ void TestScanner::scanFolder() {
 
     QStringList top = childNames(t, root);
     top.sort();
-    QCOMPARE(top, (QStringList{"a.bin", "docs", "empty"}));
+    QCOMPARE(top, (QStringList{u"a.bin"_s, u"docs"_s, u"empty"_s}));
 
     const NodeIndex a = child(t, root, QStringLiteral("a.bin"));
     const NodeIndex docs = child(t, root, QStringLiteral("docs"));
@@ -76,9 +78,9 @@ void TestScanner::scanFolder() {
 
     QStringList inDocs = childNames(t, docs);
     inDocs.sort();
-    QCOMPARE(inDocs, (QStringList{"big.dat", "deep", "readme.txt"}));
+    QCOMPARE(inDocs, (QStringList{u"big.dat"_s, u"deep"_s, u"readme.txt"_s}));
     const NodeIndex deep = child(t, docs, QStringLiteral("deep"));
-    QCOMPARE(childNames(t, deep), QStringList{"inner.txt"});
+    QCOMPARE(childNames(t, deep), QStringList{u"inner.txt"_s});
 
     // Logical sizes are the bytes written.
     QCOMPARE(t.logicalSize(a), 1000);

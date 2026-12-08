@@ -1,7 +1,8 @@
 #pragma once
 
+#include <QAnyStringView>
+#include <initializer_list>
 #include <QString>
-#include <QHash>
 #include <QLocale>
 #include <QMap>
 #include <QStringList>
@@ -15,8 +16,14 @@ public:
     // How numbers are written in the current language ("1,234" or "1 234").
     QLocale locale() const;
 
+    // A value for a {name} placeholder: t("drives.count", {{"count", n}}).
+    struct Arg {
+        QAnyStringView name;
+        QString value;
+    };
+
     // Translate key with optional parameter interpolation: {param}
-    QString t(const QString& key, const QHash<QString, QString>& params = {}) const;
+    QString t(QAnyStringView key, std::initializer_list<Arg> params = {}) const;
 
     // Languages with a translation table, and the keys one of them defines.
     QStringList languages() const { return m_translations.keys(); }
@@ -26,7 +33,7 @@ private:
     Strings();
     void initTranslations();
 
-    QString m_lang = "en";
+    QString m_lang = QStringLiteral("en");
     // lang -> (key -> value)
     QMap<QString, QMap<QString, QString>> m_translations;
 };

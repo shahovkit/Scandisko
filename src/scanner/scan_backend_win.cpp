@@ -136,13 +136,13 @@ void ScanBackend::setRoot(const QString& resolvedRoot) {
 
 QString ScanBackend::normalizeRoot(const QString& path) const {
     QString resolved = QDir::toNativeSeparators(QDir(path).absolutePath());
-    if (resolved.length() == 2 && resolved[1] == ':')
-        resolved += '\\';
+    if (resolved.length() == 2 && resolved[1] == u':')
+        resolved += u'\\';
     return resolved;
 }
 
 bool ScanBackend::isDriveRoot(const QString& path) const {
-    static QRegularExpression rx("^[A-Za-z]:[/\\\\]?$");
+    static const QRegularExpression rx(QStringLiteral("^[A-Za-z]:[/\\\\]?$"));
     return rx.match(path).hasMatch();
 }
 
