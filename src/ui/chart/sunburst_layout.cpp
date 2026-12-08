@@ -11,6 +11,7 @@
 #include <QString>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using RingGeometry::Pi;
 using RingGeometry::RingCount;
@@ -93,13 +94,14 @@ void SunburstLayout::addChildren(NodeIndex idx, int parentSeg, int depth, double
         : m_mode == SizeMode::OnDisk                 ? grouped.smallGroup.size
                                                      : grouped.smallGroup.logicalSize;
     qint64 total = groupValue;
-    for (NodeIndex c : grouped.significant) total += std::max<qint64>(0, nodeValue(*m_tree, c, m_mode));
+    for (NodeIndex c : std::as_const(grouped.significant))
+        total += std::max<qint64>(0, nodeValue(*m_tree, c, m_mode));
     const double denom = static_cast<double>(std::max(total, nodeValue(*m_tree, idx, m_mode)));
     if (denom <= 0) return;
 
     double a = a0;
     int folderIndex = 0;
-    for (NodeIndex c : grouped.significant) {
+    for (NodeIndex c : std::as_const(grouped.significant)) {
         const qint64 v = nodeValue(*m_tree, c, m_mode);
         if (v <= 0) continue;
         const double sw = v / denom * sweep;

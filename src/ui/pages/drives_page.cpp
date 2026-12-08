@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <utility>
 
 DrivesPage::DrivesPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* root = new QVBoxLayout(this);
@@ -190,7 +191,7 @@ void DrivesPage::refresh() {
         m_error->hide();
     }
 
-    for (DriveCard* card : m_cards) {
+    for (DriveCard* card : std::as_const(m_cards)) {
         m_grid->removeWidget(card);
         card->hide();
         card->deleteLater();
@@ -213,12 +214,13 @@ void DrivesPage::refresh() {
     // shown with nothing picked, default to the last scan's drives, else the
     // first (system) drive.
     QStringList kept;
-    for (DriveCard* c : m_cards)
+    for (DriveCard* c : std::as_const(m_cards))
         if (m_selected.contains(c->volume().rootPath)) kept << c->volume().rootPath;
     if (!m_defaultPicked) {
         if (kept.isEmpty()) {
-            for (const QString& target : m_state->targetPaths())
-                for (DriveCard* c : m_cards)
+            const QStringList targets = m_state->targetPaths();
+            for (const QString& target : targets)
+                for (DriveCard* c : std::as_const(m_cards))
                     if (QDir::cleanPath(c->volume().rootPath)
                         == QDir::cleanPath(QDir::fromNativeSeparators(target)))
                         kept << c->volume().rootPath;
@@ -261,14 +263,14 @@ void DrivesPage::toggle(const QString& rootPath) {
 }
 
 void DrivesPage::updateSelection() {
-    for (DriveCard* c : m_cards) c->setSelected(m_selected.contains(c->volume().rootPath));
+    for (DriveCard* c : std::as_const(m_cards)) c->setSelected(m_selected.contains(c->volume().rootPath));
     updateActionBar();
 }
 
 QList<const SystemInfo::Volume*> DrivesPage::selectedVolumes() const {
     // In card order, so the scan and the chart follow the list.
     QList<const SystemInfo::Volume*> out;
-    for (DriveCard* c : m_cards)
+    for (DriveCard* c : std::as_const(m_cards))
         if (m_selected.contains(c->volume().rootPath)) out << &c->volume();
     return out;
 }
@@ -300,7 +302,8 @@ void DrivesPage::updateActionBar() {
 
 void DrivesPage::startSelected() {
     QStringList roots;
-    for (const auto* v : selectedVolumes()) roots << v->rootPath;
+    const QList<const SystemInfo::Volume*> volumes = selectedVolumes();
+    for (const auto* v : volumes) roots << v->rootPath;
     if (!roots.isEmpty()) m_state->startScan(roots);
 }
 

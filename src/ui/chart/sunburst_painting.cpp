@@ -135,7 +135,8 @@ QPainterPath curvedText(const QString& text, const QFont& font, QPointF c, doubl
     double a = mid - dir * fm.horizontalAdvance(text) / midR / 2.0;
     const double baseline = (fm.ascent() - fm.descent()) / 2.0;
     QPainterPath textPath;
-    for (const QString& ch : graphemes(text)) {
+    const QStringList chars = graphemes(text);
+    for (const QString& ch : chars) {
         const double w = fm.horizontalAdvance(ch);
         const double ac = a + dir * w / midR / 2.0;
         QPainterPath glyph;

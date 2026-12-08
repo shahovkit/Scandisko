@@ -40,7 +40,8 @@ void TestStrings::languages() {
 void TestStrings::sameKeysInEveryLanguage() {
     const QSet<QString> en = keySet(QStringLiteral("en"));
     QVERIFY(en.size() > 50);
-    for (const QString& lang : Strings::instance().languages()) {
+    const QStringList languages = Strings::instance().languages();
+    for (const QString& lang : languages) {
         const QSet<QString> other = keySet(lang);
         QVERIFY2(
             (en - other).isEmpty(),
@@ -53,19 +54,23 @@ void TestStrings::sameKeysInEveryLanguage() {
 
 void TestStrings::noEmptyTranslations() {
     Strings& s = Strings::instance();
-    for (const QString& lang : s.languages()) {
+    const QStringList languages = s.languages();
+    for (const QString& lang : languages) {
         s.setLanguage(lang);
-        for (const QString& key : s.keys(lang))
+        const QStringList keys = s.keys(lang);
+        for (const QString& key : keys)
             QVERIFY2(!s.t(key).isEmpty(), qPrintable(QString(lang + u": " + key)));
     }
 }
 
 void TestStrings::samePlaceholdersInEveryLanguage() {
     Strings& s = Strings::instance();
-    for (const QString& key : s.keys(QStringLiteral("en"))) {
+    const QStringList languages = s.languages();
+    const QStringList keys = s.keys(QStringLiteral("en"));
+    for (const QString& key : keys) {
         s.setLanguage(QStringLiteral("en"));
         const QSet<QString> en = placeholders(s.t(key));
-        for (const QString& lang : s.languages()) {
+        for (const QString& lang : languages) {
             s.setLanguage(lang);
             QVERIFY2(placeholders(s.t(key)) == en, qPrintable(QString(lang + u": " + key)));
         }

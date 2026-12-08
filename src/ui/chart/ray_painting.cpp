@@ -16,8 +16,6 @@ using RingGeometry::Rings;
 
 namespace {
 
-const QColor White(Qt::white);
-
 QColor withAlpha(QColor c, double a) {
     c.setAlphaF(static_cast<float>(std::clamp(a, 0.0, 1.0)));
     return c;
@@ -48,8 +46,8 @@ void paintBeam(QPainter& p, QPointF c, double s, double a0, double a1, double r0
                double env) {
     const double rb = 96 * s;
     QRadialGradient ray(c, r0);
-    ray.setColorAt(rb / r0, withAlpha(Theme::blend(color, White, 0.5), 0));
-    ray.setColorAt(1, withAlpha(Theme::blend(color, White, 0.3), 0.22 * env));
+    ray.setColorAt(rb / r0, withAlpha(Theme::blend(color, QColor(Qt::white), 0.5), 0));
+    ray.setColorAt(1, withAlpha(Theme::blend(color, QColor(Qt::white), 0.3), 0.22 * env));
     p.setPen(Qt::NoPen);
     p.setBrush(ray);
     p.drawPath(beamPath(c, s, a0, a1, r0));
@@ -74,7 +72,7 @@ void paintBlockFill(QPainter& p, QPointF c, double s, int ring, double a0, doubl
                     double env, double whiten) {
     const double r0 = Rings[ring][0] * s, r1 = Rings[ring][1] * s;
     QRadialGradient fill(c, r1);
-    fill.setColorAt(r0 / r1, withAlpha(Theme::blend(color, White, 0.55 * whiten), env));
+    fill.setColorAt(r0 / r1, withAlpha(Theme::blend(color, QColor(Qt::white), 0.55 * whiten), env));
     fill.setColorAt((r0 + (r1 - r0) * 0.35) / r1, withAlpha(color, env));
     fill.setColorAt(1, withAlpha(Theme::blend(color, Theme::RayShade, 0.55), 0.9 * env));
     p.setPen(Qt::NoPen);
@@ -108,7 +106,7 @@ void paintRim(QPainter& p, QPointF c, double s, int ring, double a0, double a1, 
     rim.moveTo(polar(c, r0 + 1.2 * s, a0 + 6 * s / r0));
     arcTo(rim, c, r0 + 1.2 * s, a0 + 6 * s / r0, a1 - 6 * s / r0);
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(withAlpha(White, 0.55 * env), 1.4 * s, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(withAlpha(QColor(Qt::white), 0.55 * env), 1.4 * s, Qt::SolidLine, Qt::RoundCap));
     p.drawPath(rim);
 }
 
