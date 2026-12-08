@@ -61,7 +61,10 @@ void AppState::startScan(const QStringList& paths) {
     m_scanDurationMs = 0;
     m_scanState = ScanState::Scanning;
 
-    m_scanEngine = new ScanEngine(paths, m_jobId, m_endlessScan);
+    m_scanEngine = new ScanEngine(paths, m_jobId);
+#ifdef SCANDISKO_DEV_TOOLS
+    m_scanEngine->setEndless(m_endlessScan);
+#endif
     connect(m_scanEngine, &ScanEngine::progressUpdated, this, &AppState::onProgressUpdated);
     connect(m_scanEngine, &ScanEngine::scanCompleted, this, &AppState::onScanCompleted);
     connect(m_scanEngine, &ScanEngine::scanError, this, &AppState::onScanError);
@@ -141,11 +144,6 @@ void AppState::onScanError(const QString& message) {
     emit stateChanged();
 }
 
-void AppState::setChartType(ChartType type) {
-    m_chartType = type;
-    emit stateChanged();
-}
-
 void AppState::setChartLabels(bool on) {
     if (m_chartLabels == on) return;
     m_chartLabels = on;
@@ -158,11 +156,13 @@ void AppState::setScanMusic(bool on) {
     emit stateChanged();
 }
 
+#ifdef SCANDISKO_DEV_TOOLS
 void AppState::setEndlessScan(bool on) {
     if (m_endlessScan == on) return;
     m_endlessScan = on;
     emit stateChanged();
 }
+#endif
 
 void AppState::setLanguage(const QString& lang) {
     m_language = lang;

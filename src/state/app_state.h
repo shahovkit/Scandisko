@@ -27,7 +27,6 @@ public:
     ScanProgress progress() const { return m_progress; }
     ScanTree* tree() const { return m_tree; }
 
-    ChartType chartType() const { return m_chartType; }
     NodeIndex chartRoot() const { return m_chartRoot; }
     NodeIndex selectedNode() const { return m_selectedNode; }
     const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
@@ -35,9 +34,11 @@ public:
     bool canNavigateBack() const;
     // File and folder names drawn on the chart blocks.
     bool chartLabels() const { return m_chartLabels; }
-    // TEMPORARY: scans never finish; the scan screen and music play on until
-    // Cancel, to watch the rays.
+#ifdef SCANDISKO_DEV_TOOLS
+    // Developer tool: scans never finish; the scan screen and music play on
+    // until Cancel, to watch the rays.
     bool endlessScan() const { return m_endlessScan; }
+#endif
     // Music during scans, with the scan rays following it; off by default,
     // when the rays sparkle at random.
     bool scanMusic() const { return m_scanMusic; }
@@ -58,10 +59,11 @@ public slots:
     // Leave the results and go back to the drive list.
     void resetToIdle();
     void setSizeMode(SizeMode mode);
-    void setChartType(ChartType type);
     void setLanguage(const QString& lang);
     void setChartLabels(bool on);
+#ifdef SCANDISKO_DEV_TOOLS
     void setEndlessScan(bool on);
+#endif
     void setScanMusic(bool on);
     void selectNode(NodeIndex idx);
     void navigateInto(NodeIndex idx);
@@ -112,7 +114,6 @@ private:
 
     ScanTree* m_tree = nullptr;
 
-    ChartType m_chartType = ChartType::Sunburst;
     NodeIndex m_chartRoot = NoNode;
     // Earlier chart roots, most recent last.
     QVector<NodeIndex> m_history;
@@ -120,7 +121,9 @@ private:
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = "en";
     bool m_chartLabels = false;
+#ifdef SCANDISKO_DEV_TOOLS
     bool m_endlessScan = false;
+#endif
     bool m_scanMusic = false;
 
     ScanEngine* m_scanEngine = nullptr;

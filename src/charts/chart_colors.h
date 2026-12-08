@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QColor>
-#include <QDir>
 #include <QString>
 #include <QVector>
 #include "models/app_types.h"
@@ -53,5 +52,3 @@ struct GroupResult {
 // (measured in `mode`) and a group of the rest.
 GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize,
                             double threshold, SizeMode mode);
-
-inline const QString smallItemsSuffix = QDir::separator() + QStringLiteral("[ Small Items ]");

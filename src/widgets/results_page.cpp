@@ -11,7 +11,6 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLocale>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -246,11 +245,10 @@ StatusLine::StatusLine(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 }
 
-void StatusLine::set(const QColor& chip, const QString& name, const QString& info, bool pattern) {
+void StatusLine::set(const QColor& chip, const QString& name, const QString& info) {
     m_chip = chip;
     m_name = name;
     m_info = info;
-    m_pattern = pattern;
     update();
 }
 
@@ -497,9 +495,8 @@ void ResultsPage::updateFromState() {
     m_legend->setKeys(m_chart->legendKeys());
 
     const int skipped = m_state->skippedFolders();
-    const QLocale loc = Strings::instance().language() == QLatin1String("ru") ? QLocale(QLocale::Russian)
-                                                                             : QLocale(QLocale::English);
-    m_skippedText->setText(Strings::instance().t("status.skipped", {{"count", loc.toString(skipped)}}));
+    m_skippedText->setText(Strings::instance().t("status.skipped",
+                                                 {{"count", Strings::instance().locale().toString(skipped)}}));
     m_skipped->setVisible(skipped > 0);
     updateAccess();
 
@@ -510,9 +507,7 @@ void ResultsPage::updateStatus() {
     auto& s = Strings::instance();
     const ArcSegment* seg = m_chart->hoveredSegment();
     if (!seg || seg->depth == 0) {
-        const QLocale loc = s.language() == QLatin1String("ru") ? QLocale(QLocale::Russian)
-                                                               : QLocale(QLocale::English);
-        m_status->set(Theme::Ok, s.t("status.files", {{"count", loc.toString(m_state->fileCount())}}),
+        m_status->set(Theme::Ok, s.t("status.files", {{"count", s.locale().toString(m_state->fileCount())}}),
                       s.t("status.summary", {{"time", duration(m_state->scanDurationMs())}}));
         return;
     }

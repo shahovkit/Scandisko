@@ -12,13 +12,15 @@ class ScanEngine : public QThread {
 
 public:
     // Several paths are scanned into one tree under an unnamed root.
-    // TEMPORARY `endless`: once listed, the scan waits for cancel() instead of
-    // completing, to keep the scan screen and its music playing.
-    explicit ScanEngine(const QStringList& targetPaths, const QString& jobId, bool endless = false,
-                        QObject* parent = nullptr);
+    explicit ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent = nullptr);
     ~ScanEngine() override;
 
     void cancel();
+#ifdef SCANDISKO_DEV_TOOLS
+    // Developer tool: once listed, the scan waits for cancel() instead of
+    // completing, to keep the scan screen and its music playing. Set before start().
+    void setEndless(bool on) { m_endless = on; }
+#endif
 
 signals:
     void progressUpdated(ScanProgress progress);
@@ -31,6 +33,8 @@ protected:
 private:
     QStringList m_targetPaths;
     QString m_jobId;
+#ifdef SCANDISKO_DEV_TOOLS
     bool m_endless = false;
+#endif
     QAtomicInt m_cancelled{0};
 };

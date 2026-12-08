@@ -13,6 +13,10 @@ void Strings::setLanguage(const QString& lang) {
     m_lang = lang;
 }
 
+QLocale Strings::locale() const {
+    return m_lang == QLatin1String("ru") ? QLocale(QLocale::Russian) : QLocale(QLocale::English);
+}
+
 QString Strings::t(const QString& key, const QHash<QString, QString>& params) const {
     const auto& map = m_translations.value(m_lang, m_translations["en"]);
     QString result = map.value(key, key);
@@ -163,8 +167,6 @@ void Strings::initTranslations() {
     ru["status.run_as_admin"] = QString::fromUtf8("запустите от имени администратора, чтобы увидеть эти файлы");
     en["status.allow_fda"] = QString::fromUtf8("allow Full Disk Access to see these files");
     ru["status.allow_fda"] = QString::fromUtf8("включите «Доступ ко всему диску», чтобы увидеть эти файлы");
-    en["status.click_open"] = QString::fromUtf8("click to open");
-    ru["status.click_open"] = QString::fromUtf8("нажмите, чтобы открыть");
     en["status.click_show"] = QString::fromUtf8("click to show them");
     ru["status.click_show"] = QString::fromUtf8("нажмите, чтобы показать");
     en["status.skipped"] = QString::fromUtf8("{count} folders skipped");
@@ -217,8 +219,10 @@ void Strings::initTranslations() {
     ru["settings.scan"] = QString::fromUtf8("Сканирование");
     en["settings.scan_music"] = QString::fromUtf8("Play music during scans");
     ru["settings.scan_music"] = QString::fromUtf8("Музыка во время сканирования");
-    en["settings.endless_scan"] = QString::fromUtf8("Endless scan (temporary): the scan screen stays until Cancel");
-    ru["settings.endless_scan"] = QString::fromUtf8("Бесконечное сканирование (временно): экран сканирования до отмены");
+#ifdef SCANDISKO_DEV_TOOLS
+    en["settings.endless_scan"] = QString::fromUtf8("Endless scan (developer): the scan screen stays until Cancel");
+    ru["settings.endless_scan"] = QString::fromUtf8("Бесконечное сканирование (для разработки): экран сканирования до отмены");
+#endif
 
     m_translations["en"] = en;
     m_translations["ru"] = ru;

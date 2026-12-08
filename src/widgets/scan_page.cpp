@@ -3,7 +3,6 @@
 #include "theme.h"
 #include "charts/chart_colors.h"
 #include "ray_keys.h"
-#include "ray_tuner.h"
 #include "charts/disco_ball.h"
 #include "results_page.h"
 #include "i18n/strings.h"
@@ -15,13 +14,10 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPointer>
 #include <QPushButton>
 #include <QRandomGenerator>
-#include <QShortcut>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
@@ -80,11 +76,6 @@ QColor mixed(const QColor& a, const QColor& b, double t) {
     return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
                             a.greenF() + (b.greenF() - a.greenF()) * t,
                             a.blueF() + (b.blueF() - a.blueF()) * t);
-}
-
-QLocale numberLocale() {
-    return Strings::instance().language() == QLatin1String("ru") ? QLocale(QLocale::Russian)
-                                                                 : QLocale(QLocale::English);
 }
 
 QString compactCount(double n) {
@@ -337,23 +328,6 @@ void ScanDial::paintEvent(QPaintEvent*) {
     p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 
     const double now = animationSeconds();
-    if (m_anim.isActive()) {
-        // TEMPORARY: frame timing for the ray tuner.
-        RayTuning& tuning = RayTuning::instance();
-        const double gap = (now - m_lastFrame) * 1000;
-        if (gap > 0 && gap < 1000) {
-            m_gapSum += gap;
-            ++m_gapCount;
-            m_gapWorst = std::max(m_gapWorst, gap);
-            if (m_gapSum >= 1000) {
-                tuning.frameGapMs = m_gapSum / m_gapCount;
-                tuning.worstGapMs = m_gapWorst;
-                m_gapSum = m_gapWorst = 0;
-                m_gapCount = 0;
-            }
-        }
-        m_lastFrame = now;
-    }
     paintFlashes(p, c, s, now);
 
     // The ball: its glow, body and rim kept as images, the mirrors coloured afresh.
@@ -423,11 +397,18 @@ void ScanDial::spawnAtRandom(double now) {
     }
 }
 
+namespace {
+
+// How early a ray peaks before its key, so it lands with the sound.
+constexpr double RayLeadSeconds = 0.020;
+// Rays round the outer ring for a loud sung note.
+constexpr int VoiceRays = 8;
+
+} // namespace
+
 // With music: rays fire on the keys of the scan music's timeline (RayKeys,
 // made from the music's parts); playKey() gives each part its look.
-// RayTuning (temporary) holds a few settings of it.
 void ScanDial::spawnToMusic(double now, double beats) {
-    RayTuning& tuning = RayTuning::instance();
     const QVector<RayKey>& keys = RayKeys::instance().keys;
     if (keys.isEmpty()) {
         spawnAtRandom(now);
@@ -436,7 +417,7 @@ void ScanDial::spawnToMusic(double now, double beats) {
     m_nextFlash = now;
     // Rays are scheduled this far ahead, so a key between two frames still
     // starts on time, and a ray set to peak early can.
-    const double lead = tuning.leadMs / 1000.0;
+    const double lead = RayLeadSeconds;
     const double lookahead = 0.05 + std::max(0.0, lead);
     const double position = ScanMusic::FirstBeat + beats * ScanMusic::BeatSeconds;   // seconds
     const double ahead = position + lookahead;
@@ -453,9 +434,6 @@ void ScanDial::spawnToMusic(double now, double beats) {
 
     for (; m_nextKey < keys.size() && keys[m_nextKey].time <= ahead; ++m_nextKey) {
         const RayKey& k = keys[m_nextKey];
-        // A lane switched off in the tuner.
-        if (tuning.off[k.lane]) continue;
-        tuning.live[k.lane] = std::max(tuning.live[k.lane], k.strength);
         playKey(k, now + (k.time - position) - lead);
     }
 }
@@ -481,13 +459,11 @@ double pitchAngle(int pitch) {
 //   Guitar   a ray where its pitch points and its mirror opposite, quick and
 //            bright, lower notes inner: the dial dances to the solo.
 void ScanDial::playKey(const RayKey& k, double at) {
-    const RayTuning& tuning = RayTuning::instance();
     const double s = k.strength;
     // `count` rays evenly round `ring` from `angle` (or one at a free spot if
     // there is no angle), lighting up over `attack` seconds.
     auto burst = [&](int ring, int count, double angle, double life, double gain, double carryOn,
                      double attack) {
-        life *= tuning.life;
         attack = std::min(attack, life * 0.5);
         if (angle < 0 && count > 1) angle = QRandomGenerator::global()->generateDouble() * 2 * Pi;
         for (int i = 0; i < count; ++i)
@@ -500,7 +476,7 @@ void ScanDial::playKey(const RayKey& k, double at) {
     case RayKeys::Beat: {
         auto* rng = QRandomGenerator::global();
         const int count = s >= 0.95 ? 4 : 3;
-        const double life = 0.4 * tuning.life, attack = 0.03;
+        const double life = 0.4, attack = 0.03;
         // Each ray anywhere in its own share of the dial, so they never bunch
         // up; the shares start somewhere new each beat.
         const double base = rng->generateDouble() * 2 * Pi;
@@ -519,7 +495,7 @@ void ScanDial::playKey(const RayKey& k, double at) {
               0.35 + 0.6 * s, 0.25, 0.1);
         break;
     case RayKeys::Voice: {
-        const int count = std::max(3, int(std::lround(tuning.voiceRays * (0.5 + 0.5 * s))));
+        const int count = std::max(3, int(std::lround(VoiceRays * (0.5 + 0.5 * s))));
         const double angle = k.pitch >= 0 ? pitchAngle(k.pitch)
                                           : QRandomGenerator::global()->generateDouble() * 2 * Pi;
         const double life = 0.35 + std::min(held, 0.45);
@@ -884,15 +860,6 @@ ScanPage::ScanPage(AppState* state, QWidget* parent)
     connect(m_state, &AppState::scanStateChanged, this, &ScanPage::syncMusic);
     connect(m_state, &AppState::stateChanged, this, &ScanPage::syncMusic);   // the setting
 
-    // TEMPORARY: the ray tuner (see ray_tuner.h).
-    auto* tune = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+T")), this);
-    connect(tune, &QShortcut::activated, this, [this]() {
-        static QPointer<RayTuner> tuner;
-        if (!tuner) tuner = new RayTuner(window());
-        tuner->show();
-        tuner->raise();
-    });
-
     syncMusic();
     updateFromState();
 }
@@ -985,7 +952,7 @@ void ScanPage::updateFromState() {
         elapsedMs = QDateTime::currentMSecsSinceEpoch() - m_state->scanStartTime();
     const double perSec = elapsedMs > 500 ? pr.itemsProcessed * 1000.0 / elapsedMs : 0.0;
 
-    m_statValue[0]->setText(numberLocale().toString(pr.itemsProcessed));
+    m_statValue[0]->setText(Strings::instance().locale().toString(pr.itemsProcessed));
     m_statValue[1]->setText(formatSize(pr.bytesAccounted));
     m_statValue[2]->setText(clock(elapsedMs / 1000));
     m_statValue[3]->setText(compactCount(perSec)

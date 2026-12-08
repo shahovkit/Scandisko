@@ -58,9 +58,11 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent)
     connect(m_scanMusic, &QCheckBox::toggled, m_state, &AppState::setScanMusic);
     layout->addWidget(m_scanMusic);
 
+#ifdef SCANDISKO_DEV_TOOLS
     m_endlessScan = new QCheckBox;
     connect(m_endlessScan, &QCheckBox::toggled, m_state, &AppState::setEndlessScan);
     layout->addWidget(m_endlessScan);
+#endif
 
     layout->addSpacing(8);
 
@@ -95,7 +97,9 @@ void SettingsDialog::updateTexts() {
     m_chartLabels->setText(s.t("settings.chart_labels"));
     m_scanLabel->setText(s.t("settings.scan"));
     m_scanMusic->setText(s.t("settings.scan_music"));
+#ifdef SCANDISKO_DEV_TOOLS
     m_endlessScan->setText(s.t("settings.endless_scan"));
+#endif
     m_closeBtn->setText(s.t("actions.close"));
 }
 
@@ -104,5 +108,7 @@ void SettingsDialog::updateSelection() {
     m_langRu->setChecked(m_state->language() == "ru");
     m_chartLabels->setChecked(m_state->chartLabels());
     m_scanMusic->setChecked(m_state->scanMusic());
+#ifdef SCANDISKO_DEV_TOOLS
     m_endlessScan->setChecked(m_state->endlessScan());
+#endif
 }

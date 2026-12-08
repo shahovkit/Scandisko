@@ -32,6 +32,8 @@ private:
     QCheckBox* m_chartLabels;
     QLabel* m_scanLabel;
     QCheckBox* m_scanMusic;
+#ifdef SCANDISKO_DEV_TOOLS
     QCheckBox* m_endlessScan;
+#endif
     QPushButton* m_closeBtn;
 };

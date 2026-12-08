@@ -14,6 +14,7 @@ private slots:
     void noEmptyTranslations();
     void samePlaceholdersInEveryLanguage();
     void translate();
+    void locale();
     void unknownKeyReturnsKey();
     void unknownLanguageFallsBackToEnglish();
 };
@@ -78,6 +79,15 @@ void TestStrings::translate() {
     QCOMPARE(s.language(), QStringLiteral("ru"));
     QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QString::fromUtf8("Сканировать"));
     QCOMPARE(s.t(QStringLiteral("drives.count"), {{"count", "3"}}), QString::fromUtf8("Дисков: 3"));
+}
+
+void TestStrings::locale() {
+    Strings& s = Strings::instance();
+    QCOMPARE(s.locale().toString(1234567), QStringLiteral("1,234,567"));
+    s.setLanguage(QStringLiteral("ru"));
+    QCOMPARE(s.locale().language(), QLocale::Russian);
+    s.setLanguage(QStringLiteral("xx"));
+    QCOMPARE(s.locale().language(), QLocale::English);
 }
 
 void TestStrings::unknownKeyReturnsKey() {

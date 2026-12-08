@@ -11,15 +11,11 @@ namespace Theme {
 // Surfaces
 inline const QColor Window      {0x0B, 0x0E, 0x14};   // page background
 inline const QColor Bar         {0x09, 0x0C, 0x11};   // toolbars / status bar
-inline const QColor BarBorder   {0x1A, 0x20, 0x2B};
 inline const QColor Card        {0x0F, 0x13, 0x1B};
 inline const QColor CardHover   {0x12, 0x17, 0x22};
 inline const QColor CardOn      {0x12, 0x18, 0x27};
 inline const QColor CardBorder  {0x1E, 0x25, 0x33};
 inline const QColor CardBorderHover {0x33, 0x40, 0x57};
-inline const QColor Panel       {0x0F, 0x13, 0x1B};
-inline const QColor PanelBorder {0x1C, 0x22, 0x30};
-inline const QColor Divider     {0x2A, 0x32, 0x42};
 inline const QColor HoverFill   {0x1A, 0x20, 0x30};
 inline const QColor Track       {0x1A, 0x20, 0x30};
 
@@ -35,7 +31,6 @@ inline const QColor TextSoft    {0xC9, 0xD0, 0xDC};
 inline const QColor Accent      {0x8B, 0x9B, 0xFF};   // periwinkle
 inline const QColor OnAccent    {0x0A, 0x0D, 0x12};
 inline const QColor Warn        {0xF5, 0xB8, 0x68};
-inline const QColor WarnDark    {0xB9, 0x80, 0x2F};
 inline const QColor Ok          {0x7F, 0xD8, 0xB5};
 inline const QColor Danger      {0xFF, 0x9E, 0xA3};
 

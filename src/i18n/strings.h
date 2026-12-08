@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QHash>
+#include <QLocale>
 #include <QMap>
 #include <QStringList>
 
@@ -11,6 +12,8 @@ public:
 
     void setLanguage(const QString& lang);
     QString language() const { return m_lang; }
+    // How numbers are written in the current language ("1,234" or "1 234").
+    QLocale locale() const;
 
     // Translate key with optional parameter interpolation: {param}
     QString t(const QString& key, const QHash<QString, QString>& params = {}) const;

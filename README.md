@@ -144,7 +144,7 @@ src/
   widgets/                 Main window, toolbar, panels, dialogs
   models/                  Plain data types (scan nodes, progress)
   i18n/                    UI strings
-resources/                 App icon (.icns + iconset)
+resources/                 App icons, scan music and its ray timeline
 CMakeLists.txt             Build definition
 ```
 

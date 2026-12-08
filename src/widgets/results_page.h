@@ -78,7 +78,7 @@ class StatusLine : public QWidget {
     Q_OBJECT
 public:
     explicit StatusLine(QWidget* parent = nullptr);
-    void set(const QColor& chip, const QString& name, const QString& info, bool pattern = false);
+    void set(const QColor& chip, const QString& name, const QString& info);
     QSize minimumSizeHint() const override { return {40, 20}; }
 
 protected:
@@ -87,7 +87,6 @@ protected:
 private:
     QColor m_chip;
     QString m_name, m_info;
-    bool m_pattern = false;
 };
 
 class ResultsPage : public QWidget {

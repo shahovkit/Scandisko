@@ -9,6 +9,12 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SCANDISKO_BUILD_TESTS "Build the Qt Test suite (needs Qt6::Test)" ON)
+# Developer tools (the endless scan). Off by default: release and static builds
+# contain no trace of them.
+option(SCANDISKO_DEV_TOOLS "Build the developer tools (endless scan)" OFF)
+if(SCANDISKO_DEV_TOOLS)
+    add_compile_definitions(SCANDISKO_DEV_TOOLS)
+endif()
 
 # ---------------------------------------------------------------------------
 # Build requirements — enforced at configure time.
@@ -58,7 +64,6 @@ set(SOURCES
     src/widgets/main_window.cpp
     src/widgets/drives_page.cpp
     src/widgets/scan_page.cpp
-    src/widgets/ray_tuner.cpp
     src/widgets/ray_keys.cpp
     src/widgets/results_page.cpp
     src/widgets/item_menu.cpp
@@ -84,7 +89,6 @@ set(HEADERS
     src/widgets/main_window.h
     src/widgets/drives_page.h
     src/widgets/scan_page.h
-    src/widgets/ray_tuner.h
     src/widgets/ray_keys.h
     src/widgets/results_page.h
     src/widgets/item_menu.h
@@ -108,7 +112,7 @@ if(WIN32)
         OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/disco.ico")
 endif()
 
-# Qt resource file (embeds icon.png for use as window icon at runtime).
+# Qt resource file: the window icon, the scan music and its ray timeline.
 qt_add_resources(QRC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources/resources.qrc)
 
 add_executable(Scandisko MACOSX_BUNDLE ${SOURCES} ${HEADERS} ${QRC_SOURCES} ${WIN_ICON_RC})
@@ -136,14 +140,13 @@ if(WIN32)
     set_target_properties(Scandisko PROPERTIES WIN32_EXECUTABLE TRUE)
     # dwmapi: dark title bar; shell32/advapi32: restart as administrator;
     # ole32/uuid: Explorer's delete (IFileOperation);
-    # mfplat/mfreadwrite/mfuuid/shlwapi/oleaut32: scan music and its equaliser
-    # (Media Foundation media engine and source reader).
+    # mfplat/mfuuid/shlwapi/oleaut32: scan music (Media Foundation media engine).
     target_link_libraries(Scandisko PRIVATE dwmapi shell32 advapi32 ole32 uuid
-                          mfplat mfreadwrite mfuuid shlwapi oleaut32)
+                          mfplat mfuuid shlwapi oleaut32)
     if(MSVC)
         # Windows "N" editions have no Media Foundation unless the Media Feature
         # Pack is installed; delay-loading lets the app start silent there.
-        target_link_options(Scandisko PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+        target_link_options(Scandisko PRIVATE /DELAYLOAD:mfplat.dll)
         target_link_libraries(Scandisko PRIVATE delayimp)
     endif()
 endif()

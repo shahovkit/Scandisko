@@ -28,7 +28,7 @@ const int ProgressIntervalMs = 200;
 // Worker count
 //
 // How many directories to list in parallel depends on the storage, not on the
-// CPU. Measured (docs/scan-performance.md):
+// CPU. Measured (docs/ARCHITECTURE.md, "Scanner threads"):
 //  - SSD/NVMe: throughput plateaus at about one thread per core and stays flat
 //    up to 32 threads on 2, 4 and 16 cores (within ~4%). Surplus threads just
 //    wait in the kernel, and they help when the directory data isn't cached.
@@ -319,8 +319,8 @@ private:
 
 } // namespace
 
-ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, bool endless, QObject* parent)
-    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId), m_endless(endless)
+ScanEngine::ScanEngine(const QStringList& targetPaths, const QString& jobId, QObject* parent)
+    : QThread(parent), m_targetPaths(targetPaths), m_jobId(jobId)
 {
 }
 
@@ -493,12 +493,14 @@ void ScanEngine::run() {
         qCDebug(lcScan) << "listing done in" << scanTimer.elapsed() << "ms,"
                         << tree->nodeCount() << "nodes";
 
-        // TEMPORARY endless mode: the scan screen stays, music and all, until
-        // the scan is cancelled; it never goes on to the results.
+#ifdef SCANDISKO_DEV_TOOLS
+        // Endless scan: the scan screen stays, music and all, until the scan
+        // is cancelled; it never goes on to the results.
         if (m_endless) {
             while (!m_cancelled.loadAcquire()) QThread::msleep(50);
             return;
         }
+#endif
 
         // Roll folder sizes up. Every node so far was added after its parent,
         // which rollUpSizes() relies on.

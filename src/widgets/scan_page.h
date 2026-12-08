@@ -102,9 +102,6 @@ private:
     // Playing the ray timeline (RayKeys).
     int m_nextKey = 0;            // the next key to schedule
     double m_scheduledUntil = 0;  // track seconds scheduled so far
-    // TEMPORARY: frame timing for the ray tuner.
-    double m_lastFrame = 0, m_gapSum = 0, m_gapWorst = 0;
-    int m_gapCount = 0;
 };
 
 // Thin progress line under the toolbar; slides when progress is unknown.
