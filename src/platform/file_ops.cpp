@@ -29,6 +29,11 @@ bool exists(const QString& path) {
 // Runs one IFileOperation delete, the engine Explorer uses, so the system's
 // own progress, error and "can't recycle" dialogs appear as they would there.
 Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
+    // Already gone (removed outside the app since the scan): nothing to do,
+    // and the shell couldn't even make an item for it.
+    if (!exists(path))
+        return Result::Done;
+
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     const bool uninit = SUCCEEDED(init);   // S_OK or S_FALSE: balance it; RPC_E_CHANGED_MODE: don't
 
@@ -68,6 +73,9 @@ Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
     if (item) item->Release();
     if (op) op->Release();
     if (uninit) CoUninitialize();
+    // Vanished while the shell was setting up: still gone, as asked.
+    if (result == Result::Failed && !exists(path))
+        result = Result::Done;
     return result;
 }
 #endif

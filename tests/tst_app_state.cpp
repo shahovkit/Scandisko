@@ -34,7 +34,7 @@ private slots:
     void cancelAndReset();
     void deletePermanentlyFromDisk();
     void scanRootIsNeverDeleted();
-    void deleteFailureIsReported();
+    void deleteAlreadyGone();
 
 private:
     // A fresh AppState scanned on its own copy of the sample tree, for tests
@@ -295,24 +295,25 @@ void TestAppState::scanRootIsNeverDeleted() {
     QCOMPARE(changed.count(), 0);
 }
 
-void TestAppState::deleteFailureIsReported() {
+void TestAppState::deleteAlreadyGone() {
     QTemporaryDir dir;
     const auto state = scanOwnTree(dir);
     QVERIFY(state);
     const ScanTree& t = *state->tree();
     const NodeIndex a = child(t, t.root(), QStringLiteral("a.bin"));
-    // Gone from disk since the scan.
+    const NodeIndex docs = child(t, t.root(), QStringLiteral("docs"));
+    // Removed outside the app since the scan.
     QVERIFY(QFile::remove(QDir(dir.path()).filePath(QStringLiteral("a.bin"))));
+    QVERIFY(QDir(QDir(dir.path()).filePath(QStringLiteral("docs"))).removeRecursively());
     QSignalSpy errors(state.get(), &AppState::deleteError);
+
+    // No error, and the chart catches up with the disk.
     state->deletePermanently(a, 0);
-#ifdef Q_OS_WIN
-    // The shell reports a missing item as a failure, so it stays in the tree.
-    QCOMPARE(errors.count(), 1);
-    QCOMPARE(child(t, t.root(), QStringLiteral("a.bin")), a);
-#else
+    state->moveToTrash(docs, 0);
     QCOMPARE(errors.count(), 0);
     QCOMPARE(child(t, t.root(), QStringLiteral("a.bin")), NoNode);
-#endif
+    QCOMPARE(child(t, t.root(), QStringLiteral("docs")), NoNode);
+    QCOMPARE(t.logicalSize(t.root()), 0);
 }
 
 QTEST_GUILESS_MAIN(TestAppState)

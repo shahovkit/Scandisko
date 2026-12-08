@@ -85,15 +85,12 @@ void TestFileOps::deleteTouchesNothingElse() {
 }
 
 void TestFileOps::deleteMissingPath() {
+    // Already gone counts as done, on every platform.
     const QString missing = path(QStringLiteral("not-there"));
-#ifdef Q_OS_WIN
-    // The shell can't make an item for a path that doesn't exist.
-    QCOMPARE(FileOps::deletePermanently(missing, 0), FileOps::Result::Failed);
-    QCOMPARE(FileOps::moveToTrash(missing, 0), FileOps::Result::Failed);
-#else
     QCOMPARE(FileOps::deletePermanently(missing, 0), FileOps::Result::Done);
     QCOMPARE(FileOps::moveToTrash(missing, 0), FileOps::Result::Done);
-#endif
+    QCOMPARE(FileOps::deletePermanently(path(QStringLiteral("no/such/folder/file")), 0),
+             FileOps::Result::Done);
 }
 
 void TestFileOps::trashFile() {
