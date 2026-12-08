@@ -27,6 +27,7 @@ endif()
 if(APPLE)
     # A proper .app bundle rather than a bare Unix executable.
     set(MACOSX_ICON_SOURCE ${SCANDISKO_RESOURCES}/Disco.icns)
+    get_filename_component(MACOSX_ICON_NAME ${MACOSX_ICON_SOURCE} NAME)
     set_source_files_properties(${MACOSX_ICON_SOURCE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_sources(Scandisko PRIVATE ${MACOSX_ICON_SOURCE})
     set_target_properties(Scandisko PROPERTIES
@@ -36,7 +37,7 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_VERSION "1.0.0"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"
         MACOSX_BUNDLE_COPYRIGHT "© 2026 shahovkit"
-        MACOSX_BUNDLE_ICON_FILE Disco.icns
+        MACOSX_BUNDLE_ICON_FILE ${MACOSX_ICON_NAME}
     )
 
     # Bundle the Qt frameworks inside the .app so it runs on Macs without

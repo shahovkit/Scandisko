@@ -1,6 +1,22 @@
+# The structure rules (tools/check_structure.py; every build runs them too),
+# and whether the developer tools are in the executable exactly when
+# SCANDISKO_DEV_TOOLS asks for them. Neither needs Qt Test, so the static
+# build runs them as well.
+add_test(NAME check_structure
+    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_structure.py
+            --source-dir ${PROJECT_SOURCE_DIR})
+if(SCANDISKO_DEV_TOOLS)
+    set(_dev_tools present)
+else()
+    set(_dev_tools absent)
+endif()
+add_test(NAME dev_tools_${_dev_tools}
+    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_dev_tools.py
+            $<TARGET_FILE:Scandisko> --expect ${_dev_tools})
+
 # Characterization tests: they pin down today's behavior so the refactor can't
 # change it silently. Qt Test is optional: the static Qt is built without
-# testlib, and that build skips the tests.
+# testlib, and that build skips them.
 find_package(Qt6 ${SCANDISKO_QT_MIN_VERSION} QUIET COMPONENTS Test)
 if(NOT Qt6Test_FOUND)
     message(STATUS "Scandisko: Qt6::Test not found, tests are not built")
