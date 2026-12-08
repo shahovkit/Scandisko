@@ -3,12 +3,13 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <cstdint>
 
 // Volume list for the drives page, process elevation (Windows "Run as
 // administrator") and Full Disk Access (macOS).
 namespace SystemInfo {
 
-enum class VolumeKind { System, Local, Removable, Network, Optical };
+enum class VolumeKind : std::uint8_t { System, Local, Removable, Network, Optical };
 
 struct Volume {
     QString rootPath;     // "C:/"
@@ -34,7 +35,7 @@ bool isElevated();
 bool restartElevated(const QStringList& args);
 
 // What the user can do so scans reach protected folders, if anything.
-enum class AccessFix {
+enum class AccessFix : std::uint8_t {
     None,
     RestartAsAdmin,        // Windows, not elevated
     GrantFullDiskAccess,   // macOS without Full Disk Access: it asks about each

@@ -4,12 +4,13 @@
 #include <QColor>
 #include <QIcon>
 #include <QRectF>
+#include <cstdint>
 
 class QPainter;
 
 // Stroke icons from the design, drawn with QPainter on a 24x24 grid (no SVG
 // module needed).
-enum class Icon {
+enum class Icon : std::uint8_t {
     Logo,
     Settings,
     Back,

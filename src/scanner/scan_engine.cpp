@@ -1,4 +1,7 @@
 #include "scan_engine.h"
+#include "models/app_types.h"
+#include "models/scan_progress.h"
+#include "models/scan_tree.h"
 #include "scan_backend.h"
 #include <QDir>
 #include <QElapsedTimer>
@@ -8,12 +11,15 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <exception>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // Scan diagnostics (worker count, timing). Off by default; enable with
@@ -89,8 +95,8 @@ QString childPath(const QString& dirPath, QByteArrayView utf8Name) {
 
 struct DirJob {
     QString path;
-    NodeIndex node;
-    uint32_t entryCount;   // UnknownEntryCount if the backend didn't say
+    NodeIndex node = NoNode;
+    uint32_t entryCount = UnknownEntryCount;   // as the backend reported it
 };
 
 struct DirResult {
@@ -379,7 +385,7 @@ void ScanEngine::run() {
     // One target is the tree's root. Several hang under an unnamed root, which
     // ScanTree::path() leaves out.
     auto tree = std::make_unique<ScanTree>();
-    NodeIndex rootIdx;
+    NodeIndex rootIdx = NoNode;
     if (targets.size() == 1) {
         rootIdx = tree->addNode(NoNode, rootNameOf(targets[0].resolved), ScanNodeKind::Directory, 0, true);
         targets[0].node = rootIdx;

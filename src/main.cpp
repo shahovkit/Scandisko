@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
         QStringList paths;
         for (qsizetype i = at + 1; i < args.size() && !args.at(i).startsWith(QLatin1String("--")); ++i)
             paths << args.at(i);
-        if (!paths.isEmpty()) QTimer::singleShot(0, &state, [&state, paths]() { state.startScan(paths); });
+        if (!paths.isEmpty()) QTimer::singleShot(0, &state, [&state, paths] { state.startScan(paths); });
     }
 
     return app.exec();

@@ -3,6 +3,9 @@
 #include "charts/disco_ball.h"
 #include "i18n/strings.h"
 #include "icons.h"
+#include "models/app_types.h"
+#include "models/scan_progress.h"
+#include "platform/frame_timer.h"
 #include "ray_keys.h"
 #include "results_page.h"
 #include "state/app_state.h"
@@ -22,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <utility>
 
 namespace {
 
@@ -266,7 +270,7 @@ void ScanDial::tick() {
 
 QRect ScanDial::flashArea(Flash& f, QPointF c, double s) const {
     if (f.area.isNull()) {
-        double a0, a1;
+        double a0 = 0, a1 = 0;
         flashAngles(f.start, f.sweep, a0, a1);
         f.area = (beamPath(c, s, a0, a1, FlashRings[f.ring][0] * s).boundingRect()
                   | litBlockPath(c, s, f.ring, a0, a1, 5).boundingRect())
@@ -480,7 +484,7 @@ void ScanDial::playKey(const RayKey& k, double at) {
         const double base = rng->generateDouble() * 2 * Pi;
         for (int i = 0; i < count; ++i) {
             const double angle = base + (i + 0.1 + 0.8 * rng->generateDouble()) * 2 * Pi / count;
-            addFlash(2 + int(rng->bounded(2)), at - attack, life, 0.5 + 0.5 * s, 0, angle, attack / life);
+            addFlash(2 + rng->bounded(2), at - attack, life, 0.5 + 0.5 * s, 0, angle, attack / life);
         }
         break;
     }
@@ -593,7 +597,7 @@ void ScanDial::paintFlashes(QPainter& p, QPointF c, double s, double now) {
             drawRaySprite(p, f.sprite, env);
             continue;
         }
-        double a0, a1;
+        double a0 = 0, a1 = 0;
         flashAngles(f.start, f.sweep, a0, a1);
         paintBeam(p, c, s, a0, a1, FlashRings[f.ring][0] * s, f.color, env);
         paintLitBlock(p, c, s, f.ring, a0, a1, f.color, env);
@@ -609,7 +613,7 @@ void ScanDial::paintFlashes(QPainter& p, QPointF c, double s, double now) {
 }
 
 ScanDial::RaySprite ScanDial::makeRaySprite(const Flash& f, QPointF c, double s) const {
-    double a0, a1;
+    double a0 = 0, a1 = 0;
     flashAngles(f.start, f.sweep, a0, a1);
     const double r0 = FlashRings[f.ring][0] * s;
     const qreal dpr = m_cacheDpr;
@@ -847,7 +851,7 @@ ScanPage::ScanPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(
     readouts->raise();
 
     // One timer for everything that moves (the dial's), so each frame is one repaint.
-    connect(m_dial, &ScanDial::frame, this, [this]() {
+    connect(m_dial, &ScanDial::frame, this, [this] {
         if (m_line->animating()) m_line->update();
         if (m_pulse->animating()) m_pulse->update();
     });

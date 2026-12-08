@@ -1,4 +1,6 @@
 #include "strings.h"
+#include <initializer_list>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -233,6 +235,6 @@ void Strings::initTranslations() {
         u"Бесконечное сканирование (для разработки): экран сканирования до отмены"_s;
 #endif
 
-    m_translations[u"en"_s] = en;
-    m_translations[u"ru"_s] = ru;
+    m_translations[u"en"_s] = std::move(en);
+    m_translations[u"ru"_s] = std::move(ru);
 }

@@ -2,6 +2,8 @@
 #include "charts/chart_colors.h"
 #include "i18n/strings.h"
 #include "icons.h"
+#include "models/app_types.h"
+#include "platform/system_info.h"
 #include "state/app_state.h"
 #include "theme.h"
 #include <QDir>
@@ -17,6 +19,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -449,9 +452,9 @@ void DrivesPage::refresh() {
     int i = 0;
     for (const auto& v : vols) {
         auto* card = new DriveCard(v, m_gridHost);
-        connect(card, &QAbstractButton::clicked, this, [this, root = v.rootPath]() { toggle(root); });
+        connect(card, &QAbstractButton::clicked, this, [this, root = v.rootPath] { toggle(root); });
         // Enter: scan just this drive.
-        connect(card, &DriveCard::activated, this, [this, root = v.rootPath]() { m_state->startScan(root); });
+        connect(card, &DriveCard::activated, this, [this, root = v.rootPath] { m_state->startScan(root); });
         m_grid->addWidget(card, i / 2, i % 2);
         m_cards.append(card);
         ++i;

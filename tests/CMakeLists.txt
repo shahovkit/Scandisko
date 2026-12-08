@@ -33,6 +33,7 @@ function(scandisko_add_test name)
     add_executable(${name} ${name}.cpp test_util.h)
     target_link_libraries(${name} PRIVATE scandisko_testlib)
     scandisko_set_strict_options(${name})
+    scandisko_quality_depends(${name})
     add_test(NAME ${name} COMMAND ${name})
     # A system dialog (e.g. from a delete) would wait forever; fail instead.
     set_tests_properties(${name} PROPERTIES TIMEOUT 120)

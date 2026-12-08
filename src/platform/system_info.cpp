@@ -157,7 +157,7 @@ bool canElevate() {
 
 bool isElevated() {
 #ifdef Q_OS_WIN
-    static const bool elevated = []() {
+    static const bool elevated = [] {
         HANDLE token = nullptr;
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
         TOKEN_ELEVATION elevation{};

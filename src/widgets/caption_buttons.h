@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QWidget>
+#include <cstdint>
 
 // Minimize, maximize and close, drawn as Windows 11 draws them (Windows 10
 // glyphs there), for a toolbar that takes the title bar's place. Maximize is
@@ -23,7 +24,7 @@ private:
 class CaptionButton : public QAbstractButton {
     Q_OBJECT
 public:
-    enum Kind { Minimize, Maximize, Close };
+    enum Kind : std::uint8_t { Minimize, Maximize, Close };
     explicit CaptionButton(Kind kind, QWidget* parent = nullptr);
     QSize sizeHint() const override;
 

@@ -96,9 +96,10 @@ void WinWindow::showSystemMenu(QWidget* window) {
     if (!menu) return;
     // Windows only updates these items for menus it opens itself.
     const bool zoomed = IsZoomed(hwnd);
-    const LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+    const auto style = static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE));
     const auto enable = [menu](UINT item, bool on) {
-        EnableMenuItem(menu, item, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
+        const UINT state = on ? MF_ENABLED : MF_GRAYED;
+        EnableMenuItem(menu, item, MF_BYCOMMAND | state);
     };
     enable(SC_RESTORE, zoomed);
     enable(SC_MOVE, !zoomed);

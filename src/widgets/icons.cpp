@@ -3,6 +3,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <initializer_list>
 
 namespace {
 
@@ -28,7 +29,7 @@ void paint(QPainter& p, Icon icon, const QRectF& rect, const QColor& color, doub
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
 
-    auto shield = []() {
+    auto shield = [] {
         QPainterPath s;
         s.moveTo(12, 3);
         s.lineTo(4, 6);

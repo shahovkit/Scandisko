@@ -1,0 +1,57 @@
+# clang-tidy checks. Run them with `cmake --build <dir> --target tidy`; every
+# finding is an error. The pinned version is in tools/requirements.txt.
+#
+# Switched off, because they clash with Qt or say nothing useful here:
+#   bugprone-easily-swappable-parameters: geometry and painting helpers take
+#     several doubles by design (radius, angles); strong types for each would
+#     cost more than they catch.
+#   readability-redundant-access-specifiers: `public slots:` reads as a second
+#     `public:` to clang (Qt's `slots` expands to nothing), and removing it
+#     would turn the slots into plain methods.
+#   performance-no-int-to-ptr: Win32 and Qt hand window handles and message
+#     data over as integers (WId, LPARAM); turning them back into pointers is
+#     the API, not a choice.
+#
+# Functions still over the size and complexity limits are listed in
+# tools/tidy-baseline.txt; that list may only shrink.
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  misc-unused-*,
+  misc-include-cleaner,
+  readability-function-size,
+  readability-function-cognitive-complexity,
+  readability-else-after-return,
+  readability-redundant-*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  modernize-use-auto,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  -bugprone-easily-swappable-parameters,
+  -readability-redundant-access-specifiers,
+  -performance-no-int-to-ptr
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*[/\\](src|tests)[/\\].*'
+# moc's output, which the tests include.
+ExcludeHeaderFilterRegex: '.*_autogen[/\\].*'
+SystemHeaders: false
+CheckOptions:
+  readability-function-size.LineThreshold: 80
+  readability-function-cognitive-complexity.Threshold: 25
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  # Iterators only: the length limit applies to new-expressions and casts
+  # (`QLabel* label = new QLabel(this)` stays as it is), not to iterators.
+  modernize-use-auto.MinTypeNameLength: 1000
+  # `x >> 30`: a positive literal is no sign bug.
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true
+  # Byte counts (qint64) become doubles for every ratio and angle the chart
+  # draws; they stay far below 2^53, where a double stops being exact.
+  # Narrowing to an integer or a smaller integer still counts.
+  bugprone-narrowing-conversions.WarnOnIntegerToFloatingPointNarrowingConversion: false
+  # Qt code includes class headers (<QColor>), while include-cleaner asks for
+  # the internal ones behind them (<qcolor.h>); the Windows SDK has a similar
+  # split behind <windows.h>. Include-cleaner checks the project's own headers
+  # and the standard library; the compiler catches a missing Qt or SDK header.
+  misc-include-cleaner.IgnoreHeaders: 'Qt[A-Za-z]*[/\\][A-Za-z0-9_]+(\.h)?;Windows Kits[/\\].*'

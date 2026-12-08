@@ -1,7 +1,9 @@
 #include "charts/chart_colors.h"
 #include "i18n/strings.h"
-#include "test_util.h"
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include <QtTest>
+#include <utility>
 
 class TestChartColors : public QObject {
     Q_OBJECT

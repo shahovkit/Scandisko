@@ -23,11 +23,11 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent) : QDialog(paren
     layout->addWidget(m_langLabel);
 
     m_langEn = new QRadioButton(QStringLiteral("English"));
-    connect(m_langEn, &QRadioButton::clicked, this, [this]() { m_state->setLanguage(QStringLiteral("en")); });
+    connect(m_langEn, &QRadioButton::clicked, this, [this] { m_state->setLanguage(QStringLiteral("en")); });
     layout->addWidget(m_langEn);
 
     m_langRu = new QRadioButton(QString::fromUtf8("Русский"));
-    connect(m_langRu, &QRadioButton::clicked, this, [this]() { m_state->setLanguage(QStringLiteral("ru")); });
+    connect(m_langRu, &QRadioButton::clicked, this, [this] { m_state->setLanguage(QStringLiteral("ru")); });
     layout->addWidget(m_langRu);
 
     auto* langGroup = new QButtonGroup(this);

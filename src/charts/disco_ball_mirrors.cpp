@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 
 // Pixel by pixel pays off only 4 pixels at a time (SSE2, on every x86-64).
 // Elsewhere (ARM) it is slower than the shapes, so the shapes it is.
@@ -13,6 +14,7 @@ namespace {
 
 constexpr double Pi = 3.14159265358979323846;
 constexpr int Rows = 12, Columns = 24;
+constexpr std::size_t Mirrors = std::size_t{Rows} * Columns;
 constexpr double ColumnTurn = 2 * Pi / Columns;
 constexpr double RowTurn = Pi / Rows;
 constexpr double Gap = .009;   // each side of a mirror, radians, as paintDiscoBallTiles()
@@ -20,7 +22,7 @@ const QColor Body(0x18, 0x21, 0x35);
 
 // Each mirror's colour at `seconds`, as paintDiscoBallTiles() picks it (the
 // body's colour for those round the back).
-void mirrorColours(double seconds, std::array<QRgb, Rows * Columns>& out) {
+void mirrorColours(double seconds, std::array<QRgb, Mirrors>& out) {
     const double phase = std::fmod(seconds * 0.38, 2 * Pi);
     for (int row = 0; row < Rows; ++row) {
         const double lat0 = -Pi / 2 + row * RowTurn + Gap;
@@ -108,11 +110,11 @@ void DiscoBallMirrors::paint(QPainter& p, QPointF c, double s, double seconds, q
     }
 
     // The mirrors' colours, less the body's.
-    std::array<QRgb, Rows * Columns> colour;
+    std::array<QRgb, Mirrors> colour{};
     mirrorColours(seconds, colour);
     const auto br = static_cast<float>(Body.red()), bg = static_cast<float>(Body.green()),
                bb = static_cast<float>(Body.blue());
-    alignas(16) float dr[Rows * Columns], dg[Rows * Columns], db[Rows * Columns];
+    alignas(16) float dr[Mirrors], dg[Mirrors], db[Mirrors];
     for (int i = 0; i < Rows * Columns; ++i) {
         dr[i] = qRed(colour[i]) - br;
         dg[i] = qGreen(colour[i]) - bg;

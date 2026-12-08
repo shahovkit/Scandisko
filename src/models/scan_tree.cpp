@@ -1,6 +1,8 @@
 #include "scan_tree.h"
+#include "models/app_types.h"
 #include <QDir>
 #include <QStack>
+#include <cstdint>
 
 NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, int64_t logicalSize,
                               bool accessible) {
@@ -27,7 +29,7 @@ void ScanTree::linkAsLastChild(NodeIndex parent, NodeIndex idx) {
     if (p.firstChild == NoNode) {
         p.firstChild = idx;
     } else {
-        NodeIndex last;
+        NodeIndex last = NoNode;
         if (m_building) {
             last = m_lastChild[parent];
         } else {

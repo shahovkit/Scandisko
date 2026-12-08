@@ -1,8 +1,11 @@
 #include "results_page.h"
+#include "charts/chart_colors.h"
 #include "charts/sunburst_widget.h"
 #include "i18n/strings.h"
 #include "icons.h"
 #include "item_menu.h"
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include "platform/system_info.h"
 #include "state/app_state.h"
 #include "theme.h"
@@ -16,6 +19,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -406,10 +410,9 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
         else
             m_state->navigateInto(n);
     });
-    connect(m_sizeBtn, &QAbstractButton::clicked, this,
-            [this]() { m_state->setSizeMode(SizeMode::Logical); });
-    connect(m_diskBtn, &QAbstractButton::clicked, this, [this]() { m_state->setSizeMode(SizeMode::OnDisk); });
-    connect(m_rescanBtn, &QAbstractButton::clicked, this, [this]() {
+    connect(m_sizeBtn, &QAbstractButton::clicked, this, [this] { m_state->setSizeMode(SizeMode::Logical); });
+    connect(m_diskBtn, &QAbstractButton::clicked, this, [this] { m_state->setSizeMode(SizeMode::OnDisk); });
+    connect(m_rescanBtn, &QAbstractButton::clicked, this, [this] {
         if (!m_state->targetPaths().isEmpty()) m_state->startScan(m_state->targetPaths());
     });
     connect(m_settingsBtn, &QAbstractButton::clicked, this, &ResultsPage::settingsRequested);
@@ -421,22 +424,22 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     connect(m_chart, &SunburstWidget::toggleSmallGroup, m_state, &AppState::toggleSmallGroup);
     connect(m_chart, &SunburstWidget::hoverChanged, this, &ResultsPage::updateStatus);
     connect(m_chart, &SunburstWidget::legendChanged, this,
-            [this]() { m_legend->setKeys(m_chart->legendKeys()); });
+            [this] { m_legend->setKeys(m_chart->legendKeys()); });
     connect(m_chart, &SunburstWidget::contextMenuRequested, this, &ResultsPage::showItemMenu);
 
-    connect(m_menu, &ItemMenu::closed, this, [this]() { m_chart->setMenuSegment(-1); });
-    connect(m_menu, &ItemMenu::showInExplorer, this, [this]() { m_state->openInExplorer(m_menuNode); });
-    connect(m_menu, &ItemMenu::copyPath, this, [this]() { m_state->copyPath(m_menuNode); });
+    connect(m_menu, &ItemMenu::closed, this, [this] { m_chart->setMenuSegment(-1); });
+    connect(m_menu, &ItemMenu::showInExplorer, this, [this] { m_state->openInExplorer(m_menuNode); });
+    connect(m_menu, &ItemMenu::copyPath, this, [this] { m_state->copyPath(m_menuNode); });
     // Both run after the popup has closed.
-    connect(m_menu, &ItemMenu::trashRequested, this, [this]() {
+    connect(m_menu, &ItemMenu::trashRequested, this, [this] {
         const NodeIndex n = m_menuNode;
         QMetaObject::invokeMethod(
-            this, [this, n]() { m_state->moveToTrash(n, static_cast<quintptr>(window()->winId())); },
+            this, [this, n] { m_state->moveToTrash(n, static_cast<quintptr>(window()->winId())); },
             Qt::QueuedConnection);
     });
-    connect(m_menu, &ItemMenu::deletePermanentlyRequested, this, [this]() {
+    connect(m_menu, &ItemMenu::deletePermanentlyRequested, this, [this] {
         const NodeIndex n = m_menuNode;
-        QMetaObject::invokeMethod(this, [this, n]() { confirmAndDelete(n); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, n] { confirmAndDelete(n); }, Qt::QueuedConnection);
     });
 
     updateTexts();

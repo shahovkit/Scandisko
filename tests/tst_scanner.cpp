@@ -1,7 +1,10 @@
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include "scanner/scan_engine.h"
 #include "test_util.h"
 #include <QtTest>
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -46,7 +49,7 @@ std::unique_ptr<ScanTree> TestScanner::scan(const QStringList& paths, QString* e
         &engine, &ScanEngine::scanError, this, [&err](const QString& m) { err = m; }, Qt::DirectConnection);
     engine.start();
     if (!engine.wait(30000)) qWarning("scan did not finish");
-    if (error) *error = err;
+    if (error) *error = std::move(err);
     return tree;
 }
 

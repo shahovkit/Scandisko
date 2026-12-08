@@ -1,11 +1,12 @@
 #pragma once
 
 #include <QString>
+#include <cstdint>
 
 // Deleting files and folders the way the system file manager does.
 namespace FileOps {
 
-enum class Result {
+enum class Result : std::uint8_t {
     Done,        // the item is gone (or in the Recycle Bin / Trash)
     Cancelled,   // the user cancelled a system dialog
     Failed,      // could not be removed, and no system dialog said why

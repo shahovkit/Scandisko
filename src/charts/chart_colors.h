@@ -5,10 +5,11 @@
 #include <QColor>
 #include <QString>
 #include <QVector>
+#include <cstdint>
 
 // What a chart block is colored by: folders share one color, files by type,
 // plus the two special root entries.
-enum class ColorKey {
+enum class ColorKey : std::uint8_t {
     Folder,
     Video,
     Image,

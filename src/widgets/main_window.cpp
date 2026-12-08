@@ -1,6 +1,7 @@
 #include "main_window.h"
 #include "drives_page.h"
 #include "i18n/strings.h"
+#include "models/app_types.h"
 #include "platform/mac_window.h"
 #include "platform/system_info.h"
 #include "platform/win_window.h"
@@ -196,7 +197,7 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         const int extra = qRound(ExtraHeight * dpr);
 
         const WPARAM edge = msg->wParam;
-        int w;
+        int w = 0;
         if (edge == WMSZ_LEFT || edge == WMSZ_RIGHT)
             w = clientW;
         else if (edge == WMSZ_TOP || edge == WMSZ_BOTTOM)
@@ -272,7 +273,7 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     // Follow whichever dimension the user changed more; on a tie, shrink to fit.
     const int fromH = s.height() - ExtraHeight;
     const QSize old = event->oldSize();
-    int w;
+    int w = 0;
     if (!old.isValid())
         w = qMin(s.width(), fromH);
     else {
@@ -288,7 +289,7 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     }
     w = qMax(w, minimumClientWidth());
     const QSize target(w, w + ExtraHeight);
-    QTimer::singleShot(0, this, [this, target]() {
+    QTimer::singleShot(0, this, [this, target] {
         if (!isMaximized() && !isFullScreen() && size() != target) resize(target);
     });
 }

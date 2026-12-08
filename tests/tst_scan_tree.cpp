@@ -1,3 +1,4 @@
+#include "models/app_types.h"
 #include "models/scan_tree.h"
 #include "test_util.h"
 #include <QtTest>
@@ -175,7 +176,7 @@ static ScanTree rolledUpSample(NodeIndex& d, NodeIndex& dd, NodeIndex& f2, NodeI
 }
 
 void TestScanTree::removeSubtreeUpdatesAncestors() {
-    NodeIndex d, dd, f2, f3;
+    NodeIndex d = NoNode, dd = NoNode, f2 = NoNode, f3 = NoNode;
     ScanTree t = rolledUpSample(d, dd, f2, f3);
     t.removeSubtree(dd);
 
@@ -189,7 +190,7 @@ void TestScanTree::removeSubtreeUpdatesAncestors() {
 }
 
 void TestScanTree::removeSubtreeClearsRemovedNodes() {
-    NodeIndex d, dd, f2, f3;
+    NodeIndex d = NoNode, dd = NoNode, f2 = NoNode, f3 = NoNode;
     ScanTree t = rolledUpSample(d, dd, f2, f3);
     t.removeSubtree(d);
 
@@ -225,7 +226,7 @@ void TestScanTree::removeFirstAndLastChild() {
 }
 
 void TestScanTree::removeRootIsIgnored() {
-    NodeIndex d, dd, f2, f3;
+    NodeIndex d = NoNode, dd = NoNode, f2 = NoNode, f3 = NoNode;
     ScanTree t = rolledUpSample(d, dd, f2, f3);
     t.removeSubtree(t.root());
     t.removeSubtree(NoNode);

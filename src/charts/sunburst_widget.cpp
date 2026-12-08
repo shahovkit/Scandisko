@@ -2,6 +2,8 @@
 #include "chart_colors.h"
 #include "disco_ball.h"
 #include "i18n/strings.h"
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include "widgets/theme.h"
 #include <QContextMenuEvent>
 #include <QImage>
@@ -564,7 +566,7 @@ void SunburstWidget::paintCenterText(QPainter& p, QPointF c, double s) const {
     QFont fLabel = Theme::font(std::max(9, int(std::lround(12 * fs))));
     QFont fBig = Theme::font(std::max(18, int(std::lround(32 * fs))), QFont::Bold);
     fBig.setLetterSpacing(QFont::PercentageSpacing, 97);
-    QFont fSub = fLabel;
+    const QFont& fSub = fLabel;
     const QFontMetricsF mL(fLabel), mB(fBig), mS(fSub);
 
     const double gap = 2 * fs;

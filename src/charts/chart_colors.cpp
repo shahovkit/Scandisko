@@ -1,8 +1,11 @@
 #include "chart_colors.h"
 #include "i18n/strings.h"
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include <QHash>
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 static const QHash<QString, ColorKey>& extKeyMap() {
     static QHash<QString, ColorKey> map;

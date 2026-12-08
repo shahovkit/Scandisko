@@ -33,7 +33,9 @@ Result shellDelete(const QString& path, quintptr ownerWindow, bool recycle) {
     // and the shell couldn't even make an item for it.
     if (!exists(path)) return Result::Done;
 
-    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    // COINIT is a plain (signed) enum; OR-ing its flags is the documented use.
+    const HRESULT init = CoInitializeEx(
+        nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // NOLINT(bugprone-signed-bitwise)
     const bool uninit = SUCCEEDED(init);   // S_OK or S_FALSE: balance it; RPC_E_CHANGED_MODE: don't
 
     Result result = Result::Failed;

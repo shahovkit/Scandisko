@@ -1,6 +1,7 @@
 #include "item_menu.h"
 #include "i18n/strings.h"
 #include "theme.h"
+#include "widgets/icons.h"
 #include <QGuiApplication>
 #include <QLabel>
 #include <QPainter>
@@ -64,19 +65,19 @@ ItemMenu::ItemMenu(QWidget* parent)
     layout->addWidget(trash);
     layout->addWidget(del);
 
-    connect(show, &QAbstractButton::clicked, this, [this]() {
+    connect(show, &QAbstractButton::clicked, this, [this] {
         hide();
         emit showInExplorer();
     });
-    connect(copy, &QAbstractButton::clicked, this, [this]() {
+    connect(copy, &QAbstractButton::clicked, this, [this] {
         hide();
         emit copyPath();
     });
-    connect(trash, &QAbstractButton::clicked, this, [this]() {
+    connect(trash, &QAbstractButton::clicked, this, [this] {
         hide();
         emit trashRequested();
     });
-    connect(del, &QAbstractButton::clicked, this, [this]() {
+    connect(del, &QAbstractButton::clicked, this, [this] {
         hide();
         emit deletePermanentlyRequested();
     });

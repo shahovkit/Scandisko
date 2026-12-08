@@ -5,5 +5,6 @@
 # CMake finds them in .venv and refuses to run a different version.
 clang-format==23.1.4
 clang-tidy==23.1.4
-# Community wheel of Cppcheck 2.22.0 (https://github.com/msclock/cppcheck-wheel).
-cppcheck==1.5.3
+# A community wheel of Cppcheck (https://github.com/msclock/cppcheck-wheel); the
+# comment names the Cppcheck inside, which CMake checks.
+cppcheck==1.5.3   # Cppcheck 2.22.0

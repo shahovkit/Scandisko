@@ -187,6 +187,9 @@ if(APPLE)
     endif()
 endif()
 
+# format, format-check, tidy and cppcheck targets (pinned tools, see the module).
+include(CodeQuality)
+
 if(SCANDISKO_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

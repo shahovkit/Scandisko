@@ -27,7 +27,7 @@ struct Node {
         if (v)
             flags |= 1;
         else
-            flags &= ~1;
+            flags &= static_cast<uint8_t>(~1u);
     }
     ScanNodeKind nodeKind() const { return static_cast<ScanNodeKind>(kind); }
     void setKind(ScanNodeKind k) { kind = static_cast<uint8_t>(k); }

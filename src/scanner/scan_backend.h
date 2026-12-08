@@ -65,7 +65,7 @@ struct ScanDirListing {
 // What kind of storage a scan target lives on. Decides how many directories
 // the engine lists in parallel: the best count depends on per-directory latency
 // and seek cost, not on the CPU.
-enum class ScanStorageKind {
+enum class ScanStorageKind : std::uint8_t {
     Unknown,      // couldn't tell (e.g. a USB bridge that hides the drive type)
     SolidState,   // SSD / NVMe: no seek penalty
     Rotational,   // spinning disk: parallel access makes the heads thrash

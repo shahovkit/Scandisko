@@ -1,0 +1,18 @@
+# Functions over clang-tidy's size and complexity limits (80 lines, cognitive
+# complexity 25), allowed until Phase 5 of docs/refactor-plan.md splits them.
+# This list may only shrink: tools/run_tidy.py fails on an entry that passes,
+# so delete the line once its function is fixed. Never add one.
+#
+# <file>                            <function>        <check>
+src/charts/sunburst_widget.cpp      paintEvent        readability-function-cognitive-complexity
+src/i18n/strings.cpp                initTranslations  readability-function-size
+src/scanner/scan_backend_win.cpp    addEntries        readability-function-cognitive-complexity
+src/scanner/scan_engine.cpp         run               readability-function-size
+src/scanner/scan_engine.cpp         run               readability-function-cognitive-complexity
+src/widgets/drives_page.cpp         paintEvent        readability-function-size
+src/widgets/drives_page.cpp         paintEvent        readability-function-cognitive-complexity
+src/widgets/drives_page.cpp         DrivesPage        readability-function-size
+src/widgets/icons.cpp               paint             readability-function-size
+src/widgets/results_page.cpp        ResultsPage       readability-function-size
+src/widgets/scan_page.cpp           playKey           readability-function-cognitive-complexity
+src/widgets/scan_page.cpp           ScanPage          readability-function-size

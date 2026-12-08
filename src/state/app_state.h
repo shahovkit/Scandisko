@@ -88,7 +88,7 @@ signals:
     void deleteError(const QString& message);
 
 private slots:
-    void onProgressUpdated(ScanProgress progress);
+    void onProgressUpdated(const ScanProgress& progress);
     void onScanCompleted(ScanTree* tree);
     void onScanError(const QString& message);
 

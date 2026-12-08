@@ -1,5 +1,8 @@
 #include "app_state.h"
 #include "i18n/strings.h"
+#include "models/app_types.h"
+#include "models/scan_progress.h"
+#include "models/scan_tree.h"
 #include "platform/file_ops.h"
 #include "platform/system_info.h"
 #include "scanner/scan_engine.h"
@@ -100,7 +103,7 @@ void AppState::setSizeMode(SizeMode mode) {
     emit stateChanged();
 }
 
-void AppState::onProgressUpdated(ScanProgress progress) {
+void AppState::onProgressUpdated(const ScanProgress& progress) {
     m_progress = progress;
     emit stateChanged();
 }

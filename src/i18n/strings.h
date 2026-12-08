@@ -26,6 +26,8 @@ public:
     QString t(QAnyStringView key, std::initializer_list<Arg> params = {}) const;
 
     // Languages with a translation table, and the keys one of them defines.
+    // The tests check every table through these; the app knows its two.
+    // cppcheck-suppress unusedFunction
     QStringList languages() const { return m_translations.keys(); }
     QStringList keys(const QString& lang) const { return m_translations.value(lang).keys(); }
 

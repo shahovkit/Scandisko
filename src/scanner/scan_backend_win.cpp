@@ -2,7 +2,9 @@
 #include <QDir>
 #include <QRegularExpression>
 #include <array>
+#include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -97,7 +99,7 @@ public:
     }
 
 private:
-    static const int ShardBits = 6;
+    static constexpr unsigned ShardBits = 6;
     struct Shard {
         std::mutex mutex;
         FlatIdSet<uint64_t> narrow;   // NTFS

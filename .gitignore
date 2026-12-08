@@ -20,3 +20,4 @@ cmake_install.cmake
 
 # Pinned linters (tools/requirements.txt)
 .venv/
+__pycache__/

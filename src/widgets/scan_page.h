@@ -52,11 +52,11 @@ private:
     };
     // A sunburst block that lights up briefly, as if a ray from the ball hit it.
     struct Flash {
-        int ring;
-        double start, sweep;   // radians, 0 = 12 o'clock, clockwise
+        int ring = 0;
+        double start = 0, sweep = 0;   // radians, 0 = 12 o'clock, clockwise
         QColor color;
-        double born, life;     // animation seconds
-        double gain;           // peak brightness, 0..1
+        double born = 0, life = 0;     // animation seconds
+        double gain = 0;               // peak brightness, 0..1
         double rise = 0.12;    // share of the life spent lighting up
         RaySprite sprite;      // made when there is time; drawn afresh until then
         QRect area;            // what it covers, beam to glow (dial pixels); empty until known
@@ -177,7 +177,7 @@ private:
     QLabel* m_scanStatus;
     QLabel* m_path;
     QString m_fullPath;
-    QLabel* m_statCaption[4];
-    QLabel* m_statValue[4];
+    QLabel* m_statCaption[4] = {};
+    QLabel* m_statValue[4] = {};
     ScanMusic m_music;
 };

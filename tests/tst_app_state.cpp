@@ -1,3 +1,5 @@
+#include "models/app_types.h"
+#include "models/scan_tree.h"
 #include "state/app_state.h"
 #include "test_util.h"
 #include <QSignalSpy>
