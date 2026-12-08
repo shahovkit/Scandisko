@@ -1,7 +1,7 @@
 #pragma once
 
-#include "models/scan_progress.h"
-#include "models/scan_tree.h"
+#include "core/scan_progress.h"
+#include "core/scan_tree.h"
 #include <QAtomicInt>
 #include <QString>
 #include <QStringList>

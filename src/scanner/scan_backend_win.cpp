@@ -1,4 +1,4 @@
-#include "scan_backend.h"
+#include "scanner/scan_backend.h"
 #include <QDir>
 #include <QRegularExpression>
 #include <array>

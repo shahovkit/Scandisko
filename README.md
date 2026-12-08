@@ -24,6 +24,8 @@ Common to both platforms:
 - **Qt 6** with the **Widgets** module — **≥ 6.11 and < 7.0** (any Qt 6.11+ patch
   or minor release; the Qt 7 series is not supported)
 - A **C++17** compiler
+- **Python** ≥ 3.9 (standard library only): every build first runs
+  `tools/check_structure.py`, which checks the layer rules
 - **Ninja** *or* the platform's native build tool (Make / MSBuild)
 
 > These versions are enforced in `CMakeLists.txt` and checked at configure time —
@@ -135,17 +137,26 @@ zipped and run on a machine without Qt installed.
 
 ## Project layout
 
+Each folder under `src/` is a static library (a layer), and may only use the
+layers below it; `tools/check_structure.py` enforces this on every build.
+
 ```
 src/
-  main.cpp                 Application entry point
-  charts/                  Sunburst widget + color logic
-  scanner/                 Scan engine + per-platform filesystem backends
-  state/                   Application state
-  widgets/                 Main window, toolbar, panels, dialogs
-  models/                  Plain data types (scan nodes, progress)
-  i18n/                    UI strings
+  app/                     main() and the main window              → ui, state, platform, audio, i18n, core
+  ui/                      pages/ (drives, scan, results), chart/ (sunburst,
+                           disco ball, legend), controls/, dialogs/,
+                           style/ (theme, icons, palette: all colors)
+                                                                   → state, platform, audio, i18n, core
+  state/                   AppState: drives scans, holds results   → scanner, platform, audio, i18n, core
+  scanner/                 Scan engine + per-platform backends     → core
+  platform/                System info, file ops, window chrome    → i18n
+  audio/                   Scan music and the ray keys             → QtCore only
+  i18n/                    UI strings (en, ru)                     → QtCore only
+  core/                    Scan tree, file types, formatSize       → QtCore only
 resources/                 App icons, scan music and its ray timeline
-CMakeLists.txt             Build definition
+tests/                     Qt Test suite (ctest)
+tools/                     Structure check, clang-tidy runner, pinned tool versions
+CMakeLists.txt             Project setup; each src/<layer>/CMakeLists.txt builds its library
 ```
 
 ## Notes

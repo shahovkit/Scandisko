@@ -1,5 +1,5 @@
-#include "models/app_types.h"
-#include "models/scan_tree.h"
+#include "core/app_types.h"
+#include "core/scan_tree.h"
 #include "scanner/scan_engine.h"
 #include "test_util.h"
 #include <QtTest>

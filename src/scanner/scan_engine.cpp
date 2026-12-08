@@ -1,8 +1,8 @@
-#include "scan_engine.h"
-#include "models/app_types.h"
-#include "models/scan_progress.h"
-#include "models/scan_tree.h"
-#include "scan_backend.h"
+#include "scanner/scan_engine.h"
+#include "core/app_types.h"
+#include "core/scan_progress.h"
+#include "core/scan_tree.h"
+#include "scanner/scan_backend.h"
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>

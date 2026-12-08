@@ -77,10 +77,14 @@ void TestStrings::translate() {
     QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QStringLiteral("Scan"));
     QCOMPARE(s.t(QStringLiteral("drives.free_of"), {{"free", u"1 GB"_s}, {"total", u"2 GB"_s}}),
              QStringLiteral("1 GB free of 2 GB"));
+    // The chart's label for a folder's small items (sunburst_widget.cpp).
+    QCOMPARE(s.t(QStringLiteral("chart.small_items"), {{"count", u"2"_s}}), QStringLiteral("2 small items"));
     s.setLanguage(QStringLiteral("ru"));
     QCOMPARE(s.language(), QStringLiteral("ru"));
     QCOMPARE(s.t(QStringLiteral("toolbar.scan")), QString::fromUtf8("Сканировать"));
     QCOMPARE(s.t(QStringLiteral("drives.count"), {{"count", u"3"_s}}), QString::fromUtf8("Дисков: 3"));
+    QCOMPARE(s.t(QStringLiteral("chart.small_items"), {{"count", u"2"_s}}),
+             QString::fromUtf8("Мелкие элементы: 2"));
 }
 
 void TestStrings::locale() {

@@ -1,4 +1,4 @@
-#include "scan_backend.h"
+#include "scanner/scan_backend.h"
 #include <QByteArrayList>
 #include <QDir>
 #include <QFile>

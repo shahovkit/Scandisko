@@ -1,6 +1,6 @@
 #pragma once
 
-#include "models/scan_tree.h"
+#include "core/scan_tree.h"
 #include <QByteArray>
 #include <QDir>
 #include <QFile>

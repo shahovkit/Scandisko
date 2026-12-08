@@ -1,8 +1,8 @@
 #pragma once
 
-#include "models/app_types.h"
-#include "models/scan_progress.h"
-#include "models/scan_tree.h"
+#include "core/app_types.h"
+#include "core/scan_progress.h"
+#include "core/scan_tree.h"
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSet>

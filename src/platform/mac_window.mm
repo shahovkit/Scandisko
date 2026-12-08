@@ -1,4 +1,4 @@
-#include "mac_window.h"
+#include "platform/mac_window.h"
 #include <QWidget>
 #import <AppKit/AppKit.h>
 
