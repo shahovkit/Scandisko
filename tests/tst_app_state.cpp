@@ -27,8 +27,7 @@ private slots:
     void navigationClearsExpandedSmallGroups();
     void toggleSmallGroup();
     void setSizeMode();
-    void deleteSelectedNode();
-    void deleteKeepsOtherSelection();
+    void deleteFile();
     void deleteChartRootMovesToParent();
     void deleteDropsRepeatedHistory();
     void cancelAndReset();
@@ -77,7 +76,6 @@ void TestAppState::scanCompletes() {
     QCOMPARE(m_state->targetPaths(), QStringList{m_dir.path()});
     QCOMPARE(m_state->targetLabel(), QFileInfo(m_dir.path()).fileName());
     QCOMPARE(m_state->chartRoot(), m_root);
-    QCOMPARE(m_state->selectedNode(), NoNode);
     QVERIFY(!m_state->canNavigateBack());
     QCOMPARE(m_state->fileCount(), qint64(4));
     QCOMPARE(m_state->skippedFolders(), 0);
@@ -166,44 +164,23 @@ void TestAppState::setSizeMode() {
     QCOMPARE(changed.count(), 1);
 }
 
-void TestAppState::deleteSelectedNode() {
-    m_state->selectNode(m_a);
+void TestAppState::deleteFile() {
     QSignalSpy changed(m_state, &AppState::stateChanged);
     m_state->deleteNodeFromTree(m_a);
     QCOMPARE(changed.count(), 1);
-    // The selection moves to the parent.
-    QCOMPARE(m_state->selectedNode(), m_root);
     QCOMPARE(m_state->chartRoot(), m_root);
     QCOMPARE(child(*m_state->tree(), m_root, QStringLiteral("a.bin")), NoNode);
     QCOMPARE(m_state->tree()->logicalSize(m_root), 5350);
     QCOMPARE(m_state->tree()->childCount(m_root), 2u);
 }
 
-void TestAppState::deleteKeepsOtherSelection() {
-    m_state->selectNode(m_docs);
-    m_state->deleteNodeFromTree(m_empty);
-    QCOMPARE(m_state->selectedNode(), m_docs);
-
-    // Removing something inside the selection keeps it too.
-    m_state->deleteNodeFromTree(m_deep);
-    QCOMPARE(m_state->selectedNode(), m_docs);
-
-    m_state->selectNode(NoNode);
-    m_state->deleteNodeFromTree(m_a);
-    QCOMPARE(m_state->selectedNode(), NoNode);
-}
-
 void TestAppState::deleteChartRootMovesToParent() {
     m_state->navigateInto(m_docs);
     m_state->navigateInto(m_deep);
-    m_state->selectNode(m_deep);
     m_state->deleteNodeFromTree(m_docs);
     // Shown and remembered folders inside the removed one are gone; the
     // chart shows what is left above it.
     QCOMPARE(m_state->chartRoot(), m_root);
-    // A selection inside the removed folder moves to its parent, as does one
-    // on the removed folder itself.
-    QCOMPARE(m_state->selectedNode(), m_root);
     QVERIFY(!m_state->canNavigateBack());
     QCOMPARE(m_state->tree()->logicalSize(m_root), 1000);
 }
@@ -229,12 +206,10 @@ void TestAppState::deleteDropsRepeatedHistory() {
 
 void TestAppState::cancelAndReset() {
     m_state->navigateInto(m_docs);
-    m_state->selectNode(m_deep);
     m_state->resetToIdle();
     QCOMPARE(m_state->scanState(), ScanState::Idle);
     QCOMPARE(m_state->tree(), nullptr);
     QCOMPARE(m_state->chartRoot(), NoNode);
-    QCOMPARE(m_state->selectedNode(), NoNode);
     QVERIFY(!m_state->canNavigateBack());
 
     m_state->startScan(m_dir.path());

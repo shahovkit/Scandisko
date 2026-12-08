@@ -29,7 +29,6 @@ private slots:
     void virtualRoot();
     void isScanRoot();
     void finishBuildingKeepsOperationsWorking();
-    void inaccessibleDirs();
 };
 
 void TestScanTree::emptyTree() {
@@ -350,26 +349,6 @@ void TestScanTree::finishBuildingKeepsOperationsWorking() {
     QCOMPARE(t.size(root), 1);
     t.addNode(root, QStringLiteral("d"), ScanNodeKind::File, 1);
     QCOMPARE(childNames(t, root), (QStringList{u"Free"_s, u"a"_s, u"x"_s, u"c"_s, u"d"_s}));
-}
-
-void TestScanTree::inaccessibleDirs() {
-    ScanTree t;
-    const NodeIndex root = t.addNode(NoNode, QStringLiteral("C:\\"), ScanNodeKind::Directory, 0);
-    const NodeIndex inacc =
-        t.addNode(root, QStringLiteral("[Inaccessible]"), ScanNodeKind::Inaccessible, 10, false);
-    QVERIFY(t.inaccessibleDirs(inacc).isEmpty());
-
-    const QStringList dirs{QStringLiteral("C:\\System Volume Information"), QStringLiteral("C:\\x")};
-    t.setInaccessibleDirs(inacc, dirs);
-    QCOMPARE(t.inaccessibleDirs(inacc), dirs);
-    QVERIFY(t.inaccessibleDirs(root).isEmpty());
-
-    t.setInaccessibleDirs(inacc, {});
-    QVERIFY(t.inaccessibleDirs(inacc).isEmpty());
-
-    t.setInaccessibleDirs(inacc, dirs);
-    t.removeSubtree(inacc);
-    QVERIFY(t.inaccessibleDirs(inacc).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestScanTree)

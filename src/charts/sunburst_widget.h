@@ -58,7 +58,6 @@ signals:
     void navigateInto(NodeIndex idx);
     // The center disc: one level up.
     void navigateUp();
-    void selectNode(NodeIndex idx);
     void toggleSmallGroup(NodeIndex parentIdx);
     void hoverChanged();
     void legendChanged();

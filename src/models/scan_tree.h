@@ -5,7 +5,6 @@
 #include <QByteArrayView>
 #include <QHash>
 #include <QString>
-#include <QStringList>
 #include <QVector>
 #include <cstdint>
 
@@ -81,10 +80,6 @@ public:
     int64_t logicalSize(NodeIndex idx) const { return m_logicalSize[idx]; }
     bool accessible(NodeIndex idx) const { return m_nodes[idx].accessible(); }
 
-    // Inaccessible dirs list (only stored on inaccessible-type nodes)
-    void setInaccessibleDirs(NodeIndex idx, const QStringList& dirs);
-    QStringList inaccessibleDirs(NodeIndex idx) const;
-
     // Adds every node's sizes (both kinds) into its parent, so folders hold the
     // totals of their subtrees. Requires every node to come after its parent in
     // index order, which holds as long as only addNode() has been used.
@@ -135,9 +130,6 @@ private:
     // Logical ("real") size of each node, parallel to m_nodes; Node::size holds
     // the space on disk. Also kept outside Node for its 32-byte layout.
     QVector<int64_t> m_logicalSize;
-
-    // Sparse map: only inaccessible-type nodes have entries
-    QHash<NodeIndex, QStringList> m_inaccessibleDirs;
 
     // Full paths of the scan roots (one per scanned folder or drive).
     QHash<NodeIndex, QString> m_scanRootPaths;

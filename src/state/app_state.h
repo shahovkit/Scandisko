@@ -28,7 +28,6 @@ public:
     ScanTree* tree() const { return m_tree; }
 
     NodeIndex chartRoot() const { return m_chartRoot; }
-    NodeIndex selectedNode() const { return m_selectedNode; }
     const QSet<NodeIndex>& expandedSmallGroups() const { return m_expandedSmallGroups; }
     QString language() const { return m_language; }
     bool canNavigateBack() const;
@@ -65,7 +64,6 @@ public slots:
     void setEndlessScan(bool on);
 #endif
     void setScanMusic(bool on);
-    void selectNode(NodeIndex idx);
     void navigateInto(NodeIndex idx);
     void navigateToRoot();
     // One level up; remembered for Back like any other move.
@@ -117,7 +115,6 @@ private:
     NodeIndex m_chartRoot = NoNode;
     // Earlier chart roots, most recent last.
     QVector<NodeIndex> m_history;
-    NodeIndex m_selectedNode = NoNode;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_language = QStringLiteral("en");
     bool m_chartLabels = false;

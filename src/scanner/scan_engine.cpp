@@ -345,7 +345,6 @@ void ScanEngine::run() {
         bool driveRoot = false;
         ScanDiskSpace space;
         NodeIndex node = NoNode;
-        QStringList inaccessibleDirs;
     };
     std::vector<Target> targets;
     for (const QString& path : m_targetPaths) {
@@ -452,7 +451,6 @@ void ScanEngine::run() {
 
                     if (!r.listing.accessible) {
                         tree->node(r.node).setAccessible(false);
-                        target.inaccessibleDirs.append(r.path);
                         continue;
                     }
 
@@ -514,9 +512,8 @@ void ScanEngine::run() {
 
             qint64 inaccessibleSize = std::max(occupied - scannedSize, qint64(0));
             inaccessibleSize = std::min(inaccessibleSize, occupied);
-            NodeIndex inaccIdx = tree->insertAfter(t.node, freeIdx, QStringLiteral("[Inaccessible]"),
-                                                   ScanNodeKind::Inaccessible, inaccessibleSize, false);
-            tree->setInaccessibleDirs(inaccIdx, t.inaccessibleDirs);
+            tree->insertAfter(t.node, freeIdx, QStringLiteral("[Inaccessible]"), ScanNodeKind::Inaccessible,
+                              inaccessibleSize, false);
 
             // The drive's capacity: no separate real size to show for it.
             tree->setSizes(t.node, t.space.total, t.space.total);

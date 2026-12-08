@@ -8,7 +8,8 @@ class QWidget;
 // the top edge; the app's own toolbar holds the window buttons (see
 // CaptionButtons) and moves the window, as in Chrome, Edge or Windows Terminal.
 // The rest of the frame stays native: borders, shadow, rounded corners,
-// resizing, Snap and the system menu. Elsewhere these do nothing.
+// resizing, Snap and the system menu. Elsewhere removeTitleBar() does nothing,
+// and the rest is never called.
 namespace WinWindow {
 
 #ifdef Q_OS_WIN
@@ -25,10 +26,6 @@ bool handleNativeEvent(void* message, qintptr* result);
 void showSystemMenu(QWidget* window);
 #else
 inline void removeTitleBar(QWidget*) {}
-inline bool handleNativeEvent(void*, qintptr*) {
-    return false;
-}
-inline void showSystemMenu(QWidget*) {}
 #endif
 
 } // namespace WinWindow

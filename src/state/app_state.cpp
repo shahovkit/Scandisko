@@ -43,7 +43,6 @@ void AppState::startScan(const QStringList& paths) {
     m_tree = nullptr;
     m_chartRoot = NoNode;
     m_history.clear();
-    m_selectedNode = NoNode;
     m_scanError.clear();
     m_progress = ScanProgress();
     m_expandedSmallGroups.clear();
@@ -87,7 +86,6 @@ void AppState::resetToIdle() {
     m_tree = nullptr;
     m_chartRoot = NoNode;
     m_history.clear();
-    m_selectedNode = NoNode;
     m_expandedSmallGroups.clear();
     m_scanError.clear();
     m_progress = ScanProgress();
@@ -169,11 +167,6 @@ void AppState::setLanguage(const QString& lang) {
     emit stateChanged();
 }
 
-void AppState::selectNode(NodeIndex idx) {
-    m_selectedNode = idx;
-    emit stateChanged();
-}
-
 void AppState::setChartRoot(NodeIndex idx) {
     if (idx == m_chartRoot) return;
     if (m_chartRoot != NoNode) m_history.append(m_chartRoot);
@@ -240,11 +233,7 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
         if (m_history[i] == m_history[i - 1]) m_history.removeAt(i);
 
     const bool rootRemoved = inRemoved(m_chartRoot);
-    const bool selectionRemoved = m_selectedNode != NoNode && inRemoved(m_selectedNode);
     m_tree->removeSubtree(idx);
-
-    // A selection inside the removed subtree moves to what is left above it.
-    if (selectionRemoved) m_selectedNode = parentIdx;
 
     if (rootRemoved) {
         m_chartRoot = (parentIdx != NoNode) ? parentIdx : m_tree->root();

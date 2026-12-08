@@ -686,8 +686,6 @@ void SunburstWidget::mousePressEvent(QMouseEvent* event) {
         emit toggleSmallGroup(seg.smallGroupParent);
     } else if (seg.canOpen) {
         emit navigateInto(seg.nodeIndex);
-    } else if (seg.nodeIndex != NoNode) {
-        emit selectNode(seg.nodeIndex);
     }
 }
 

@@ -137,17 +137,6 @@ QString ScanTree::path(NodeIndex idx) const {
     return result;
 }
 
-void ScanTree::setInaccessibleDirs(NodeIndex idx, const QStringList& dirs) {
-    if (dirs.isEmpty())
-        m_inaccessibleDirs.remove(idx);
-    else
-        m_inaccessibleDirs[idx] = dirs;
-}
-
-QStringList ScanTree::inaccessibleDirs(NodeIndex idx) const {
-    return m_inaccessibleDirs.value(idx);
-}
-
 void ScanTree::removeSubtree(NodeIndex idx) {
     if (idx == NoNode || idx >= static_cast<NodeIndex>(m_nodes.size())) return;
 
@@ -197,7 +186,6 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         m_nodes[cur].size = 0;
         m_logicalSize[cur] = 0;
         m_nodes[cur].parent = NoNode;
-        m_inaccessibleDirs.remove(cur);
         m_scanRootPaths.remove(cur);
     }
 }

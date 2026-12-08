@@ -418,7 +418,6 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
 
     connect(m_chart, &SunburstWidget::navigateInto, m_state, &AppState::navigateInto);
     connect(m_chart, &SunburstWidget::navigateUp, m_state, &AppState::navigateUp);
-    connect(m_chart, &SunburstWidget::selectNode, m_state, &AppState::selectNode);
     connect(m_chart, &SunburstWidget::toggleSmallGroup, m_state, &AppState::toggleSmallGroup);
     connect(m_chart, &SunburstWidget::hoverChanged, this, &ResultsPage::updateStatus);
     connect(m_chart, &SunburstWidget::legendChanged, this,
