@@ -112,22 +112,32 @@ QString ScanTree::name(NodeIndex idx) const {
 }
 
 QString ScanTree::path(NodeIndex idx) const {
-    // Build path by walking parent chain, then joining
+    // Walk up to the nearest scan root with a recorded path, collecting the
+    // names below it, then join them onto that path.
     QVector<NodeIndex> chain;
-    NodeIndex cur = idx;
-    while (cur != NoNode) {
+    QString result;
+    bool anchored = false;
+    for (NodeIndex cur = idx; cur != NoNode; cur = m_nodes[cur].parent) {
+        const auto it = m_scanRootPaths.constFind(cur);
+        if (it != m_scanRootPaths.cend()) {
+            result = *it;
+            anchored = true;
+            break;
+        }
         chain.append(cur);
-        cur = m_nodes[cur].parent;
     }
 
-    // Root name is the full root path (e.g. "C:\\" or "/"). A scan of several
-    // drives has an unnamed root above them, which is not part of any path.
-    if (chain.isEmpty()) return {};
-    if (chain.size() > 1 && m_nodes[chain.last()].nameLength == 0)
-        chain.removeLast();
+    if (!anchored) {
+        // Without a recorded path the root's name starts the path (a drive
+        // root is named "C:\\" or "/"). A scan of several targets has an
+        // unnamed root above them, which is not part of any path.
+        if (chain.isEmpty()) return {};
+        if (chain.size() > 1 && m_nodes[chain.last()].nameLength == 0)
+            chain.removeLast();
+        result = name(chain.takeLast());
+    }
 
-    QString result = name(chain.last());
-    for (int i = chain.size() - 2; i >= 0; --i) {
+    for (int i = chain.size() - 1; i >= 0; --i) {
         if (!result.endsWith('/') && !result.endsWith('\\'))
             result += QDir::separator();
         result += name(chain[i]);
@@ -200,5 +210,6 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         m_logicalSize[cur] = 0;
         m_nodes[cur].parent = NoNode;
         m_inaccessibleDirs.remove(cur);
+        m_scanRootPaths.remove(cur);
     }
 }

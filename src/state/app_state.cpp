@@ -246,9 +246,11 @@ void AppState::deleteNodeFromTree(NodeIndex idx) {
         if (m_history[i] == m_history[i - 1]) m_history.removeAt(i);
 
     const bool rootRemoved = inRemoved(m_chartRoot);
+    const bool selectionRemoved = m_selectedNode != NoNode && inRemoved(m_selectedNode);
     m_tree->removeSubtree(idx);
 
-    if (m_selectedNode == idx)
+    // A selection inside the removed subtree moves to what is left above it.
+    if (selectionRemoved)
         m_selectedNode = parentIdx;
 
     if (rootRemoved) {

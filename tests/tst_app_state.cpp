@@ -174,6 +174,14 @@ void TestAppState::deleteKeepsOtherSelection() {
     m_state->selectNode(m_docs);
     m_state->deleteNodeFromTree(m_empty);
     QCOMPARE(m_state->selectedNode(), m_docs);
+
+    // Removing something inside the selection keeps it too.
+    m_state->deleteNodeFromTree(m_deep);
+    QCOMPARE(m_state->selectedNode(), m_docs);
+
+    m_state->selectNode(NoNode);
+    m_state->deleteNodeFromTree(m_a);
+    QCOMPARE(m_state->selectedNode(), NoNode);
 }
 
 void TestAppState::deleteChartRootMovesToParent() {
@@ -184,7 +192,9 @@ void TestAppState::deleteChartRootMovesToParent() {
     // Shown and remembered folders inside the removed one are gone; the
     // chart shows what is left above it.
     QCOMPARE(m_state->chartRoot(), m_root);
-    QCOMPARE(m_state->selectedNode(), m_deep);   // only an exact match moves
+    // A selection inside the removed folder moves to its parent, as does one
+    // on the removed folder itself.
+    QCOMPARE(m_state->selectedNode(), m_root);
     QVERIFY(!m_state->canNavigateBack());
     QCOMPARE(m_state->tree()->logicalSize(m_root), 1000);
 }

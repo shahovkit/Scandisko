@@ -117,12 +117,16 @@ void TestScanner::folderScanPathsAreAbsolute() {
     QVERIFY(tree);
     const ScanTree& t = *tree;
     const NodeIndex docs = child(t, t.root(), QStringLiteral("docs"));
-    const QString expected = QDir::toNativeSeparators(QDir(m_dir.path()).filePath(QStringLiteral("docs")));
-    // Known bug: the root of a folder scan holds only the folder's name, so
-    // paths (Copy path, Show in Explorer, Delete) come out relative.
-    QEXPECT_FAIL("", "folder scan root is named after the folder, not its full path", Continue);
-    QCOMPARE(t.path(docs), expected);
-    QCOMPARE(t.path(docs), QFileInfo(m_dir.path()).fileName() + QDir::separator() + "docs");
+    const NodeIndex deep = child(t, docs, QStringLiteral("deep"));
+    const NodeIndex inner = child(t, deep, QStringLiteral("inner.txt"));
+    const QDir dir(m_dir.path());
+    // The root is named after the folder alone, but paths (Copy path, Show in
+    // Explorer, Delete) are full ones that point at the real files.
+    QCOMPARE(t.name(t.root()), QFileInfo(m_dir.path()).fileName());
+    QCOMPARE(t.path(t.root()), QDir::toNativeSeparators(dir.absolutePath()));
+    QCOMPARE(t.path(docs), QDir::toNativeSeparators(dir.filePath(QStringLiteral("docs"))));
+    QCOMPARE(t.path(inner), QDir::toNativeSeparators(dir.filePath(QStringLiteral("docs/deep/inner.txt"))));
+    QVERIFY(QFileInfo::exists(t.path(inner)));
 }
 
 void TestScanner::scanSeveralFolders() {
@@ -143,6 +147,10 @@ void TestScanner::scanSeveralFolders() {
     QCOMPARE(t.logicalSize(t.root()), 6350 + 123);
     QCOMPARE(t.size(t.root()), t.size(first) + t.size(second));
     QCOMPARE(t.nodeCount(), 1u + 8u + 2u);
+
+    const NodeIndex only = child(t, second, QStringLiteral("only.txt"));
+    QCOMPARE(t.path(only), QDir::toNativeSeparators(QDir(m_dir2.path()).filePath(QStringLiteral("only.txt"))));
+    QCOMPARE(t.path(first), QDir::toNativeSeparators(QDir(m_dir.path()).absolutePath()));
 }
 
 void TestScanner::missingFolderIsInaccessible() {

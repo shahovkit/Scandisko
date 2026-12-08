@@ -391,6 +391,9 @@ void ScanEngine::run() {
         for (Target& t : targets)
             t.node = tree->addNode(rootIdx, rootNameOf(t.resolved), ScanNodeKind::Directory, 0, true);
     }
+    // A folder's node is named after the folder alone; paths start from its full path.
+    for (const Target& t : targets)
+        tree->setScanRootPath(t.node, t.resolved);
 
     int itemsProcessed = 0;
     qint64 bytesAccounted = 0;

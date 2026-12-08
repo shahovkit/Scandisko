@@ -23,6 +23,7 @@ private slots:
     void removeRootIsIgnored();
     void path();
     void pathUnderSlashRoot();
+    void scanRootPath();
     void virtualRoot();
     void isScanRoot();
     void finishBuildingKeepsOperationsWorking();
@@ -245,11 +246,41 @@ void TestScanTree::path() {
     QCOMPARE(t.path(win), QStringLiteral("C:\\Windows"));
     QCOMPARE(t.path(dll), QStringLiteral("C:\\Windows") + sep + "System32" + sep + "x.dll");
 
-    // A folder scan's root is named after the folder only.
+    // Without a recorded scan root path, the root's name starts the path.
     ScanTree f;
     const NodeIndex froot = f.addNode(NoNode, QStringLiteral("Music"), ScanNodeKind::Directory, 0);
     const NodeIndex song = f.addNode(froot, QStringLiteral("a.mp3"), ScanNodeKind::File, 1);
     QCOMPARE(f.path(song), QStringLiteral("Music") + sep + "a.mp3");
+}
+
+void TestScanTree::scanRootPath() {
+    const QString sep = QDir::separator();
+    ScanTree t;
+    const NodeIndex root = t.addNode(NoNode, QStringLiteral("Music"), ScanNodeKind::Directory, 0);
+    const NodeIndex album = t.addNode(root, QStringLiteral("Album"), ScanNodeKind::Directory, 0);
+    const NodeIndex song = t.addNode(album, QStringLiteral("a.mp3"), ScanNodeKind::File, 1);
+    t.setScanRootPath(root, QStringLiteral("D:\\Users\\me\\Music"));
+
+    QCOMPARE(t.name(root), QStringLiteral("Music"));   // the display name stays short
+    QCOMPARE(t.path(root), QStringLiteral("D:\\Users\\me\\Music"));
+    QCOMPARE(t.path(song), QStringLiteral("D:\\Users\\me\\Music") + sep + "Album" + sep + "a.mp3");
+
+    // Under the unnamed root of a scan of several targets.
+    ScanTree m;
+    const NodeIndex v = m.addNode(NoNode, QString(), ScanNodeKind::Directory, 0);
+    const NodeIndex music = m.addNode(v, QStringLiteral("Music"), ScanNodeKind::Directory, 0);
+    const NodeIndex games = m.addNode(v, QStringLiteral("Games"), ScanNodeKind::Directory, 0);
+    const NodeIndex track = m.addNode(music, QStringLiteral("t.flac"), ScanNodeKind::File, 1);
+    const NodeIndex save = m.addNode(games, QStringLiteral("save"), ScanNodeKind::File, 1);
+    m.setScanRootPath(music, QStringLiteral("/home/me/Music"));
+    m.setScanRootPath(games, QStringLiteral("/"));
+    QCOMPARE(m.path(v), QString());
+    QCOMPARE(m.path(track), QStringLiteral("/home/me/Music") + sep + "t.flac");
+    QCOMPARE(m.path(save), QStringLiteral("/save"));   // no doubled separator
+
+    // Removing a scan root forgets its path.
+    m.removeSubtree(music);
+    QCOMPARE(m.path(music), QStringLiteral("Music"));
 }
 
 void TestScanTree::pathUnderSlashRoot() {

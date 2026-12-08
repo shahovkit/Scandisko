@@ -58,7 +58,14 @@ public:
     Node& node(NodeIndex idx) { return m_nodes[idx]; }
 
     QString name(NodeIndex idx) const;
+    // Full path on disk. Starts from the nearest ancestor with a recorded
+    // scan root path (setScanRootPath()), else from the root's name.
     QString path(NodeIndex idx) const;
+
+    // Records the full path of a scanned folder or drive. Its name stays short
+    // for display ("Music"), while path() of everything inside starts here
+    // ("D:\Music\a.mp3").
+    void setScanRootPath(NodeIndex idx, const QString& fullPath) { m_scanRootPaths[idx] = fullPath; }
 
     NodeIndex parent(NodeIndex idx) const { return m_nodes[idx].parent; }
     NodeIndex firstChild(NodeIndex idx) const { return m_nodes[idx].firstChild; }
@@ -126,4 +133,7 @@ private:
 
     // Sparse map: only inaccessible-type nodes have entries
     QHash<NodeIndex, QStringList> m_inaccessibleDirs;
+
+    // Full paths of the scan roots (one per scanned folder or drive).
+    QHash<NodeIndex, QString> m_scanRootPaths;
 };
