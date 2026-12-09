@@ -50,7 +50,7 @@ the way.
 
 - **Simple.** One window, three screens: pick a drive, watch the scan, explore the
   chart. No wizards, no ads, no "optimizer" or cleanup suggestions.
-- **Lightweight.** A single file of about 21 MB on Windows and 31 MB on macOS and Linux.
+- **Lightweight.** A single file of about 18 MB on Windows, 24 MB on macOS and 29 MB on Linux.
   Nothing to install, no services or background processes, no network access, and no
   settings or cache files left behind.
 - **Nothing happens on its own.** A scan starts only when you pick what to scan. There
