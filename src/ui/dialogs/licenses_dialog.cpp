@@ -77,7 +77,8 @@ LicensesDialog::LicensesDialog(QWidget* parent) : QDialog(parent) {
 }
 
 void LicensesDialog::showDocument(int index) {
-    for (QAbstractButton* button : m_tabs->buttons()) {
+    const QList<QAbstractButton*> buttons = m_tabs->buttons();
+    for (QAbstractButton* button : buttons) {
         const bool shown = m_tabs->id(button) == index;
         button->setProperty("kind", shown ? QStringLiteral("primary") : QString());
         button->style()->unpolish(button);
