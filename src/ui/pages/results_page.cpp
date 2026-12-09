@@ -90,7 +90,7 @@ QFrame* ResultsPage::buildToolbar() {
     tl->addWidget(m_rescanBtn);
     tl->addWidget(m_settingsBtn);
 #ifdef Q_OS_MACOS
-    m_settingsBtn->hide();   // in the app menu: Scandisko > Settings…
+    m_settingsBtn->hide();   // in the menu bar: Settings > Open Settings…
 #endif
     m_newScanBtn = new QPushButton;
     m_newScanBtn->setProperty("kind", QStringLiteral("primary"));

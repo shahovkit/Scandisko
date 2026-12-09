@@ -40,8 +40,8 @@ QFrame* DrivesPage::buildToolbar() {
     tl->setContentsMargins(16, 0, 8, 0);
     tl->setSpacing(10);
 #ifdef Q_OS_MACOS
-    // macOS shows the app's name in the menu bar and keeps Settings in the app
-    // menu, so this bar is just the window's title bar.
+    // macOS shows the app's name in the menu bar and keeps Settings in its own
+    // menu there, so this bar is just the window's title bar.
     tl->addStretch();
 #else
     tl->addWidget(new LogoMark(true));

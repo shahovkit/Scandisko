@@ -15,6 +15,7 @@
 #include <QApplication>
 #include <QFrame>
 #include <QLayout>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -94,13 +95,7 @@ MainWindow::MainWindow(AppState* state, QWidget* parent) : QMainWindow(parent), 
 #endif
 
 #ifdef Q_OS_MACOS
-    // Settings live in the app menu (Scandisko > Settings…, ⌘,) rather than
-    // in the window. Qt moves the action there and hides the menu holding it.
-    auto* settingsAction = new QAction(this);
-    settingsAction->setMenuRole(QAction::PreferencesRole);
-    settingsAction->setShortcut(QKeySequence::Preferences);
-    connect(settingsAction, &QAction::triggered, this, &MainWindow::openSettings);
-    menuBar()->addMenu(QString())->addAction(settingsAction);
+    buildSettingsMenu();
 #endif
 
     connect(m_drivesPage, &DrivesPage::settingsRequested, this, &MainWindow::openSettings);
@@ -156,10 +151,33 @@ void MainWindow::onStateChanged() {
 }
 
 void MainWindow::onLanguageChanged() {
+#ifdef Q_OS_MACOS
+    updateMenuTexts();
+#endif
     m_drivesPage->refresh();
     m_scanPage->updateFromState();
     m_resultsPage->updateFromState();
 }
+
+#ifdef Q_OS_MACOS
+// Settings have their own menu, right after the app menu (Settings > Open
+// Settings…, ⌘,), rather than a button in the window. NoRole keeps Qt from
+// moving the item into the app menu, as it would by its text.
+void MainWindow::buildSettingsMenu() {
+    m_settingsMenu = menuBar()->addMenu(QString());
+    m_settingsAction = m_settingsMenu->addAction(QString());
+    m_settingsAction->setMenuRole(QAction::NoRole);
+    m_settingsAction->setShortcut(QKeySequence::Preferences);
+    connect(m_settingsAction, &QAction::triggered, this, &MainWindow::openSettings);
+    updateMenuTexts();
+}
+
+void MainWindow::updateMenuTexts() {
+    auto& s = Strings::instance();
+    m_settingsMenu->setTitle(s.t("toolbar.settings"));
+    m_settingsAction->setText(s.t("menu.open_settings"));
+}
+#endif
 
 void MainWindow::fixAccess() {
     switch (SystemInfo::accessFix()) {

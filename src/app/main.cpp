@@ -4,30 +4,9 @@
 #include <QApplication>
 #include <QIcon>
 #include <QTimer>
-#include <QTranslator>
-
-#ifdef Q_OS_MACOS
-// Qt titles the app menu's settings item "Preferences...", the name macOS
-// used before Ventura, and reads that title through Qt's translations.
-// This supplies the current name; the rest of the app menu is Qt's.
-class AppMenuTitles : public QTranslator {
-public:
-    bool isEmpty() const override { return false; }
-    QString translate(const char* context, const char* sourceText, const char*, int) const override {
-        if (qstrcmp(sourceText, "Preferences...") == 0
-            && (qstrcmp(context, "MAC_APPLICATION_MENU") == 0 || qstrcmp(context, "QMenuBar") == 0))
-            return QString::fromUtf8("Settings…");
-        return {};
-    }
-};
-#endif
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-#ifdef Q_OS_MACOS
-    AppMenuTitles appMenuTitles;
-    app.installTranslator(&appMenuTitles);
-#endif
     app.setApplicationName(QStringLiteral("Scandisko"));
     app.setWindowIcon(QIcon(QStringLiteral(":/icon.png")));
     Theme::apply();

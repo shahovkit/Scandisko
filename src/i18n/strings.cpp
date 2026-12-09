@@ -17,6 +17,7 @@ constexpr Translation Translations[] = {
     {u"toolbar.scan", u"Scan", u"Сканировать"},
     {u"toolbar.cancel", u"Cancel", u"Отмена"},
     {u"toolbar.settings", u"Settings", u"Настройки"},
+    {u"menu.open_settings", u"Open Settings…", u"Открыть настройки…"},
     {u"window.minimize", u"Minimize", u"Свернуть"},
     {u"window.maximize", u"Maximize", u"Развернуть"},
     {u"window.restore", u"Restore Down", u"Свернуть в окно"},
