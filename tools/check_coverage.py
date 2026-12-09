@@ -17,9 +17,14 @@ chrome and OS dialogs are checked by running the app).
 
 Floors only ever go up.
 
+It also prints the overall coverage: every line under src/ the tests' code
+holds, floored or not. With --badge it writes that figure as a shields.io
+endpoint file (https://shields.io/badges/endpoint-badge), which CI publishes
+for the README's coverage badge.
+
   python tools/check_coverage.py --report <coverage.xml> --source-dir <repo root>
                                  --build-dir <build dir> [--test-results <junit.xml>]
-                                 [--details]
+                                 [--details] [--badge <coverage-badge.json>]
 """
 
 from __future__ import annotations
@@ -173,6 +178,18 @@ def failed_tests(results: Path) -> list[str]:
             if case.get("status") != "run" or case.find("failure") is not None or case.find("error") is not None]
 
 
+def overall(files: dict[str, FileLines]) -> float:
+    return percent(sum(len(f.covered) for f in files.values()), sum(f.total for f in files.values()))
+
+
+def write_badge(path: Path, coverage: float) -> None:
+    """A shields.io endpoint file: the figure, colored like Codecov's badges."""
+    steps = ((90, "brightgreen"), (80, "green"), (70, "yellowgreen"), (60, "yellow"), (50, "orange"))
+    color = next((name for limit, name in steps if coverage >= limit), "red")
+    badge = {"schemaVersion": 1, "label": "coverage", "message": f"{coverage:.0f}%", "color": color}
+    path.write_text(json.dumps(badge) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--report", type=Path, required=True, help="Cobertura XML")
@@ -180,6 +197,7 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path, required=True, help="holds compile_commands.json")
     parser.add_argument("--test-results", type=Path, help="ctest's JUnit report (--output-junit)")
     parser.add_argument("--details", action="store_true", help="per-file coverage and uncovered lines")
+    parser.add_argument("--badge", type=Path, help="write the overall figure as a shields.io endpoint file")
     args = parser.parse_args()
 
     if not args.report.is_file():
@@ -192,6 +210,10 @@ def main() -> int:
         return 1
     problems = failed_tests(args.test_results) if args.test_results else []
     problems += check(files, compiled_sources(args.build_dir, src), args.details)
+    total = overall(files)
+    print(f"Overall: {total:.1f}% of the lines under src/ that the tests build")
+    if args.badge:
+        write_badge(args.badge, total)
     for problem in problems:
         print(problem)
     if problems:

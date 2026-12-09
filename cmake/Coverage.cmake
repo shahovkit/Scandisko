@@ -49,7 +49,8 @@ set(_check_coverage
     ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_coverage.py
     --report ${SCANDISKO_COVERAGE_REPORT}
     --source-dir ${PROJECT_SOURCE_DIR}
-    --build-dir ${CMAKE_BINARY_DIR})
+    --build-dir ${CMAKE_BINARY_DIR}
+    --badge ${CMAKE_BINARY_DIR}/coverage-badge.json)
 set(_ctest ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} -C $<CONFIG> --output-on-failure)
 
 # The real target, in a coverage build.

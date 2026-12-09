@@ -1,6 +1,7 @@
 # Scandisko
 
 [![CI](https://github.com/shahovkit/Scandisko/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahovkit/Scandisko/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fshahovkit%2FScandisko%2Fbadges%2Fcoverage.json)](#tests-and-checks)
 [![Release](https://img.shields.io/github/v/release/shahovkit/Scandisko)](https://github.com/shahovkit/Scandisko/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
@@ -270,7 +271,9 @@ Each step is a target of its own as well. The coverage step configures an instru
 build in `<build>/coverage` and runs the tests there (MSVC: Visual Studio's
 `Microsoft.CodeCoverage.Console`; GCC and Clang: gcovr). The floors are `core/` and
 `i18n/` 95%, the sunburst layout 90%, `state/`, `scanner/` and `platform/file_ops` 80%;
-they may only go up.
+they may only go up. The step also prints the overall figure, every line under `src/` that
+the tests build; on `main`, CI puts it on the `badges` branch for the README's coverage
+badge.
 
 CI (`.github/workflows/ci.yml`) runs on every push and pull request: Windows runs
 `tools/build.ps1 -Check`, Linux builds with GCC and then with clazy, macOS builds; all three
