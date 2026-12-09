@@ -1,8 +1,11 @@
 #include "ui/dialogs/settings_dialog.h"
 #include "i18n/strings.h"
 #include "state/app_state.h"
+#include "ui/dialogs/licenses_dialog.h"
+#include "ui/style/theme.h"
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -60,6 +63,10 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent) : QDialog(paren
 
     layout->addSpacing(8);
 
+    addAboutSection(layout);
+
+    layout->addSpacing(8);
+
     auto* buttonRow = new QHBoxLayout;
     buttonRow->addStretch();
     m_closeBtn = new QPushButton;
@@ -73,6 +80,30 @@ SettingsDialog::SettingsDialog(AppState* state, QWidget* parent) : QDialog(paren
 
     updateTexts();
     updateSelection();
+}
+
+// About: version, copyright, and the licenses built into the app.
+void SettingsDialog::addAboutSection(QVBoxLayout* layout) {
+    m_aboutLabel = new QLabel;
+    m_aboutLabel->setStyleSheet(QStringLiteral("font-weight: 500;"));
+    layout->addWidget(m_aboutLabel);
+
+    m_versionLabel = new QLabel;
+    layout->addWidget(m_versionLabel);
+
+    m_copyrightLabel = new QLabel;
+    m_copyrightLabel->setStyleSheet(Theme::textStyle(Theme::TextDim));
+    layout->addWidget(m_copyrightLabel);
+
+    auto* licensesRow = new QHBoxLayout;
+    m_licensesBtn = new QPushButton;
+    connect(m_licensesBtn, &QPushButton::clicked, this, [this] {
+        LicensesDialog dialog(this);
+        dialog.exec();
+    });
+    licensesRow->addWidget(m_licensesBtn);
+    licensesRow->addStretch();
+    layout->addLayout(licensesRow);
 }
 
 void SettingsDialog::onStateChanged() {
@@ -93,6 +124,10 @@ void SettingsDialog::updateTexts() {
     m_scanLabel->setText(s.t("settings.scan"));
     m_endlessScan->setText(s.t("settings.endless_scan"));
 #endif
+    m_aboutLabel->setText(s.t("settings.about"));
+    m_versionLabel->setText(s.t("settings.version", {{"version", QCoreApplication::applicationVersion()}}));
+    m_copyrightLabel->setText(s.t("settings.copyright"));
+    m_licensesBtn->setText(s.t("settings.licenses"));
     m_closeBtn->setText(s.t("actions.close"));
 }
 

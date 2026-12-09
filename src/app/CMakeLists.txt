@@ -11,7 +11,9 @@ set_target_properties(Scandisko PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 target_link_libraries(Scandisko PRIVATE
     scandisko_ui scandisko_state scandisko_platform scandisko_i18n scandisko_core Qt6::Widgets)
 
-# Qt resource file: the window icons.
+target_compile_definitions(Scandisko PRIVATE SCANDISKO_VERSION="${PROJECT_VERSION}")
+
+# Qt resource file: the window icons, and the licenses (shown in Settings).
 qt_add_resources(SCANDISKO_QRC_SOURCES ${SCANDISKO_RESOURCES}/resources.qrc)
 target_sources(Scandisko PRIVATE ${SCANDISKO_QRC_SOURCES})
 
@@ -36,7 +38,7 @@ if(APPLE)
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.shahovkit.scandisko"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "© 2026 shahovkit"
+        MACOSX_BUNDLE_COPYRIGHT "© 2026 Shakhov Nikita"
         MACOSX_BUNDLE_ICON_FILE ${MACOSX_ICON_NAME}
     )
 
@@ -71,4 +73,8 @@ if(UNIX AND NOT APPLE)
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES ${SCANDISKO_RESOURCES}/linux/scandisko.png
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
+    # The license texts (NOTICE.md: the reserved name and logo, Qt's notice).
+    install(FILES ${PROJECT_SOURCE_DIR}/LICENSE ${PROJECT_SOURCE_DIR}/NOTICE.md
+        ${PROJECT_SOURCE_DIR}/LICENSES/LGPL-3.0-only.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/scandisko)
 endif()

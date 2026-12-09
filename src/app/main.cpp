@@ -8,6 +8,7 @@
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Scandisko"));
+    app.setApplicationVersion(QStringLiteral(SCANDISKO_VERSION));   // project(VERSION) in CMakeLists.txt
     app.setWindowIcon(QIcon(QStringLiteral(":/icon.png")));
     Theme::apply();
 

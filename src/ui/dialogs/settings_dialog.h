@@ -7,6 +7,7 @@ class QRadioButton;
 class QLabel;
 class QPushButton;
 class QCheckBox;
+class QVBoxLayout;
 
 class SettingsDialog : public QDialog {
     Q_OBJECT
@@ -19,6 +20,7 @@ private slots:
     void onLanguageChanged();
 
 private:
+    void addAboutSection(QVBoxLayout* layout);
     void updateTexts();
     void updateSelection();
 
@@ -34,5 +36,9 @@ private:
     QLabel* m_scanLabel;
     QCheckBox* m_endlessScan;
 #endif
+    QLabel* m_aboutLabel = nullptr;
+    QLabel* m_versionLabel = nullptr;
+    QLabel* m_copyrightLabel = nullptr;
+    QPushButton* m_licensesBtn = nullptr;
     QPushButton* m_closeBtn;
 };

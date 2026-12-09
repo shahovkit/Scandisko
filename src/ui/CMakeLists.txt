@@ -22,6 +22,7 @@ add_library(scandisko_ui STATIC
     controls/progress_line.cpp controls/progress_line.h
     controls/pulse_dot.cpp controls/pulse_dot.h
     controls/status_line.cpp controls/status_line.h
+    dialogs/licenses_dialog.cpp dialogs/licenses_dialog.h
     dialogs/settings_dialog.cpp dialogs/settings_dialog.h
     pages/drives_page.cpp pages/drives_page.h
     pages/results_page.cpp pages/results_page.h

@@ -3,4 +3,9 @@
         <file alias="icon.png">disco.png</file>
         <file>disco-mark.png</file>
     </qresource>
+    <qresource prefix="/licenses">
+        <file alias="NOTICE.md">../NOTICE.md</file>
+        <file alias="LICENSE">../LICENSE</file>
+        <file alias="LGPL-3.0-only.txt">../LICENSES/LGPL-3.0-only.txt</file>
+    </qresource>
 </RCC>

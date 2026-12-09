@@ -309,7 +309,9 @@ Scandisko's source code is licensed under the **GNU General Public License v3.0 
 by the GPL: you may build and use them yourself and share unmodified copies for free,
 but a modified version must have a different name and icon, and publishing in an app
 store under the Scandisko name needs permission. The details, the terms for
-contributions and the Qt (LGPLv3) notice are in [`NOTICE.md`](NOTICE.md).
+contributions and the Qt (LGPLv3) notice are in [`NOTICE.md`](NOTICE.md). The app carries
+all three texts built in (*Settings › About › Licenses…*); the macOS `.dmg` and the Linux
+install (`share/licenses/scandisko`) have them as files too.
 
 ## Notes
 

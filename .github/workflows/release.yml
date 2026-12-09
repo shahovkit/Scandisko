@@ -235,12 +235,13 @@ jobs:
           if /usr/bin/pgrep -q oahd; then start arch -x86_64; else echo "No Rosetta: Intel code not started"; fi
 
       - name: Make the .dmg
-        # The app and a link to /Applications to drag it onto. hdiutil sometimes
-        # fails on CI with "Resource busy": retry.
+        # The app, a link to /Applications to drag it onto, and the licenses.
+        # hdiutil sometimes fails on CI with "Resource busy": retry.
         run: |
-          mkdir -p dmg dist
+          mkdir -p dmg/Licenses dist
           ditto build/Scandisko.app dmg/Scandisko.app
           ln -s /Applications dmg/Applications
+          cp LICENSE NOTICE.md LICENSES/LGPL-3.0-only.txt dmg/Licenses/
           dmg="dist/Scandisko-${{ needs.version.outputs.name }}-macos-universal.dmg"
           for attempt in 1 2 3; do
             hdiutil create -volname Scandisko -srcfolder dmg -fs HFS+ -format UDZO -ov "$dmg" && break
