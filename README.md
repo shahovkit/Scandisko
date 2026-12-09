@@ -302,6 +302,15 @@ docs/ARCHITECTURE.md       Layer rules, where new code goes, how-tos, known issu
 CMakeLists.txt             Project setup; each src/<layer>/CMakeLists.txt builds its library
 ```
 
+## License
+
+Scandisko's source code is licensed under the **GNU General Public License v3.0 only**
+([`LICENSE`](LICENSE)). The name *Scandisko* and its logo and icons are **not** covered
+by the GPL: you may build and use them yourself and share unmodified copies for free,
+but a modified version must have a different name and icon, and publishing in an app
+store under the Scandisko name needs permission. The details, the terms for
+contributions and the Qt (LGPLv3) notice are in [`NOTICE.md`](NOTICE.md).
+
 ## Notes
 
 - Build directories (`build/`, `build-*/`) are git-ignored; build out-of-source as
