@@ -177,7 +177,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: windows
+          # The file itself, not zipped: the artifact takes the file's name.
+          archive: false
           path: dist/*
           retention-days: 14
           if-no-files-found: error
@@ -249,7 +250,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: macos
+          # The file itself, not zipped: the artifact takes the file's name.
+          archive: false
           path: dist/*
           retention-days: 14
           if-no-files-found: error
@@ -332,7 +334,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: linux
+          # The file itself, not zipped: the artifact takes the file's name.
+          archive: false
           path: dist/*
           retention-days: 14
           if-no-files-found: error
@@ -347,12 +350,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          path: dist
-          merge-multiple: true
+          path: artifacts
 
-      - name: Checksums
-        working-directory: dist
-        run: sha256sum Scandisko-* | tee SHA256SUMS.txt
+      - name: Collect the files and their checksums
+        run: |
+          mkdir dist
+          find artifacts -type f -name 'Scandisko-*' -exec cp {} dist/ \;
+          cd dist
+          [ "$(ls | wc -l)" = 3 ] || { ls -l; echo "::error::Expected 3 files"; exit 1; }
+          sha256sum Scandisko-* | tee SHA256SUMS.txt
 
       - name: Create the draft release
         env:
