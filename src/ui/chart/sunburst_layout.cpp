@@ -90,7 +90,7 @@ void SunburstLayout::addChildren(NodeIndex idx, int parentSeg, int depth, double
     const qint64 groupValue = grouped.hasSmallGroup ? grouped.smallGroup.size : 0;
     qint64 total = groupValue;
     for (NodeIndex c : std::as_const(grouped.significant)) total += std::max<qint64>(0, m_tree->size(c));
-    const double denom = static_cast<double>(std::max(total, m_tree->size(idx)));
+    const double denom = static_cast<double>(std::max<qint64>(total, m_tree->size(idx)));
     if (denom <= 0) return;
 
     double a = a0;
