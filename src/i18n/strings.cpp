@@ -115,7 +115,6 @@ constexpr Translation Translations[] = {
     {u"settings.chart", u"Chart", u"Диаграмма"},
     {u"settings.chart_labels", u"Show file and folder names", u"Показывать имена файлов и папок"},
     {u"settings.scan", u"Scan", u"Сканирование"},
-    {u"settings.scan_music", u"Play music during scans", u"Музыка во время сканирования"},
 #ifdef SCANDISKO_DEV_TOOLS
     {u"settings.endless_scan", u"Endless scan (developer): the scan screen stays until Cancel",
      u"Бесконечное сканирование (для разработки): экран сканирования до отмены"},

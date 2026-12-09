@@ -32,7 +32,7 @@ add_library(scandisko_ui STATIC
 )
 scandisko_layer(scandisko_ui)
 target_link_libraries(scandisko_ui
-    PUBLIC scandisko_state scandisko_core scandisko_platform scandisko_audio scandisko_i18n Qt6::Widgets)
+    PUBLIC scandisko_state scandisko_core scandisko_platform scandisko_i18n Qt6::Widgets)
 
 if(WIN32)
     # The window buttons that replace the removed title bar.

@@ -12,7 +12,7 @@ Microsoft's collector exits 0 whatever the tests return.
 
 Every .cpp/.mm the build compiles inside a floored layer counts, from
 compile_commands.json: a new file no test reaches fails its layer too. The rest
-of ui/, audio/, app/ and platform/ have no floor (painting, sound, window
+of ui/, app/ and platform/ have no floor (painting, window
 chrome and OS dialogs are checked by running the app).
 
 Floors only ever go up.

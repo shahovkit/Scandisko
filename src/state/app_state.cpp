@@ -143,12 +143,6 @@ void AppState::setChartLabels(bool on) {
     emit stateChanged();
 }
 
-void AppState::setScanMusic(bool on) {
-    if (m_scanMusic == on) return;
-    m_scanMusic = on;
-    emit stateChanged();
-}
-
 #ifdef SCANDISKO_DEV_TOOLS
 void AppState::setEndlessScan(bool on) {
     if (m_endlessScan == on) return;

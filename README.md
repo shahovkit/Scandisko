@@ -159,7 +159,7 @@ cmake --build build
 ```
 
 The Linux backend is the generic one: it works, but has no hard-link or mount-boundary
-handling and plays no scan music (see `docs/ARCHITECTURE.md`, Known issues).
+handling (see `docs/ARCHITECTURE.md`, Known issues).
 
 ---
 
@@ -279,18 +279,17 @@ and where new code goes, are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```
 src/
-  app/                     main() and the main window              → ui, state, platform, audio, i18n, core
+  app/                     main() and the main window              → ui, state, platform, i18n, core
   ui/                      pages/ (drives, scan, results), chart/ (sunburst,
                            disco ball, legend), controls/, dialogs/,
                            style/ (theme, icons, palette: all colors)
-                                                                   → state, platform, audio, i18n, core
-  state/                   AppState: drives scans, holds results   → scanner, platform, audio, i18n, core
+                                                                   → state, platform, i18n, core
+  state/                   AppState: drives scans, holds results   → scanner, platform, i18n, core
   scanner/                 Scan engine + per-platform backends     → core
   platform/                System info, file ops, window chrome    → i18n
-  audio/                   Scan music and the ray keys             → QtCore only
   i18n/                    UI strings (en, ru)                     → QtCore only
   core/                    Scan tree, file types, formatSize       → QtCore only
-resources/                 App icons, scan music and its ray timeline; linux/: the
+resources/                 App icons; linux/: the
                            menu entry and icon that `cmake --install` puts in place
 tests/                     Qt Test suite (ctest)
 tools/                     build.ps1, build_static_qt.ps1, the structure, dev-tools and

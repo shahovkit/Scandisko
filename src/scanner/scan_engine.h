@@ -21,7 +21,7 @@ public:
     void cancel();
 #ifdef SCANDISKO_DEV_TOOLS
     // Developer tool: once listed, the scan waits for cancel() instead of
-    // completing, to keep the scan screen and its music playing. Set before start().
+    // completing, to keep the scan screen playing. Set before start().
     void setEndless(bool on) { m_endless = on; }
 #endif
 

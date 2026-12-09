@@ -39,12 +39,11 @@ from pathlib import Path
 # layer -> the other layers its files may include. Keep in step with the
 # target_link_libraries() calls in src/<layer>/CMakeLists.txt.
 LAYERS: dict[str, set[str]] = {
-    "app": {"ui", "state", "platform", "audio", "i18n", "core"},
-    "ui": {"state", "platform", "audio", "i18n", "core"},
-    "state": {"scanner", "platform", "audio", "i18n", "core"},
+    "app": {"ui", "state", "platform", "i18n", "core"},
+    "ui": {"state", "platform", "i18n", "core"},
+    "state": {"scanner", "platform", "i18n", "core"},
     "scanner": {"core"},
     "platform": {"i18n"},
-    "audio": set(),
     "i18n": set(),
     "core": set(),
 }

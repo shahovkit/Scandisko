@@ -73,7 +73,7 @@ ScanDial::ScanDial(QWidget* parent) : QWidget(parent) {
     // paintEvent covers every pixel (with the page colour), so nothing needs
     // drawing underneath first.
     setAttribute(Qt::WA_OpaquePaintEvent);
-    // Frames 16 ms apart, steady enough for rays on the beat (see FrameTimer).
+    // Frames 16 ms apart, for steady motion (see FrameTimer).
     connect(&m_anim, &FrameTimer::timeout, this, &ScanDial::tick);
 }
 
@@ -231,7 +231,7 @@ void ScanDial::paintFlashes(QPainter& p, QPointF c, double s, double now) {
     }
     p.restore();
 
-    // Rays about to show (scheduled ahead with the music), with the time left.
+    // Rays about to show, with the time left.
     clock.restart();
     for (Flash& f : m_rays.flashes()) {
         if (clock.nsecsElapsed() >= SpriteBudgetNs) break;

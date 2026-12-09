@@ -1,6 +1,5 @@
 #pragma once
 
-#include "audio/scan_music.h"
 #include "ui/chart/scan_dial.h"
 #include <QString>
 #include <QTimer>
@@ -41,9 +40,6 @@ private:
     QFrame* buildStats();
     void updatePathText();
     void placeDial();
-    // Plays the music while a scan runs, if it is switched on; the dial
-    // follows it then, and sparkles at random otherwise.
-    void syncMusic();
 
     AppState* m_state;
     QFrame* m_toolbar = nullptr;
@@ -59,5 +55,4 @@ private:
     QString m_fullPath;
     QLabel* m_statCaption[4] = {};
     QLabel* m_statValue[4] = {};
-    ScanMusic m_music;
 };

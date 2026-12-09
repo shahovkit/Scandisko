@@ -1,5 +1,4 @@
 #include "ui/pages/scan_page.h"
-#include "audio/ray_keys.h"
 #include "core/app_types.h"
 #include "core/file_types.h"
 #include "core/scan_progress.h"
@@ -50,9 +49,6 @@ ScanPage::ScanPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(
     root->addWidget(m_line);
 
     m_dial = new ScanDial;
-    // The rays' timeline with music. Without music, or without the timeline,
-    // the rays sparkle at random.
-    RayKeys::instance().load(QStringLiteral(":/scan-keys.json"));
 
     // The dial takes the place the results chart will (placeDial()), and the
     // readouts sit over its foot, the animation playing on behind them.
@@ -74,10 +70,7 @@ ScanPage::ScanPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(
 
     m_tick.setInterval(1000);
     connect(&m_tick, &QTimer::timeout, this, &ScanPage::updateFromState);
-    connect(m_state, &AppState::scanStateChanged, this, &ScanPage::syncMusic);
-    connect(m_state, &AppState::stateChanged, this, &ScanPage::syncMusic);   // the setting
 
-    syncMusic();
     updateFromState();
 }
 
@@ -191,16 +184,6 @@ void ScanPage::hideEvent(QHideEvent* e) {
     m_dial->setAnimating(false);
     m_line->setAnimating(false);
     m_pulse->setAnimating(false);
-}
-
-void ScanPage::syncMusic() {
-    const ScanState state = m_state->scanState();
-    const bool on = m_state->scanMusic();
-    m_dial->setMusic(on ? &m_music : nullptr);
-    if (on && (state == ScanState::Scanning || state == ScanState::Building))
-        m_music.start();
-    else
-        m_music.stop();   // fades out; nothing if it isn't playing
 }
 
 void ScanPage::resizeEvent(QResizeEvent* e) {

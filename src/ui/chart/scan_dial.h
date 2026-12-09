@@ -11,16 +11,12 @@
 #include <QSize>
 #include <QWidget>
 
-class ScanMusic;
-
 // Scanning dial with a rotating mirrored ball and progress ticks. Around the
-// ball, rays light up sunburst blocks in time with the scan music (at random
-// when there is no music; RayScheduler).
+// ball, rays light up sunburst blocks at random (RayScheduler).
 class ScanDial : public QWidget {
     Q_OBJECT
 public:
     explicit ScanDial(QWidget* parent = nullptr);
-    void setMusic(const ScanMusic* music) { m_rays.setMusic(music); }
     void setProgress(double fraction);   // < 0: unknown
     void setAnimating(bool on);
     double animationSeconds() const;

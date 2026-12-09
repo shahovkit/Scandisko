@@ -34,13 +34,10 @@ public:
     // File and folder names drawn on the chart blocks.
     bool chartLabels() const { return m_chartLabels; }
 #ifdef SCANDISKO_DEV_TOOLS
-    // Developer tool: scans never finish; the scan screen and music play on
-    // until Cancel, to watch the rays.
+    // Developer tool: scans never finish; the scan screen plays on until
+    // Cancel, to watch the rays.
     bool endlessScan() const { return m_endlessScan; }
 #endif
-    // Music during scans, with the scan rays following it; off by default,
-    // when the rays sparkle at random.
-    bool scanMusic() const { return m_scanMusic; }
     qint64 scanDurationMs() const { return m_scanDurationMs; }
     qint64 scanStartTime() const { return m_scanStartTime; }
 
@@ -61,7 +58,6 @@ public slots:
 #ifdef SCANDISKO_DEV_TOOLS
     void setEndlessScan(bool on);
 #endif
-    void setScanMusic(bool on);
     void navigateInto(NodeIndex idx);
     void navigateToRoot();
     // One level up; remembered for Back like any other move.
@@ -118,7 +114,6 @@ private:
 #ifdef SCANDISKO_DEV_TOOLS
     bool m_endlessScan = false;
 #endif
-    bool m_scanMusic = false;
 
     ScanEngine* m_scanEngine = nullptr;
 };

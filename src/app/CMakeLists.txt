@@ -11,7 +11,7 @@ set_target_properties(Scandisko PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 target_link_libraries(Scandisko PRIVATE
     scandisko_ui scandisko_state scandisko_platform scandisko_i18n scandisko_core Qt6::Widgets)
 
-# Qt resource file: the window icon, the scan music and its ray timeline.
+# Qt resource file: the window icons.
 qt_add_resources(SCANDISKO_QRC_SOURCES ${SCANDISKO_RESOURCES}/resources.qrc)
 target_sources(Scandisko PRIVATE ${SCANDISKO_QRC_SOURCES})
 

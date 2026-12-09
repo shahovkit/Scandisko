@@ -55,7 +55,6 @@ include(Coverage)
 # executable.
 add_subdirectory(src/core)
 add_subdirectory(src/i18n)
-add_subdirectory(src/audio)
 add_subdirectory(src/platform)
 add_subdirectory(src/scanner)
 add_subdirectory(src/state)

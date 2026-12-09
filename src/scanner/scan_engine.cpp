@@ -277,8 +277,8 @@ void ScanEngine::run() {
                 static_cast<unsigned>(tree->nodeCount()));
 
 #ifdef SCANDISKO_DEV_TOOLS
-        // Endless scan: the scan screen stays, music and all, until the scan
-        // is cancelled; it never goes on to the results.
+        // Endless scan: the scan screen stays until the scan is cancelled;
+        // it never goes on to the results.
         if (m_endless) {
             while (!m_cancelled.loadAcquire()) QThread::msleep(50);
             return;

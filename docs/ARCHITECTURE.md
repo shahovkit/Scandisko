@@ -10,17 +10,16 @@ below it:
 
 ```
 app/        main.cpp, MainWindow                                → everything below but scanner
-ui/         layout_metrics.h (ChartFrame)                       → state, platform, audio, i18n, core
+ui/         layout_metrics.h (ChartFrame)                       → state, platform, i18n, core
             pages/    drives, scan, results
             dialogs/  settings
             chart/    sunburst, scan dial and rays, disco ball, legend
             controls/ buttons, bars, drive cards, item menu, caption buttons
             style/    theme, icons, palette (all colors live here)
-state/      AppState                                            → core, scanner, platform, audio, i18n
+state/      AppState                                            → core, scanner, platform, i18n
 scanner/    ScanEngine, listing pool, tree finalizer,
             one filesystem backend per platform                 → core
 platform/   system info, file ops, window chrome, frame timer   → i18n
-audio/      ScanMusic, RayKeys                                  → QtCore only
 i18n/       Strings (en, ru)                                    → QtCore only
 core/       ScanTree, enums, file types, small-item grouping,
             formatSize                                          → QtCore only
@@ -29,11 +28,10 @@ core/       ScanTree, enums, file types, small-item grouping,
 | Library | Folder | Links |
 |---|---|---|
 | `Scandisko` (the executable) | `src/app/` | `scandisko_ui`, `_state`, `_platform`, `_i18n`, `_core` |
-| `scandisko_ui` | `src/ui/` | `_state`, `_platform`, `_audio`, `_i18n`, `_core`, Qt Widgets |
+| `scandisko_ui` | `src/ui/` | `_state`, `_platform`, `_i18n`, `_core`, Qt Widgets |
 | `scandisko_state` | `src/state/` | `_scanner`, `_platform`, `_i18n` (private), `_core`, Qt Widgets |
 | `scandisko_scanner` | `src/scanner/` | `_core`, Qt Core |
 | `scandisko_platform` | `src/platform/` | `_i18n` (private), Qt Widgets |
-| `scandisko_audio` | `src/audio/` | Qt Core |
 | `scandisko_i18n` | `src/i18n/` | Qt Core |
 | `scandisko_core` | `src/core/` | Qt Core |
 
@@ -147,8 +145,6 @@ Three places differ per OS, each selected in its own layer's `CMakeLists.txt`:
   files for one OS (`win_window.cpp`, `mac_window.mm`) are added to the library only on
   that OS. Callers outside `platform/` never use `#ifdef Q_OS_*` for something
   `platform/` could answer.
-- **Audio**: `audio/scan_music.h` has an inline silent stub; `scan_music_win.cpp`
-  (Media Foundation) replaces it on Windows. Another OS adds its own `.cpp` the same way.
 
 CI builds Windows, macOS and Linux on every push (`.github/workflows/ci.yml`), which is
 where code under another OS's `#ifdef` gets compiled. The release builds
@@ -170,7 +166,7 @@ the coverage step measures it.
 defines the macro `SCANDISKO_DEV_TOOLS` everywhere. Today it adds one tool:
 
 - **Endless scan**: a Settings checkbox (`settings.endless_scan`) that keeps the scan
-  screen and its music running until Cancel, instead of going on to the results. For
+  screen running until Cancel, instead of going on to the results. For
   tuning the dial and the rays. It lives in `ScanEngine::setEndless()`, `AppState` and
   the Settings dialog, each inside `#ifdef SCANDISKO_DEV_TOOLS`.
 
@@ -223,17 +219,11 @@ than half a pixel; while resizing, stretch the old image and rebuild once resizi
 
 The static layers (ticks, the ball's body and rim) and each ray are already cached as
 images. Measured before that caching: each ray cost about 0.2 ms (0.3 ms at 150%), and the
-music produces about 6 rays on average, peaking around 17–20. Still open:
+dial shows up to 14 rays at once. Still open:
 
 - fall back to 30 fps or lighter rays when frames average over about 12 ms;
 - show a still dial when Windows "Animation effects" is off (`SPI_GETCLIENTAREAANIMATION`);
 - long term, draw on the GPU (`QOpenGLWidget` or `QRhi`).
-
-### The music engine starts on every launch, even with music off (low)
-
-`ScanPage` always holds a `ScanMusic`, so every launch starts Media Foundation and creates
-the media engine, which preloads the track (21 ms on the GUI thread). Music is off by
-default. **Fix:** create `ScanMusic` only when the music setting is turned on.
 
 ### Scanner
 
