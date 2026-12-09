@@ -1,20 +1,101 @@
 # Scandisko
 
-A cross-platform disk-usage scanner built with **Qt 6 / C++17**. It scans a
-drive or folder and visualizes where space is used with an interactive
-**sunburst chart**: pick a drive (or folder), watch the scan, then drill into
-the chart, which is colored by folder and file type. Right-click an item to show
-it in Explorer (Finder on macOS), copy its path, or delete it.
+[![CI](https://github.com/shahovkit/Scandisko/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahovkit/Scandisko/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/shahovkit/Scandisko)](https://github.com/shahovkit/Scandisko/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
 
-Backends are selected per platform at configure time:
+**A simple, lightweight disk space analyzer for Windows, macOS and Linux.** Scan a
+drive or a folder and see where the space went on an interactive sunburst chart,
+colored by folder and file type. Then clean up exactly what you choose, nothing more.
 
-| Platform | Scan backend            | Produces                          |
-|----------|-------------------------|-----------------------------------|
-| macOS    | `scan_backend_mac.cpp`  | Self-contained, signed `.app`     |
-| Windows  | `scan_backend_win.cpp`  | `Scandisko.exe` (GUI subsystem)   |
-| Other    | `scan_backend_generic.cpp` | Plain executable               |
+![Scandisko showing a scanned 1 TB drive as a sunburst chart](docs/images/scan-result.png)
+
+## Download
+
+Get the latest version from **[Releases](https://github.com/shahovkit/Scandisko/releases/latest)**.
+Each one is a single file, with nothing to install:
+
+| System | File |
+|---|---|
+| Windows 10 / 11 (x64) | `Scandisko-<version>-windows-x64.exe`, one program file |
+| macOS (Apple Silicon and Intel) | `Scandisko-<version>-macos-universal.dmg` |
+| Linux (x86-64) | `Scandisko-<version>-linux-x86_64.AppImage`; Ubuntu 24.04 or a distribution as new |
+
+`SHA256SUMS.txt` lists their checksums. The files are not code-signed yet: Windows
+SmartScreen warns on the first start (*More info › Run anyway*), and macOS opens the app
+only after *System Settings › Privacy & Security › Open Anyway*.
+
+## Features
+
+- **Scan a drive, several drives at once, or any folder.** Scanning runs in parallel,
+  tuned to the storage (SSD, hard drive or network share). On Windows and macOS hard
+  links are counted once.
+- **Sunburst chart** of four rings, colored by kind: folders, video, images, audio,
+  archives, documents, code, programs, databases. Items too small to see are grouped,
+  and a click expands the group.
+- **Drill in and out** by clicking the chart, the breadcrumbs, Back and Home. Hover an
+  item to see its size and its share of the folder.
+- **The whole drive at a glance:** free space and space the scan couldn't read appear
+  on the chart next to your files.
+- **Act on one item at a time** from its right-click menu: show it in Explorer or Finder,
+  copy its path, move it to the Recycle Bin or Trash, or delete it permanently.
+- **English and Russian**, switchable in Settings.
+
+## Philosophy
+
+Scandisko answers one question, *where did my disk space go?*, and then gets out of
+the way.
+
+- **Simple.** One window, three screens: pick a drive, watch the scan, explore the
+  chart. No wizards, no ads, no "optimizer" or cleanup suggestions.
+- **Lightweight.** A single file of about 21 MB on Windows and 31 MB on macOS and Linux.
+  Nothing to install, no services or background processes, no network access, and no
+  settings or cache files left behind.
+- **Nothing happens on its own.** A scan starts only when you pick what to scan. There
+  is no background indexing and no watching of your files.
+- **You decide what gets deleted.** Nothing is ever removed automatically or in bulk.
+  You right-click one item and choose: move it to the Recycle Bin or Trash, or delete it
+  permanently after a confirmation that names the item and its size.
+- **Transparent about space.** Sizes are the space files really take on disk, so the
+  chart adds up to what your drive reports. Free space is shown, and space the scan
+  couldn't read is shown as such, not hidden or guessed.
+
+## Usage
+
+1. Pick a drive (or several), or choose a folder.
+2. Watch the scan: items found, space accounted for, speed, and the folder it is in.
+3. Explore the chart: click a folder to go into it, hover to see sizes, and click a
+   *small items* block to show what it holds.
+4. Right-click an item to show it in Explorer or Finder, copy its path, or delete it.
+
+**Windows:** some system folders need administrator rights. Their space counts as
+*Inaccessible*, and the results page offers **Restart as administrator** to scan them.
+
+### macOS: Full Disk Access
+
+Without **Full Disk Access**, macOS asks for consent the first time a scan
+enters each kind of protected folder (Desktop, Documents, Downloads, Photos,
+Music, other apps' data) and silently blocks others (Mail, Safari...). macOS
+offers no public way to tell beforehand which folders will ask, so Scandisko
+doesn't try to guess. Folders you don't allow count as skipped folders on the
+results page, and on a drive their space is part of **Inaccessible**.
+
+The drives page shows a note with an **Open System Settings** button while the
+app lacks it: turn Scandisko on under *Privacy & Security → Full Disk Access*
+(add it with **+** if it isn't listed).
 
 ---
+
+# Building from source
+
+Each platform has its own scan backend, chosen at configure time:
+
+| Platform | Scan backend | Produces |
+|---|---|---|
+| Windows | `scan_backend_win.cpp` | `Scandisko.exe` (GUI subsystem) |
+| macOS | `scan_backend_mac.cpp` | Self-contained, signed `.app` |
+| Other | `scan_backend_generic.cpp` | Plain executable |
 
 ## Requirements
 
@@ -127,20 +208,9 @@ To launch:
 open build-mac/Scandisko.app
 ```
 
-### Full Disk Access
+### Full Disk Access after rebuilding
 
-Without **Full Disk Access**, macOS asks for consent the first time a scan
-enters each kind of protected folder (Desktop, Documents, Downloads, Photos,
-Music, other apps' data) and silently blocks others (Mail, Safari...). macOS
-offers no public way to tell beforehand which folders will ask, so Scandisko
-doesn't try to guess. Folders you don't allow count as skipped folders on the
-results page, and on a drive their space is part of **Inaccessible**.
-
-The drives page shows a note with an **Open System Settings** button while the
-app lacks it: turn Scandisko on under *Privacy & Security → Full Disk Access*
-(add it with **+** if it isn't listed).
-
-macOS ties the grant to the app's code signature. An ad-hoc signature changes
+[Full Disk Access](#macos-full-disk-access) is tied to the app's code signature. An ad-hoc signature changes
 with every build, so after rebuilding, remove Scandisko from the list with
 **−** and add it again.
 
@@ -301,6 +371,15 @@ docs/ARCHITECTURE.md       Layer rules, where new code goes, how-tos, known issu
                            release.yml: the downloadable builds, released on a v* tag
 CMakeLists.txt             Project setup; each src/<layer>/CMakeLists.txt builds its library
 ```
+
+## Contributing
+
+Bug reports and pull requests are welcome. Before you start, read
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): it has the layer rules and where new
+code goes. Install the pre-commit hook (`git config core.hooksPath tools/hooks`) and run
+every check before a pull request (`cmake --build <build> --target check`, or
+`toolsuild.ps1 -Check` on Windows); CI runs the same checks. The terms for
+contributions are in [`NOTICE.md`](NOTICE.md).
 
 ## License
 
