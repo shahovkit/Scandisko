@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scandisko
+GenericName=Disk Usage Analyzer
+Comment=See what takes up space on your disks
+Exec=Scandisko
+Icon=scandisko
+Terminal=false
+Categories=Utility;System;Filesystem;
+Keywords=disk;space;usage;analyzer;storage;

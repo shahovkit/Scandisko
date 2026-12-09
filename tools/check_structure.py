@@ -92,7 +92,7 @@ PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 
 # A file named in a CMake file: an optional leading ${VAR}, then a path.
 CMAKE_FILE_RE = re.compile(
-    r"(?:(\$\{(\w+)\})|(?<![\w./*$}-]))([\w./-]*)\.(h|cpp|mm|rc|qrc|icns|ico|png|mp3|json|py|cfg|txt)(?!\w|\.\w)")
+    r"(?:(\$\{(\w+)\})|(?<![\w./*$}-]))([\w./-]*)\.(h|cpp|mm|rc|qrc|icns|ico|png|mp3|json|py|cfg|txt|desktop)(?!\w|\.\w)")
 CMAKE_SET_RE = re.compile(r'\bset\(\s*(\w+)\s+"?([^\s")]+)"?\s*\)')
 # tests/CMakeLists.txt: scandisko_add_test(<name> ...) builds tests/<name>.cpp.
 CMAKE_TEST_RE = re.compile(r"\bscandisko_add_test\(\s*(\w+)")

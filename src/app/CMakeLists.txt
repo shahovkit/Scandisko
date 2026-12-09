@@ -34,8 +34,8 @@ if(APPLE)
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_BUNDLE_NAME "Scandisko"
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.shahovkit.scandisko"
-        MACOSX_BUNDLE_BUNDLE_VERSION "1.0.0"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_COPYRIGHT "© 2026 shahovkit"
         MACOSX_BUNDLE_ICON_FILE ${MACOSX_ICON_NAME}
     )
@@ -59,4 +59,16 @@ if(APPLE)
             COMMENT "Bundling Qt frameworks into Scandisko.app via macdeployqt"
             VERBATIM)
     endif()
+endif()
+
+if(UNIX AND NOT APPLE)
+    # `cmake --install` lays out the usual Linux tree: the executable, its menu
+    # entry and its icon. The release workflow installs into an AppDir and
+    # packs that into an AppImage.
+    include(GNUInstallDirs)
+    install(TARGETS Scandisko RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES ${SCANDISKO_RESOURCES}/linux/scandisko.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES ${SCANDISKO_RESOURCES}/linux/scandisko.png
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
 endif()

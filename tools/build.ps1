@@ -34,7 +34,8 @@
     Delete the variant's build folder first.
 
 .PARAMETER QtRoot
-    The folder holding Qt's msvc2022_64 and msvc2022_64_static installs.
+    The folder holding Qt's msvc2022_64 and msvc2022_64_static installs (the
+    static one comes from tools\build_static_qt.ps1).
     Default: $env:SCANDISKO_QT_ROOT, else C:\Qt\6.11.1.
 
 .EXAMPLE
@@ -81,23 +82,8 @@ function Invoke-Native {
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $Exe) failed with exit code $LASTEXITCODE" }
 }
 
-# The x64 MSVC environment (cl, link, the Windows SDK, and the cmake and ninja
-# that ship with Visual Studio), imported from vcvars64.bat into this process.
-function Import-VsEnvironment {
-    if ($env:VSCMD_ARG_TGT_ARCH -eq 'x64') { return }
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    if (-not (Test-Path $vswhere)) { throw "vswhere.exe not found: install Visual Studio 2022 or its Build Tools" }
-    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-        -property installationPath
-    if (-not $vs) { throw "No Visual Studio with the x64 C++ tools found" }
-    $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
-    $lines = & cmd.exe /c "`"$vcvars`" >nul 2>&1 && set"
-    if ($LASTEXITCODE -ne 0) { throw "$vcvars failed" }
-    foreach ($line in $lines) {
-        $eq = $line.IndexOf('=')
-        if ($eq -gt 0) { [Environment]::SetEnvironmentVariable($line.Substring(0, $eq), $line.Substring($eq + 1)) }
-    }
-}
+# Import-VsEnvironment: the x64 MSVC environment from vcvars64.bat.
+. (Join-Path $PSScriptRoot 'vs_env.ps1')
 
 if (-not (Test-Path (Join-Path $qtDir 'lib\cmake\Qt6'))) { throw "No Qt at $qtDir (set -QtRoot or SCANDISKO_QT_ROOT)" }
 Import-VsEnvironment

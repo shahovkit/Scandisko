@@ -1,4 +1,4 @@
-# Builds and checks Scandisko on every push, on Windows, Linux and macOS.
+# Builds and checks Scandisko on every push and pull request, on Windows, Linux and macOS.
 #
 #   windows  MSVC, warnings as errors. tools/build.ps1 -Check: the Release
 #            build, then the `check` target: format-check, the structure
@@ -19,7 +19,11 @@
 name: CI
 
 on:
+  # Every branch; a v* tag runs release.yml instead.
   push:
+    branches: ['**']
+  # Pull requests, also from forks (their pushes don't run here).
+  pull_request:
   workflow_dispatch:
 
 permissions:

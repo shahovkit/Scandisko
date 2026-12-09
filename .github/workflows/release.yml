@@ -1,0 +1,362 @@
+# Builds the downloadable Scandisko for each platform and, for a version tag,
+# puts them on a draft GitHub Release.
+#
+#   Scandisko-<v>-windows-x64.exe        one exe: static Qt, static MSVC runtime
+#   Scandisko-<v>-macos-universal.dmg    Scandisko.app for Apple Silicon and Intel
+#   Scandisko-<v>-linux-x86_64.AppImage  one file; built on Ubuntu 24.04, so it
+#                                        needs a distribution at least that new
+#   SHA256SUMS.txt
+#
+# When it runs:
+#   - A pushed tag v<version> (git tag v1.2.0 && git push origin v1.2.0): builds
+#     the three, then creates a draft release with them and notes generated from
+#     the commits since the previous tag. Check it and press Publish on GitHub.
+#     The tag must match project(Scandisko VERSION ...) in CMakeLists.txt.
+#   - A push that changes the packaging (the paths below), or by hand
+#     (Actions > Release > Run workflow): builds only. The files are on the run's
+#     page, named <version>-<commit>.
+#
+# Each build starts the app for a few seconds before packing it, so a package
+# that can't start (a missing library or plugin) fails here, not for a user.
+#
+# The builds are not code-signed: Windows SmartScreen and macOS Gatekeeper warn
+# before the first start (macOS: System Settings > Privacy & Security > Open Anyway).
+#
+# The static Qt for Windows takes about an hour to build, so it is built once
+# (tools/build_static_qt.ps1) and stored as an asset of a draft release tagged
+# "static-qt", which is never published. The asset's name holds the script's git
+# hash: changing the script builds and stores a new one. Delete old assets on the
+# Releases page whenever.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    # Path filters don't apply to tags: every v* tag runs.
+    branches: ['**']
+    paths:
+      - .github/workflows/release.yml
+      - tools/build_static_qt.ps1
+      - resources/linux/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push cancels a test build; a release build always finishes.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  QT_VERSION: 6.11.1
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: version
+        # version: project(Scandisko VERSION x.y.z). name: what the files are
+        # called: the version for a tag, the version and the commit otherwise.
+        run: |
+          version=$(sed -nE 's/^project\(Scandisko VERSION ([0-9]+\.[0-9]+\.[0-9]+)[ )].*/\1/p' CMakeLists.txt)
+          if [ -z "$version" ]; then
+            echo "::error file=CMakeLists.txt::No project(Scandisko VERSION x.y.z)"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME, but CMakeLists.txt says $version: tag v$version, or change the version"
+              exit 1
+            fi
+            name=$version
+          else
+            name=$version-${GITHUB_SHA::7}
+          fi
+          echo "Version $version, files named $name"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (single exe)
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 150
+    permissions:
+      contents: write   # to store the static Qt as a release asset
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Get the stored static Qt
+        id: qt
+        run: |
+          $hash = git rev-parse --short=12 HEAD:tools/build_static_qt.ps1
+          $asset = "qt-$env:QT_VERSION-msvc2022_64_static-$hash.tar.gz"
+          $root = Join-Path $env:RUNNER_TEMP 'Qt'
+          "asset=$asset" >> $env:GITHUB_OUTPUT
+          "root=$root" >> $env:GITHUB_OUTPUT
+          New-Item -ItemType Directory -Force $root | Out-Null
+
+          $releases = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list the releases' }
+          $release = $releases | ConvertFrom-Json | Where-Object { $_.tag_name -eq 'static-qt' } |
+            Select-Object -First 1
+          "release=$($release.id)" >> $env:GITHUB_OUTPUT
+          $found = $release.assets | Where-Object { $_.name -eq $asset } | Select-Object -First 1
+          if (-not $found) {
+            Write-Host "No $asset stored yet: building it"
+            "found=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          Write-Host "Downloading $asset ($([math]::Round($found.size / 1MB)) MB)"
+          $file = Join-Path $env:RUNNER_TEMP $asset
+          curl.exe -fsSL -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' `
+            -o $file "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$($found.id)"
+          if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+          tar -xzf $file -C $root
+          if ($LASTEXITCODE -ne 0) { throw "Extracting failed" }
+          "found=true" >> $env:GITHUB_OUTPUT
+
+      - name: Build the static Qt
+        if: steps.qt.outputs.found != 'true'
+        run: tools/build_static_qt.ps1 -Version $env:QT_VERSION -QtRoot "${{ steps.qt.outputs.root }}\$env:QT_VERSION"
+
+      - name: Store the static Qt
+        if: steps.qt.outputs.found != 'true'
+        run: |
+          $asset = '${{ steps.qt.outputs.asset }}'
+          $release = '${{ steps.qt.outputs.release }}'
+          if (-not $release) {
+            $release = gh api -X POST "repos/$env:GITHUB_REPOSITORY/releases" --jq .id `
+              -f tag_name=static-qt -F draft=true -f name='Static Qt for the Windows build' `
+              -f body='Not a Scandisko release. The release workflow (.github/workflows/release.yml) keeps the static Qt it builds here. Never publish it.'
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create the static-qt release' }
+          }
+          $file = Join-Path $env:RUNNER_TEMP $asset
+          tar -czf $file -C "${{ steps.qt.outputs.root }}" "$env:QT_VERSION/msvc2022_64_static"
+          if ($LASTEXITCODE -ne 0) { throw "Packing failed" }
+          Write-Host "Uploading $asset ($([math]::Round((Get-Item $file).Length / 1MB)) MB)"
+          curl.exe -fsS -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H 'Content-Type: application/gzip' `
+            --data-binary "@$file" -o NUL `
+            "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$release/assets?name=$asset"
+          if ($LASTEXITCODE -ne 0) { throw "Upload failed" }
+
+      - name: Build
+        run: tools/build.ps1 -Variant static
+        env:
+          SCANDISKO_QT_ROOT: ${{ steps.qt.outputs.root }}\${{ env.QT_VERSION }}
+
+      - name: Start it
+        run: |
+          $app = Start-Process -FilePath build-static\Scandisko.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($app.HasExited) { throw "Scandisko.exe quit at start with exit code $($app.ExitCode)" }
+          Stop-Process -Id $app.Id
+          Write-Host "Ran for 8 s"
+
+      - name: Name it
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build-static\Scandisko.exe "dist\Scandisko-${{ needs.version.outputs.name }}-windows-x64.exe"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  macos:
+    name: macOS (universal .dmg)
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
+
+      - name: Install Qt
+        # Qt's macOS libraries hold both arm64 and x86_64 code.
+        run: |
+          prefix=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")
+          echo "QT_PREFIX=$prefix" >> "$GITHUB_ENV"
+
+      - name: Build
+        # The deploy target copies the Qt frameworks into Scandisko.app
+        # (macdeployqt) and signs it ad hoc (src/app/CMakeLists.txt).
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DSCANDISKO_BUILD_TESTS=OFF
+          cmake --build build --target deploy
+          archs=$(lipo -archs build/Scandisko.app/Contents/MacOS/Scandisko)
+          echo "Architectures: $archs"
+          case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "::error::Not universal"; exit 1 ;; esac
+
+      - name: Start it
+        # Natively, and as Intel code when the runner has Rosetta.
+        run: |
+          start() {
+            "$@" build/Scandisko.app/Contents/MacOS/Scandisko & app=$!
+            sleep 8
+            if ! kill -0 $app 2>/dev/null; then
+              code=0; wait $app || code=$?
+              echo "::error::Scandisko quit at start ($*) with exit code $code"; exit 1
+            fi
+            kill $app; wait $app 2>/dev/null || true
+            echo "Ran for 8 s ($*)"
+          }
+          start arch -arm64
+          if /usr/bin/pgrep -q oahd; then start arch -x86_64; else echo "No Rosetta: Intel code not started"; fi
+
+      - name: Make the .dmg
+        # The app and a link to /Applications to drag it onto. hdiutil sometimes
+        # fails on CI with "Resource busy": retry.
+        run: |
+          mkdir -p dmg dist
+          ditto build/Scandisko.app dmg/Scandisko.app
+          ln -s /Applications dmg/Applications
+          dmg="dist/Scandisko-${{ needs.version.outputs.name }}-macos-universal.dmg"
+          for attempt in 1 2 3; do
+            hdiutil create -volname Scandisko -srcfolder dmg -fs HFS+ -format UDZO -ov "$dmg" && break
+            sleep 10
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage)
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the build packages
+        # Build: as in ci.yml. Package: the X11 libraries Qt's xcb platform
+        # plugin links, so linuxdeploy can bundle them, and Xvfb to start the
+        # app without a display.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build libarchive-tools libgl-dev libegl-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xinput0 libxcb-xkb1 \
+            libxkbcommon-x11-0 libsm6 libice6 xvfb
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.py') }}
+
+      - name: Install Qt
+        run: |
+          prefix=$(python tools/install_qt.py --version "$QT_VERSION" --out "$RUNNER_TEMP/Qt")
+          echo "QT_PREFIX=$prefix" >> "$GITHUB_ENV"
+
+      - name: Build
+        # cmake --install puts the executable, the .desktop file and the icon
+        # into AppDir/usr (src/app/CMakeLists.txt).
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
+            -DCMAKE_INSTALL_PREFIX=/usr -DSCANDISKO_BUILD_TESTS=OFF
+          cmake --build build
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: Get linuxdeploy
+        # Pinned releases, checked against their SHA-256.
+        run: |
+          curl -fsSLO https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          curl -fsSLO https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+          sha256sum -c - <<'EOF'
+          c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage
+          15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt-x86_64.AppImage
+          EOF
+          chmod +x linuxdeploy-*.AppImage
+
+      - name: Make the AppImage
+        # linuxdeploy copies in the libraries the app needs (Qt's from
+        # LD_LIBRARY_PATH) except those every distribution has; its Qt plugin
+        # adds Qt's plugins, found through qmake. Extract-and-run: no FUSE here.
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          export QMAKE="$QT_PREFIX/bin/qmake" LD_LIBRARY_PATH="$QT_PREFIX/lib"
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
+          mkdir -p dist
+          mv Scandisko*.AppImage "dist/Scandisko-${{ needs.version.outputs.name }}-linux-x86_64.AppImage"
+          ls -l dist
+
+      - name: Start it
+        # On a virtual X display. timeout's exit code 124: it was still running.
+        run: |
+          code=0
+          xvfb-run -a timeout 8 dist/*.AppImage --appimage-extract-and-run || code=$?
+          if [ "$code" != 124 ]; then echo "::error::The AppImage quit at start with exit code $code"; exit 1; fi
+          echo "Ran for 8 s"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Draft the release
+    if: github.ref_type == 'tag'
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum Scandisko-* | tee SHA256SUMS.txt
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Scandisko ${{ needs.version.outputs.version }}" --generate-notes

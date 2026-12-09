@@ -74,8 +74,10 @@ tools\build.ps1 -Clean               # delete the build folder first
 | `coverage` | `build-cov` | `msvc2022_64` | Instrumented build for the coverage floors |
 
 The static variant needs a Qt built with `-static -static-runtime`; Qt's installer doesn't
-ship one. That Qt has no Qt Test, so the static build runs only the structure and
-dev-tools checks.
+ship one. `tools\build_static_qt.ps1` builds it (15–60 minutes) into
+`<QtRoot>\msvc2022_64_static`, from qtbase's source with a pinned SHA-256 and only the
+features Scandisko uses. That Qt has no Qt Test, so the static build runs only the
+structure and dev-tools checks.
 
 By hand, from a *x64 Native Tools Command Prompt for VS 2022*:
 
@@ -200,8 +202,45 @@ build in `<build>/coverage` and runs the tests there (MSVC: Visual Studio's
 `i18n/` 95%, the sunburst layout 90%, `state/`, `scanner/` and `platform/file_ops` 80%;
 they may only go up.
 
-CI (`.github/workflows/ci.yml`) runs on every push: Windows runs `tools/build.ps1 -Check`,
-Linux builds with GCC and then with clazy, macOS builds; all three run the tests.
+CI (`.github/workflows/ci.yml`) runs on every push and pull request: Windows runs
+`tools/build.ps1 -Check`, Linux builds with GCC and then with clazy, macOS builds; all three
+run the tests.
+
+### Releases
+
+`.github/workflows/release.yml` builds the downloadable files:
+
+| File | What it is |
+|---|---|
+| `Scandisko-<v>-windows-x64.exe` | One exe, no DLLs: static Qt and MSVC runtime |
+| `Scandisko-<v>-macos-universal.dmg` | `Scandisko.app` for Apple Silicon and Intel |
+| `Scandisko-<v>-linux-x86_64.AppImage` | One file; needs Ubuntu 24.04 or a distribution as new |
+| `SHA256SUMS.txt` | Their checksums |
+
+To release, set the version in `project(Scandisko VERSION x.y.z)` in `CMakeLists.txt`,
+commit, then tag that commit and push the tag:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+The workflow builds the three, starts each for a few seconds to see it runs, and
+creates a **draft** release with them and notes generated from the commits since the
+previous tag. Check it on GitHub's Releases page and press *Publish*. A tag that doesn't
+match the version in `CMakeLists.txt` fails the run.
+
+*Actions › Release › Run workflow*, or a push that changes the packaging, builds the
+files without releasing; they are on the run's page for 14 days.
+
+The files are not code-signed. Windows SmartScreen warns on the first start
+(*More info › Run anyway*); macOS refuses it until *System Settings › Privacy &
+Security › Open Anyway*.
+
+The static Qt takes about an hour on GitHub's machines, so the workflow builds it once
+and keeps it as an asset of a draft release tagged `static-qt`, which is never
+published. Changing `tools/build_static_qt.ps1` makes the next run build and keep a new
+one; old ones can be deleted there.
 
 ### The pinned tools
 
@@ -251,14 +290,16 @@ src/
   audio/                   Scan music and the ray keys             → QtCore only
   i18n/                    UI strings (en, ru)                     → QtCore only
   core/                    Scan tree, file types, formatSize       → QtCore only
-resources/                 App icons, scan music and its ray timeline
+resources/                 App icons, scan music and its ray timeline; linux/: the
+                           menu entry and icon that `cmake --install` puts in place
 tests/                     Qt Test suite (ctest)
-tools/                     build.ps1, the structure, dev-tools and coverage checks,
-                           the clang-tidy runner, install_qt.py, the pre-commit hook,
-                           pinned tool versions (requirements.txt)
+tools/                     build.ps1, build_static_qt.ps1, the structure, dev-tools and
+                           coverage checks, the clang-tidy runner, install_qt.py, the
+                           pre-commit hook, pinned tool versions (requirements.txt)
 cmake/                     Compiler warnings, the check targets, coverage
 docs/ARCHITECTURE.md       Layer rules, where new code goes, how-tos, known issues
-.github/workflows/ci.yml   CI: Windows, macOS and Linux on every push
+.github/workflows/         ci.yml: CI on Windows, macOS and Linux on every push;
+                           release.yml: the downloadable builds, released on a v* tag
 CMakeLists.txt             Project setup; each src/<layer>/CMakeLists.txt builds its library
 ```
 

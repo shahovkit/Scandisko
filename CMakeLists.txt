@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(Scandisko LANGUAGES CXX)
+project(Scandisko VERSION 1.0.0 LANGUAGES CXX)
 if(APPLE)
     # The title bar integration is Objective-C++ (src/platform/mac_window.mm).
     enable_language(OBJCXX)

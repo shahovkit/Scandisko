@@ -151,7 +151,10 @@ Three places differ per OS, each selected in its own layer's `CMakeLists.txt`:
   (Media Foundation) replaces it on Windows. Another OS adds its own `.cpp` the same way.
 
 CI builds Windows, macOS and Linux on every push (`.github/workflows/ci.yml`), which is
-where code under another OS's `#ifdef` gets compiled. clazy on Linux doesn't see
+where code under another OS's `#ifdef` gets compiled. The release builds
+(`.github/workflows/release.yml`) are another configuration of the same code: a static
+Qt on Windows, a universal (arm64 and x86_64) binary on macOS, GCC on Ubuntu 24.04 on
+Linux. clazy on Linux doesn't see
 Windows-only or macOS-only code.
 
 ### Add a test
