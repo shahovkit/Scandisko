@@ -16,8 +16,7 @@ struct ArcSegment {
     QString name;
     NodeIndex nodeIndex = NoNode;
     ScanNodeKind kind = ScanNodeKind::File;
-    qint64 size = 0;          // on disk
-    qint64 logicalSize = 0;   // real size
+    qint64 size = 0;   // on disk
     ColorKey key = ColorKey::Other;
     QColor color;   // base color (before the sheen)
     bool isSmallGroup = false;
@@ -33,15 +32,12 @@ struct ArcSegment {
 // folder's group is expanded.
 class SunburstLayout {
 public:
-    void build(const ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
-               SizeMode mode);
+    void build(const ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups);
 
     const QVector<ArcSegment>& segments() const { return m_segments; }
     const ArcSegment* segment(int index) const;
     // The kinds present on the rings, in legend order.
     const QVector<ColorKey>& legendKeys() const { return m_legendKeys; }
-    // A segment's size in the current size mode.
-    qint64 value(const ArcSegment& seg) const;
 
     // The segment at `pos` on a chart centered on `center` at `scale` (view
     // box units to pixels): 0 for the center disc, -1 for none.
@@ -56,7 +52,6 @@ private:
                        double sweep);
 
     const ScanTree* m_tree = nullptr;
-    SizeMode m_mode = SizeMode::OnDisk;
     QSet<NodeIndex> m_expandedSmallGroups;
     QVector<ArcSegment> m_segments;
     QVector<ColorKey> m_legendKeys;

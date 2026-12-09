@@ -128,11 +128,10 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
     // (Time Machine backups on HFS+), which must be listed once. Entry count:
     // a hint for prefetch(), see ScanDirEntry::entryCount.
     al.dirattr = ATTR_DIR_LINKCOUNT | ATTR_DIR_ENTRYCOUNT | ATTR_DIR_MOUNTSTATUS;
-    // ATTR_FILE_TOTALSIZE: logical bytes of all forks (Finder "size").
     // ATTR_FILE_ALLOCSIZE: physical bytes on disk of all forks; matches `du` and
     // Finder "size on disk", and counts sparse files (e.g. VM disk images) by what
     // they actually occupy.
-    al.fileattr = ATTR_FILE_LINKCOUNT | ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
+    al.fileattr = ATTR_FILE_LINKCOUNT | ATTR_FILE_ALLOCSIZE;
 
     // One buffer per worker thread, reused for every directory. Kept off the
     // stack: secondary threads on macOS get only 512 KB of stack by default.
@@ -194,9 +193,6 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
 
             if (returned.fileattr & ATTR_FILE_LINKCOUNT) take(field, linkCount);
 
-            off_t totalsize = 0;
-            if (returned.fileattr & ATTR_FILE_TOTALSIZE) take(field, totalsize);
-
             off_t allocsize = 0;
             if (returned.fileattr & ATTR_FILE_ALLOCSIZE) take(field, allocsize);
 
@@ -217,10 +213,10 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
             const QByteArrayView name(namePtr);
 
             if (objtype == VDIR) {
-                listing.add(name, true, 0, 0);
+                listing.add(name, true, 0);
                 listing.entries.back().entryCount = entryCount;
             } else
-                listing.add(name, false, static_cast<qint64>(totalsize), static_cast<qint64>(allocsize));
+                listing.add(name, false, static_cast<qint64>(allocsize));
         }
     }
 

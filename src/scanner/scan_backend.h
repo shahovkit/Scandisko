@@ -27,7 +27,6 @@ struct ScanDirEntry {
     // onto it (system asset folders) reports the empty folder underneath, so
     // 0 doesn't mean the directory can be skipped.
     uint32_t entryCount = UnknownEntryCount;
-    qint64 size = 0;           // logical size ("real size"), files only
     qint64 allocated = 0;      // space on disk, files only
 };
 
@@ -45,20 +44,19 @@ struct ScanDirListing {
     }
 
     // Appends an entry whose name is already in `names`, starting at `nameOffset`.
-    void add(qsizetype nameOffset, bool isDir, qint64 size, qint64 allocated) {
+    void add(qsizetype nameOffset, bool isDir, qint64 allocated) {
         ScanDirEntry e;
         e.nameOffset = static_cast<uint32_t>(nameOffset);
         e.nameLength = static_cast<uint32_t>(names.size() - nameOffset);
         e.isDir = isDir;
-        e.size = size;
         e.allocated = allocated;
         entries.push_back(e);
     }
 
-    void add(QByteArrayView utf8Name, bool isDir, qint64 size, qint64 allocated) {
+    void add(QByteArrayView utf8Name, bool isDir, qint64 allocated) {
         const qsizetype offset = names.size();
         names.append(utf8Name);
-        add(offset, isDir, size, allocated);
+        add(offset, isDir, allocated);
     }
 };
 
@@ -116,9 +114,9 @@ public:
     // or deduplicate inodes capture per-scan state here.
     void setRoot(const QString& resolvedRoot);
 
-    // Enumerate one directory (non-recursive). Files report both their logical
-    // size and the space they take on disk (sparse and compressed files take
-    // less, small files more, rounded up to whole clusters). Implementations skip "." / "..",
+    // Enumerate one directory (non-recursive). Files report the space they take
+    // on disk (sparse and compressed files take less than their size, small
+    // files more, rounded up to whole clusters). Implementations skip "." / "..",
     // symlinks/reparse points, entries crossing a mount boundary, and (where
     // supported) hard-link/clone duplicates already seen this scan.
     //

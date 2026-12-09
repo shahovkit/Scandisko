@@ -28,7 +28,6 @@ private slots:
     void navigateToRoot();
     void navigationClearsExpandedSmallGroups();
     void toggleSmallGroup();
-    void setSizeMode();
     void deleteFile();
     void deleteChartRootMovesToParent();
     void deleteDropsRepeatedHistory();
@@ -156,27 +155,20 @@ void TestAppState::toggleSmallGroup() {
     QCOMPARE(changed.count(), 3);
 }
 
-void TestAppState::setSizeMode() {
-    QSignalSpy changed(m_state, &AppState::stateChanged);
-    QCOMPARE(m_state->sizeMode(), SizeMode::OnDisk);
-    m_state->setSizeMode(SizeMode::OnDisk);
-    QCOMPARE(changed.count(), 0);
-    m_state->setSizeMode(SizeMode::Logical);
-    QCOMPARE(m_state->sizeMode(), SizeMode::Logical);
-    QCOMPARE(changed.count(), 1);
-}
-
 void TestAppState::deleteFile() {
     QSignalSpy changed(m_state, &AppState::stateChanged);
+    const qint64 rootSize = m_state->tree()->size(m_root);
+    const qint64 aSize = m_state->tree()->size(m_a);
     m_state->deleteNodeFromTree(m_a);
     QCOMPARE(changed.count(), 1);
     QCOMPARE(m_state->chartRoot(), m_root);
     QCOMPARE(child(*m_state->tree(), m_root, QStringLiteral("a.bin")), NoNode);
-    QCOMPARE(m_state->tree()->logicalSize(m_root), 5350);
+    QCOMPARE(m_state->tree()->size(m_root), rootSize - aSize);
     QCOMPARE(m_state->tree()->childCount(m_root), 2u);
 }
 
 void TestAppState::deleteChartRootMovesToParent() {
+    const qint64 aSize = m_state->tree()->size(m_a);
     m_state->navigateInto(m_docs);
     m_state->navigateInto(m_deep);
     m_state->deleteNodeFromTree(m_docs);
@@ -184,7 +176,7 @@ void TestAppState::deleteChartRootMovesToParent() {
     // chart shows what is left above it.
     QCOMPARE(m_state->chartRoot(), m_root);
     QVERIFY(!m_state->canNavigateBack());
-    QCOMPARE(m_state->tree()->logicalSize(m_root), 1000);
+    QCOMPARE(m_state->tree()->size(m_root), aSize);   // a.bin and the empty folder are left
 }
 
 void TestAppState::deleteDropsRepeatedHistory() {
@@ -248,12 +240,13 @@ void TestAppState::deletePermanentlyFromDisk() {
     QVERIFY(!QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs/big.dat"))));
     QVERIFY(QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs/readme.txt"))));
     QCOMPARE(child(t, docs, QStringLiteral("big.dat")), NoNode);
-    QCOMPARE(t.logicalSize(t.root()), 1350);
+    const qint64 aSize = t.size(child(t, t.root(), QStringLiteral("a.bin")));
+    QCOMPARE(t.size(t.root()), aSize + t.size(docs));
 
     state->deletePermanently(docs, 0);
     QVERIFY(!QFileInfo::exists(QDir(dir.path()).filePath(QStringLiteral("docs"))));
     QCOMPARE(childNames(t, t.root()).size(), 2);
-    QCOMPARE(t.logicalSize(t.root()), 1000);
+    QCOMPARE(t.size(t.root()), aSize);
     QCOMPARE(errors.count(), 0);
 }
 
@@ -289,7 +282,7 @@ void TestAppState::deleteAlreadyGone() {
     QCOMPARE(errors.count(), 0);
     QCOMPARE(child(t, t.root(), QStringLiteral("a.bin")), NoNode);
     QCOMPARE(child(t, t.root(), QStringLiteral("docs")), NoNode);
-    QCOMPARE(t.logicalSize(t.root()), 0);
+    QCOMPARE(t.size(t.root()), 0);
 }
 
 QTEST_GUILESS_MAIN(TestAppState)

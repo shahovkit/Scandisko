@@ -11,7 +11,7 @@
 
 // Generic POSIX backend (Linux and any platform without a native backend):
 // readdir() plus one fstatat() per file, relative to the open directory, for
-// the logical size (st_size) and the space on disk (st_blocks). Folders need no
+// the space on disk (st_blocks). Folders need no
 // stat when the filesystem fills in d_type. No mount-boundary or inode dedup.
 // listDirectory() keeps no shared state, so it is safe to call concurrently.
 
@@ -96,7 +96,7 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
         // d_type tells folders apart without a stat. Some filesystems leave it
         // DT_UNKNOWN; those entries fall through to the stat below.
         if (de->d_type == DT_DIR) {
-            listing.add(QByteArrayView(name), true, 0, 0);
+            listing.add(QByteArrayView(name), true, 0);
             continue;
         }
         if (de->d_type != DT_REG && de->d_type != DT_UNKNOWN) continue; // symlinks, devices, sockets, fifos
@@ -107,9 +107,9 @@ ScanDirListing ScanBackend::listDirectory(const QString& dirPath) {
         struct stat st;
         if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
         if (S_ISDIR(st.st_mode))
-            listing.add(QByteArrayView(name), true, 0, 0);
+            listing.add(QByteArrayView(name), true, 0);
         else if (S_ISREG(st.st_mode))
-            listing.add(QByteArrayView(name), false, static_cast<qint64>(st.st_size),
+            listing.add(QByteArrayView(name), false,
                         static_cast<qint64>(st.st_blocks) * 512); // st_blocks counts 512-byte units
     }
 

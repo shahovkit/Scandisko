@@ -81,8 +81,7 @@ QString displayName(const QString& name, ScanNodeKind kind) {
     return kind == ScanNodeKind::Directory ? name + u'/' : name;
 }
 
-GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize, double threshold,
-                            SizeMode mode) {
+GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize, double threshold) {
     GroupResult result;
     if (referenceSize <= 0 || threshold <= 0) {
         for (NodeIndex c = tree.firstChild(parent); c != NoNode; c = tree.nextSibling(c))
@@ -92,23 +91,20 @@ GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 refer
 
     QVector<NodeIndex> smallItems;
     qint64 smallTotal = 0;
-    qint64 smallLogicalTotal = 0;
 
     for (NodeIndex c = tree.firstChild(parent); c != NoNode; c = tree.nextSibling(c)) {
-        const qint64 v = nodeValue(tree, c, mode);
+        const qint64 v = tree.size(c);
         if (static_cast<double>(v) / referenceSize < threshold) {
             smallItems.append(c);
-            smallTotal += tree.size(c);
-            smallLogicalTotal += tree.logicalSize(c);
+            smallTotal += v;
         } else {
             result.significant.append(c);
         }
     }
 
-    if (smallItems.size() > 1 && (smallTotal > 0 || smallLogicalTotal > 0)) {
+    if (smallItems.size() > 1 && smallTotal > 0) {
         result.smallGroup.kind = ScanNodeKind::File;
         result.smallGroup.size = smallTotal;
-        result.smallGroup.logicalSize = smallLogicalTotal;
         result.smallGroup.count = static_cast<int>(smallItems.size());
         result.hasSmallGroup = true;
     } else if (smallItems.size() == 1) {

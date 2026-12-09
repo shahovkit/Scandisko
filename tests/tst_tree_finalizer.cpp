@@ -20,12 +20,12 @@ ScanDiskSpace space(qint64 total, qint64 free) {
     return s;
 }
 
-// A drive root holding 300 bytes on disk (100 + 200) and 350 real bytes.
+// A drive root holding 300 bytes on disk (100 + 200).
 NodeIndex addDrive(ScanTree& t, NodeIndex parent, const QString& name) {
     const NodeIndex drive = t.addNode(parent, name, ScanNodeKind::Directory, 0);
-    t.addNode(drive, QByteArrayView("a.bin"), ScanNodeKind::File, 100, 150);
-    const NodeIndex dir = t.addNode(drive, QByteArrayView("dir"), ScanNodeKind::Directory, 0, 0);
-    t.addNode(dir, QByteArrayView("b.bin"), ScanNodeKind::File, 200, 200);
+    t.addNode(drive, QByteArrayView("a.bin"), ScanNodeKind::File, 100);
+    const NodeIndex dir = t.addNode(drive, QByteArrayView("dir"), ScanNodeKind::Directory, 0);
+    t.addNode(dir, QByteArrayView("b.bin"), ScanNodeKind::File, 200);
     return drive;
 }
 
@@ -50,7 +50,6 @@ void TestTreeFinalizer::folderTarget() {
     // Sizes roll up; a folder gets no free-space or [Inaccessible] node.
     QCOMPARE(childNames(t, root), (QStringList{u"a.bin"_s, u"dir"_s}));
     QCOMPARE(t.size(root), 300);
-    QCOMPARE(t.logicalSize(root), 350);
 }
 
 void TestTreeFinalizer::driveRootGetsFreeAndInaccessible() {
@@ -69,9 +68,8 @@ void TestTreeFinalizer::driveRootGetsFreeAndInaccessible() {
     QCOMPARE(t.kind(inaccessible), ScanNodeKind::Inaccessible);
     QCOMPARE(t.size(inaccessible), 200);
     QVERIFY(!t.accessible(inaccessible));
-    // The drive is sized as its capacity in both size modes.
+    // The drive is sized as its capacity.
     QCOMPARE(t.size(root), 1000);
-    QCOMPARE(t.logicalSize(root), 1000);
 }
 
 void TestTreeFinalizer::inaccessibleNeverNegative() {
@@ -102,7 +100,6 @@ void TestTreeFinalizer::severalTargetsSumIntoTheRoot() {
     QCOMPARE(t.size(c), 1000);
     QCOMPARE(t.size(folder), 300);
     QCOMPARE(t.size(root), 1300);
-    QCOMPARE(t.logicalSize(root), 1000 + 350);
 }
 
 QTEST_GUILESS_MAIN(TestTreeFinalizer)

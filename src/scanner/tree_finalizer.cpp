@@ -8,7 +8,7 @@
 namespace {
 
 // Free space and [Inaccessible] lead the drive's children; the drive is sized
-// as its capacity, with no separate real size to show for it.
+// as its capacity.
 void addDriveSpace(ScanTree& tree, const ScannedTarget& t) {
     const qint64 scannedSize = tree.size(t.node);
     const qint64 occupied = t.space.total - t.space.free;
@@ -21,7 +21,7 @@ void addDriveSpace(ScanTree& tree, const ScannedTarget& t) {
     tree.insertAfter(t.node, freeIdx, QStringLiteral("[Inaccessible]"), ScanNodeKind::Inaccessible,
                      inaccessibleSize, false);
 
-    tree.setSizes(t.node, t.space.total, t.space.total);
+    tree.setSize(t.node, t.space.total);
 }
 
 } // namespace
@@ -35,12 +35,9 @@ void finalizeTree(ScanTree& tree, NodeIndex root, const std::vector<ScannedTarge
 
     // Several targets: the unnamed root is the sum of its drives.
     if (targets.size() > 1) {
-        qint64 size = 0, logical = 0;
-        for (const ScannedTarget& t : targets) {
-            size += tree.size(t.node);
-            logical += tree.logicalSize(t.node);
-        }
-        tree.setSizes(root, size, logical);
+        qint64 size = 0;
+        for (const ScannedTarget& t : targets) size += tree.size(t.node);
+        tree.setSize(root, size);
     }
 
     // No more nodes: return the arrays' unused room (about 30 MB on a

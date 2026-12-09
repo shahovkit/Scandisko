@@ -21,7 +21,7 @@ class SunburstWidget : public QWidget {
 public:
     explicit SunburstWidget(QWidget* parent = nullptr);
 
-    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups, SizeMode mode);
+    void setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups);
     // Name shown in the center at the top level ("Local Disk (C:)").
     void setRootLabel(const QString& label);
     // Names on the blocks (off by default).
@@ -31,7 +31,6 @@ public:
     const ArcSegment* hoveredSegment() const;
     const ArcSegment* segment(int index) const { return m_layout.segment(index); }
     QVector<ColorKey> legendKeys() const { return m_layout.legendKeys(); }
-    qint64 value(const ArcSegment& seg) const { return m_layout.value(seg); }
 
     // Keep a segment lit while its context menu is open; -1 releases it.
     void setMenuSegment(int index);
@@ -76,8 +75,6 @@ private:
     ScanTree* m_tree = nullptr;
     NodeIndex m_rootIdx = NoNode;
     qint64 m_rootSize = -1;
-    qint64 m_rootLogicalSize = -1;
-    SizeMode m_mode = SizeMode::OnDisk;
     QSet<NodeIndex> m_expandedSmallGroups;
     QString m_rootLabel;
     bool m_showLabels = false;

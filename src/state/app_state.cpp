@@ -97,12 +97,6 @@ void AppState::resetToIdle() {
     emit stateChanged();
 }
 
-void AppState::setSizeMode(SizeMode mode) {
-    if (m_sizeMode == mode) return;
-    m_sizeMode = mode;
-    emit stateChanged();
-}
-
 void AppState::onProgressUpdated(const ScanProgress& progress) {
     m_progress = progress;
     emit stateChanged();

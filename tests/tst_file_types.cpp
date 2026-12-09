@@ -14,11 +14,9 @@ private slots:
     void fileColorKey();
     void colorKeyByKind();
     void displayName();
-    void nodeValue();
 
     void groupNothingWithoutReference();
     void groupOnDisk();
-    void groupLogical();
     void groupSingleSmallItemStays();
     void groupDropsZeroSizeItems();
 };
@@ -96,32 +94,24 @@ void TestFileTypes::displayName() {
     QCOMPARE(::displayName(QStringLiteral("Free"), ScanNodeKind::FreeSpace), QStringLiteral("Free"));
 }
 
-void TestFileTypes::nodeValue() {
-    ScanTree t;
-    const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-    const NodeIndex f = t.addNode(root, QByteArrayView("f"), ScanNodeKind::File, 4096, 10);
-    QCOMPARE(::nodeValue(t, f, SizeMode::OnDisk), qint64(4096));
-    QCOMPARE(::nodeValue(t, f, SizeMode::Logical), qint64(10));
-}
-
-// Children of the root, sizes on disk / logical:
-//   big 900/10, mid 50/500, s1 5/5, s2 3/3
+// Children of the root, sizes on disk:
+//   big 900, mid 50, s1 5, s2 3
 struct GroupSample {
     ScanTree tree;
     NodeIndex root, big, mid, s1, s2;
     GroupSample() {
         root = tree.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-        big = tree.addNode(root, QByteArrayView("big"), ScanNodeKind::File, 900, 10);
-        mid = tree.addNode(root, QByteArrayView("mid"), ScanNodeKind::Directory, 50, 500);
-        s1 = tree.addNode(root, QByteArrayView("s1"), ScanNodeKind::File, 5, 5);
-        s2 = tree.addNode(root, QByteArrayView("s2"), ScanNodeKind::File, 3, 3);
+        big = tree.addNode(root, QByteArrayView("big"), ScanNodeKind::File, 900);
+        mid = tree.addNode(root, QByteArrayView("mid"), ScanNodeKind::Directory, 50);
+        s1 = tree.addNode(root, QByteArrayView("s1"), ScanNodeKind::File, 5);
+        s2 = tree.addNode(root, QByteArrayView("s2"), ScanNodeKind::File, 3);
     }
 };
 
 void TestFileTypes::groupNothingWithoutReference() {
     GroupSample s;
     for (const auto& [ref, threshold] : {std::pair<qint64, double>{0, 0.04}, {1000, 0.0}, {-1, 0.5}}) {
-        const GroupResult r = groupSmallItems(s.tree, s.root, ref, threshold, SizeMode::OnDisk);
+        const GroupResult r = groupSmallItems(s.tree, s.root, ref, threshold);
         QCOMPARE(r.significant, (QVector<NodeIndex>{s.big, s.mid, s.s1, s.s2}));
         QVERIFY(!r.hasSmallGroup);
     }
@@ -129,24 +119,12 @@ void TestFileTypes::groupNothingWithoutReference() {
 
 void TestFileTypes::groupOnDisk() {
     GroupSample s;
-    const GroupResult r = groupSmallItems(s.tree, s.root, 1000, 0.04, SizeMode::OnDisk);
+    const GroupResult r = groupSmallItems(s.tree, s.root, 1000, 0.04);
     QCOMPARE(r.significant, (QVector<NodeIndex>{s.big, s.mid}));
     QVERIFY(r.hasSmallGroup);
     QCOMPARE(r.smallGroup.count, 2);
     QCOMPARE(r.smallGroup.size, qint64(8));
-    QCOMPARE(r.smallGroup.logicalSize, qint64(8));
     QCOMPARE(r.smallGroup.kind, ScanNodeKind::File);
-}
-
-void TestFileTypes::groupLogical() {
-    GroupSample s;
-    const GroupResult r = groupSmallItems(s.tree, s.root, 1000, 0.04, SizeMode::Logical);
-    QCOMPARE(r.significant, QVector<NodeIndex>{s.mid});
-    QVERIFY(r.hasSmallGroup);
-    QCOMPARE(r.smallGroup.count, 3);
-    // The group carries both sizes whichever mode chose its members.
-    QCOMPARE(r.smallGroup.size, qint64(900 + 5 + 3));
-    QCOMPARE(r.smallGroup.logicalSize, qint64(10 + 5 + 3));
 }
 
 void TestFileTypes::groupSingleSmallItemStays() {
@@ -155,7 +133,7 @@ void TestFileTypes::groupSingleSmallItemStays() {
     const NodeIndex a = t.addNode(root, QStringLiteral("a"), ScanNodeKind::File, 500);
     const NodeIndex tiny = t.addNode(root, QStringLiteral("tiny"), ScanNodeKind::File, 1);
     const NodeIndex b = t.addNode(root, QStringLiteral("b"), ScanNodeKind::File, 499);
-    const GroupResult r = groupSmallItems(t, root, 1000, 0.04, SizeMode::OnDisk);
+    const GroupResult r = groupSmallItems(t, root, 1000, 0.04);
     // A lone small item is not grouped; it goes after the others.
     QCOMPARE(r.significant, (QVector<NodeIndex>{a, b, tiny}));
     QVERIFY(!r.hasSmallGroup);
@@ -167,7 +145,7 @@ void TestFileTypes::groupDropsZeroSizeItems() {
     const NodeIndex a = t.addNode(root, QStringLiteral("a"), ScanNodeKind::File, 1000);
     t.addNode(root, QStringLiteral("empty1"), ScanNodeKind::File, 0);
     t.addNode(root, QStringLiteral("empty2"), ScanNodeKind::File, 0);
-    const GroupResult r = groupSmallItems(t, root, 1000, 0.04, SizeMode::OnDisk);
+    const GroupResult r = groupSmallItems(t, root, 1000, 0.04);
     // Several small items with no size at all are left out entirely.
     QCOMPARE(r.significant, QVector<NodeIndex>{a});
     QVERIFY(!r.hasSmallGroup);

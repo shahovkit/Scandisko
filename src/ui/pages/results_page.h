@@ -16,7 +16,7 @@ class QLabel;
 class QPushButton;
 
 // The scan results: the sunburst of the current folder with its legend, a
-// toolbar to move about and switch the size mode, and a status bar.
+// toolbar to move about, and a status bar.
 class ResultsPage : public QWidget {
     Q_OBJECT
 
@@ -39,8 +39,6 @@ signals:
 
 private:
     QFrame* buildToolbar();
-    // The Size / On disk switch.
-    QFrame* buildSizeSwitch();
     QFrame* buildStatusBar();
     void connectSignals();
     void updateTexts();
@@ -54,8 +52,6 @@ private:
     IconButton* m_backBtn = nullptr;
     IconButton* m_homeBtn = nullptr;
     BreadcrumbBar* m_crumbs = nullptr;
-    QPushButton* m_sizeBtn = nullptr;
-    QPushButton* m_diskBtn = nullptr;
     IconButton* m_rescanBtn = nullptr;
     IconButton* m_settingsBtn = nullptr;
     QPushButton* m_newScanBtn = nullptr;

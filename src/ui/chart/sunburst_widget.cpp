@@ -27,22 +27,18 @@ SunburstWidget::SunburstWidget(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
-void SunburstWidget::setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
-                             SizeMode mode) {
+void SunburstWidget::setData(ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups) {
     const qint64 rootSize = (tree && root != NoNode) ? tree->size(root) : -1;
-    const qint64 rootLogical = (tree && root != NoNode) ? tree->logicalSize(root) : -1;
     const bool changed = m_tree != tree || m_rootIdx != root || m_rootSize != rootSize
-        || m_rootLogicalSize != rootLogical || m_mode != mode || m_expandedSmallGroups != expandedSmallGroups;
+        || m_expandedSmallGroups != expandedSmallGroups;
     if (!changed) return;
     m_tree = tree;
     m_rootIdx = root;
     m_rootSize = rootSize;
-    m_rootLogicalSize = rootLogical;
-    m_mode = mode;
     m_expandedSmallGroups = expandedSmallGroups;
     m_hoveredIndex = -1;
     m_menuIndex = -1;
-    m_layout.build(m_tree, m_rootIdx, m_expandedSmallGroups, m_mode);
+    m_layout.build(m_tree, m_rootIdx, m_expandedSmallGroups);
     m_cacheValid = false;
     update();
     emit hoverChanged();
@@ -176,7 +172,7 @@ qint64 SunburstWidget::freeBytes() const {
     auto addFree = [&](NodeIndex parent) {
         for (NodeIndex ch = m_tree->firstChild(parent); ch != NoNode; ch = m_tree->nextSibling(ch))
             if (m_tree->kind(ch) == ScanNodeKind::FreeSpace)
-                bytes = std::max<qint64>(bytes, 0) + nodeValue(*m_tree, ch, m_mode);
+                bytes = std::max<qint64>(bytes, 0) + m_tree->size(ch);
     };
     addFree(m_rootIdx);
     if (m_tree->hasVirtualRoot())
@@ -191,25 +187,24 @@ void SunburstWidget::centerTexts(QString& label, QString& big, QString& sub) con
     const bool atTop = m_tree && m_rootIdx == m_tree->root();
 
     if (hov && hov->depth > 0) {
-        const qint64 rv = value(root);
-        const double pct = rv > 0 ? 100.0 * value(*hov) / rv : 0.0;
+        const double pct = root.size > 0 ? 100.0 * hov->size / root.size : 0.0;
         label = hov->name;
-        big = formatSize(value(*hov));
+        big = formatSize(hov->size);
         sub = str.t("center.percent_of",
                     {{"pct", QString::number(pct, 'f', 1)},
                      {"name", atTop && !m_rootLabel.isEmpty() ? m_rootLabel : root.name}});
     } else if (atTop) {
         label = m_rootLabel.isEmpty() ? root.name : m_rootLabel;
-        big = formatSize(value(root));
+        big = formatSize(root.size);
         const qint64 free = freeBytes();
         if (free >= 0)
             sub = str.t("center.used_free",
-                        {{"used", formatSize(value(root) - free)}, {"free", formatSize(free)}});
+                        {{"used", formatSize(root.size - free)}, {"free", formatSize(free)}});
         else
             sub = str.t("center.items", {{"count", QString::number(m_tree->childCount(m_rootIdx))}});
     } else {
         label = root.name;
-        big = formatSize(value(root));
+        big = formatSize(root.size);
         sub = str.t("center.items_up", {{"count", QString::number(m_tree->childCount(m_rootIdx))}});
     }
 }

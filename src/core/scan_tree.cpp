@@ -4,8 +4,7 @@
 #include <QStack>
 #include <cstdint>
 
-NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, int64_t logicalSize,
-                              bool accessible) {
+NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, bool accessible) {
     uint32_t offset = static_cast<uint32_t>(m_names.size());
     m_names.append(utf8Name);
 
@@ -18,7 +17,6 @@ NodeIndex ScanTree::allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_
     n.size = size;
     m_nodes.append(n);
     if (m_building) m_lastChild.append(NoNode);
-    m_logicalSize.append(logicalSize);
     return idx;
 }
 
@@ -43,15 +41,15 @@ void ScanTree::linkAsLastChild(NodeIndex parent, NodeIndex idx) {
 }
 
 NodeIndex ScanTree::addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
-                            int64_t logicalSize, bool accessible) {
-    NodeIndex idx = allocNode(utf8Name, kind, size, logicalSize, accessible);
+                            bool accessible) {
+    NodeIndex idx = allocNode(utf8Name, kind, size, accessible);
     linkAsLastChild(parent, idx);
     return idx;
 }
 
 NodeIndex ScanTree::addNode(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
                             bool accessible) {
-    return addNode(parent, QByteArrayView(name.toUtf8()), kind, size, size, accessible);
+    return addNode(parent, QByteArrayView(name.toUtf8()), kind, size, accessible);
 }
 
 void ScanTree::rollUpSizes() {
@@ -61,7 +59,6 @@ void ScanTree::rollUpSizes() {
         const NodeIndex p = m_nodes[i].parent;
         if (p == NoNode) continue;
         m_nodes[p].size += m_nodes[i].size;
-        m_logicalSize[p] += m_logicalSize[i];
     }
 }
 
@@ -70,12 +67,11 @@ void ScanTree::finishBuilding() {
     m_lastChild = QVector<NodeIndex>();   // clear() would keep the capacity
     m_nodes.squeeze();
     m_names.squeeze();
-    m_logicalSize.squeeze();
 }
 
 NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
                                  bool accessible) {
-    NodeIndex idx = allocNode(name.toUtf8(), kind, size, size, accessible);
+    NodeIndex idx = allocNode(name.toUtf8(), kind, size, accessible);
     m_nodes[idx].parent = parent;
 
     if (parent != NoNode) {
@@ -90,7 +86,7 @@ NodeIndex ScanTree::prependChild(NodeIndex parent, const QString& name, ScanNode
 
 NodeIndex ScanTree::insertAfter(NodeIndex parent, NodeIndex afterSibling, const QString& name,
                                 ScanNodeKind kind, int64_t size, bool accessible) {
-    NodeIndex idx = allocNode(name.toUtf8(), kind, size, size, accessible);
+    NodeIndex idx = allocNode(name.toUtf8(), kind, size, accessible);
     m_nodes[idx].parent = parent;
 
     if (parent != NoNode) {
@@ -146,7 +142,6 @@ void ScanTree::removeSubtree(NodeIndex idx) {
     if (parentIdx == NoNode) return; // Can't remove root
 
     int64_t removedSize = m_nodes[idx].size;
-    int64_t removedLogicalSize = m_logicalSize[idx];
 
     // Unlink from parent's child list
     Node& p = m_nodes[parentIdx];
@@ -165,7 +160,6 @@ void ScanTree::removeSubtree(NodeIndex idx) {
     NodeIndex anc = parentIdx;
     while (anc != NoNode) {
         m_nodes[anc].size -= removedSize;
-        m_logicalSize[anc] -= removedLogicalSize;
         anc = m_nodes[anc].parent;
     }
 
@@ -186,7 +180,6 @@ void ScanTree::removeSubtree(NodeIndex idx) {
         m_nodes[cur].nextSibling = NoNode;
         m_nodes[cur].childCount = 0;
         m_nodes[cur].size = 0;
-        m_logicalSize[cur] = 0;
         m_nodes[cur].parent = NoNode;
         m_scanRootPaths.remove(cur);
     }

@@ -39,12 +39,10 @@ class ScanTree {
 public:
     ScanTree() = default;
 
-    // Add a node. Returns its NodeIndex. `size` is the space on disk, which the
-    // chart is drawn from; `logicalSize` is the file's real size, which differs
-    // for sparse, compressed and small files. Nodes without a separate logical
-    // size (folders before rollUpSizes(), free space...) use `size` for both.
+    // Add a node. Returns its NodeIndex. `size` is the space on disk (0 for
+    // folders until rollUpSizes()).
     NodeIndex addNode(NodeIndex parent, QByteArrayView utf8Name, ScanNodeKind kind, int64_t size,
-                      int64_t logicalSize, bool accessible = true);
+                      bool accessible = true);
     NodeIndex addNode(NodeIndex parent, const QString& name, ScanNodeKind kind, int64_t size,
                       bool accessible = true);
 
@@ -77,11 +75,10 @@ public:
     uint32_t childCount(NodeIndex idx) const { return m_nodes[idx].childCount; }
     ScanNodeKind kind(NodeIndex idx) const { return m_nodes[idx].nodeKind(); }
     int64_t size(NodeIndex idx) const { return m_nodes[idx].size; }   // on disk
-    int64_t logicalSize(NodeIndex idx) const { return m_logicalSize[idx]; }
     bool accessible(NodeIndex idx) const { return m_nodes[idx].accessible(); }
 
-    // Adds every node's sizes (both kinds) into its parent, so folders hold the
-    // totals of their subtrees. Requires every node to come after its parent in
+    // Adds every node's size into its parent, so folders hold the totals of
+    // their subtrees. Requires every node to come after its parent in
     // index order, which holds as long as only addNode() has been used.
     void rollUpSizes();
 
@@ -91,11 +88,8 @@ public:
     // still works afterwards; appending a child just walks the sibling chain.
     void finishBuilding();
 
-    // Overwrite a node's own sizes (no ancestor update).
-    void setSizes(NodeIndex idx, int64_t size, int64_t logicalSize) {
-        m_nodes[idx].size = size;
-        m_logicalSize[idx] = logicalSize;
-    }
+    // Overwrite a node's own size (no ancestor update).
+    void setSize(NodeIndex idx, int64_t size) { m_nodes[idx].size = size; }
 
     // Remove a subtree. Updates ancestor sizes.
     void removeSubtree(NodeIndex idx);
@@ -113,8 +107,7 @@ public:
     }
 
 private:
-    NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, int64_t logicalSize,
-                        bool accessible);
+    NodeIndex allocNode(QByteArrayView utf8Name, ScanNodeKind kind, int64_t size, bool accessible);
     void linkAsLastChild(NodeIndex parent, NodeIndex idx);
 
     QVector<Node> m_nodes;
@@ -126,10 +119,6 @@ private:
     // finishBuilding()); empty afterwards.
     QVector<NodeIndex> m_lastChild;
     bool m_building = true;
-
-    // Logical ("real") size of each node, parallel to m_nodes; Node::size holds
-    // the space on disk. Also kept outside Node for its 32-byte layout.
-    QVector<int64_t> m_logicalSize;
 
     // Full paths of the scan roots (one per scanned folder or drive).
     QHash<NodeIndex, QString> m_scanRootPaths;

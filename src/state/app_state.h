@@ -46,7 +46,6 @@ public:
 
     // Display name of the scan target: "Local Disk (C:)" or a folder name.
     QString targetLabel() const { return m_targetLabel; }
-    SizeMode sizeMode() const { return m_sizeMode; }
     // Counted once when a scan completes.
     qint64 fileCount() const { return m_fileCount; }
     int skippedFolders() const { return m_skippedFolders; }
@@ -57,7 +56,6 @@ public slots:
     void cancelScan();
     // Leave the results and go back to the drive list.
     void resetToIdle();
-    void setSizeMode(SizeMode mode);
     void setLanguage(const QString& lang);
     void setChartLabels(bool on);
 #ifdef SCANDISKO_DEV_TOOLS
@@ -103,7 +101,6 @@ private:
     QString m_jobId;
     QStringList m_targetPaths;
     QString m_targetLabel;
-    SizeMode m_sizeMode = SizeMode::OnDisk;
     qint64 m_fileCount = 0;
     int m_skippedFolders = 0;
     ScanProgress m_progress;

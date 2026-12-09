@@ -18,7 +18,6 @@
 #include "ui/style/icons.h"
 #include "ui/style/palette.h"
 #include "ui/style/theme.h"
-#include <QButtonGroup>
 #include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -86,8 +85,6 @@ QFrame* ResultsPage::buildToolbar() {
     tl->addWidget(m_crumbs, 1);
 
     tl->addSpacing(4);
-    tl->addWidget(buildSizeSwitch());
-    tl->addSpacing(4);
     m_rescanBtn = new IconButton(Icon::Rescan, 30, 15);
     m_settingsBtn = new IconButton(Icon::Settings, 30, 15);
     tl->addWidget(m_rescanBtn);
@@ -105,34 +102,6 @@ QFrame* ResultsPage::buildToolbar() {
     tl->addSpacing(4);
     tl->addWidget(m_newScanBtn);
     return toolbar;
-}
-
-QFrame* ResultsPage::buildSizeSwitch() {
-    auto* seg = new QFrame;
-    seg->setObjectName(QStringLiteral("seg"));
-    seg->setStyleSheet(
-        QStringLiteral("QFrame#seg { background: %1; border: 1px solid %2; border-radius: 7px; }"
-                       "QPushButton { border: 0; background: transparent; color: %3; padding: 0 10px;"
-                       "  min-height: 24px; max-height: 24px; border-radius: 5px; font-weight: 500; }"
-                       "QPushButton:hover { color: %4; background: transparent; }"
-                       "QPushButton:checked { background: %5; color: %4; }")
-            .arg(Theme::css(Theme::SegmentFill), Theme::css(Theme::SegmentBorder),
-                 Theme::css(Theme::TextMuted), Theme::css(Theme::TextStrong), Theme::css(Theme::SegmentOn)));
-    seg->setFixedHeight(30);
-    auto* sl = new QHBoxLayout(seg);
-    sl->setContentsMargins(2, 2, 2, 2);
-    sl->setSpacing(2);
-    m_sizeBtn = new QPushButton;
-    m_diskBtn = new QPushButton;
-    auto* group = new QButtonGroup(this);
-    for (QPushButton* b : {m_sizeBtn, m_diskBtn}) {
-        b->setCheckable(true);
-        b->setFont(Theme::font(12, QFont::Medium));
-        b->setCursor(Qt::PointingHandCursor);
-        group->addButton(b);
-        sl->addWidget(b);
-    }
-    return seg;
 }
 
 QFrame* ResultsPage::buildStatusBar() {
@@ -175,8 +144,6 @@ void ResultsPage::connectSignals() {
         else
             m_state->navigateInto(n);
     });
-    connect(m_sizeBtn, &QAbstractButton::clicked, this, [this] { m_state->setSizeMode(SizeMode::Logical); });
-    connect(m_diskBtn, &QAbstractButton::clicked, this, [this] { m_state->setSizeMode(SizeMode::OnDisk); });
     connect(m_rescanBtn, &QAbstractButton::clicked, this, [this] {
         if (!m_state->targetPaths().isEmpty()) m_state->startScan(m_state->targetPaths());
     });
@@ -214,10 +181,6 @@ void ResultsPage::updateTexts() {
     m_homeBtn->setToolTip(s.t("results.root"));
     m_rescanBtn->setToolTip(s.t("results.rescan"));
     m_settingsBtn->setToolTip(s.t("toolbar.settings"));
-    m_sizeBtn->setText(s.t("results.size"));
-    m_diskBtn->setText(s.t("results.on_disk"));
-    m_sizeBtn->setToolTip(s.t("results.size_tip"));
-    m_diskBtn->setToolTip(s.t("results.on_disk_tip"));
     m_newScanBtn->setText(s.t("results.new_scan"));
 }
 
@@ -244,13 +207,9 @@ void ResultsPage::updateFromState() {
 
     updateCrumbs();
 
-    const bool logical = m_state->sizeMode() == SizeMode::Logical;
-    m_sizeBtn->setChecked(logical);
-    m_diskBtn->setChecked(!logical);
-
     m_chart->setRootLabel(m_state->targetLabel());
     m_chart->setShowLabels(m_state->chartLabels());
-    m_chart->setData(tree, cur, m_state->expandedSmallGroups(), m_state->sizeMode());
+    m_chart->setData(tree, cur, m_state->expandedSmallGroups());
     m_legend->setKeys(m_chart->legendKeys());
 
     const int skipped = m_state->skippedFolders();
@@ -286,21 +245,19 @@ void ResultsPage::updateStatus() {
         return;
     }
 
-    const QString size = formatSize(seg->logicalSize);
-    const QString onDisk = formatSize(seg->size);
-    const QString sizes = size == onDisk ? size : s.t("status.sizes", {{"size", size}, {"on_disk", onDisk}});
+    const QString size = formatSize(seg->size);
     if (seg->kind == ScanNodeKind::Inaccessible) {
-        QString info = QStringLiteral("· ") + onDisk;
+        QString info = QStringLiteral("· ") + size;
         if (m_accessFix == SystemInfo::AccessFix::RestartAsAdmin)
             info += QStringLiteral(" · ") + s.t("status.run_as_admin");
         else if (m_accessFix == SystemInfo::AccessFix::GrantFullDiskAccess)
             info += QStringLiteral(" · ") + s.t("status.allow_fda");
         m_status->set(Theme::Warn, s.t("legend.inaccessible"), info);
     } else if (seg->kind == ScanNodeKind::FreeSpace) {
-        m_status->set(keyColor(ColorKey::Free), s.t("legend.free"), QStringLiteral("· ") + onDisk);
+        m_status->set(keyColor(ColorKey::Free), s.t("legend.free"), QStringLiteral("· ") + size);
     } else if (seg->isSmallGroup) {
         m_status->set(seg->color, seg->name,
-                      QStringLiteral("· ") + sizes + QStringLiteral(" · ") + s.t("status.click_show"));
+                      QStringLiteral("· ") + size + QStringLiteral(" · ") + s.t("status.click_show"));
     } else {
         // Name and size are in the chart's center; the status bar says where it is.
         const QString path = seg->nodeIndex != NoNode
@@ -319,9 +276,7 @@ void ResultsPage::showItemMenu(int segmentIndex, const QPoint& globalPos) {
     m_menuNode = seg->nodeIndex;
     // A whole drive (or the scanned folder) can be shown or copied, not deleted.
     m_menu->setDeleteVisible(m_state->tree() && !m_state->tree()->isScanRoot(m_menuNode));
-    const QString sizeLine = Strings::instance().t(
-        "menu.sizes", {{"size", formatSize(seg->logicalSize)}, {"on_disk", formatSize(seg->size)}});
-    m_menu->popup(seg->name, sizeLine, globalPos);
+    m_menu->popup(seg->name, formatSize(seg->size), globalPos);
 }
 
 void ResultsPage::confirmAndDelete(NodeIndex idx) {

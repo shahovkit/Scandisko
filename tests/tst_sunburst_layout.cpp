@@ -79,7 +79,7 @@ private slots:
     void specialsLeadAndLegend();
     void smallItemsGroup();
     void expandedSmallItems();
-    void sizeModes();
+    void driveNotFilled();
     void zeroSizesAreLeftOut();
     void folderColors();
     void hitTest();
@@ -88,21 +88,21 @@ private slots:
 
 void TestSunburstLayout::nothingToLayOut() {
     SunburstLayout layout;
-    layout.build(nullptr, 0, {}, SizeMode::OnDisk);
+    layout.build(nullptr, 0, {});
     QVERIFY(layout.segments().isEmpty());
     QVERIFY(layout.legendKeys().isEmpty());
     QCOMPARE(layout.segment(0), nullptr);
     QCOMPARE(layout.hitTest(QPointF(300, 300), QPointF(300, 300), 1.0), -1);
 
     const ScanTree t = sampleTree();
-    layout.build(&t, NoNode, {}, SizeMode::OnDisk);
+    layout.build(&t, NoNode, {});
     QVERIFY(layout.segments().isEmpty());
 }
 
 void TestSunburstLayout::centerDisc() {
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
     const ArcSegment* center = layout.segment(0);
     QVERIFY(center);
     QCOMPARE(center->depth, 0);
@@ -119,7 +119,7 @@ void TestSunburstLayout::centerDisc() {
 void TestSunburstLayout::ringsShareOutTheirParent() {
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
 
     // The first ring goes largest first, from 12 o'clock round the full circle.
     const ArcSegment& movie = seg(layout, "movie.mp4");
@@ -145,13 +145,13 @@ void TestSunburstLayout::ringsShareOutTheirParent() {
     QVERIFY(fuzzy(report.startAngle, docs.startAngle));
     QVERIFY(fuzzy(report.sweepAngle, docs.sweepAngle * 2000 / 2600));
     QVERIFY(fuzzy(sub.startAngle + sub.sweepAngle, docs.startAngle + docs.sweepAngle));
-    QCOMPARE(layout.value(report), 2000);
+    QCOMPARE(report.size, 2000);
 }
 
 void TestSunburstLayout::fourRingsAtMost() {
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
     QCOMPARE(layout.segments().size(), 9);   // the center and 8 blocks; x.bin is a fifth level
     QCOMPARE(seg(layout, "deep").depth, 4);
     QVERIFY(seg(layout, "deep").canOpen);
@@ -168,7 +168,7 @@ void TestSunburstLayout::specialsLeadAndLegend() {
     t.rollUpSizes();
 
     SunburstLayout layout;
-    layout.build(&t, root, {}, SizeMode::OnDisk);
+    layout.build(&t, root, {});
     // Free space and [Inaccessible] lead however small they are.
     QCOMPARE(layout.segment(1)->name, QStringLiteral("Free"));
     QCOMPARE(layout.segment(2)->name, QStringLiteral("[Inaccessible]"));
@@ -187,7 +187,7 @@ void TestSunburstLayout::smallItemsGroup() {
     t.rollUpSizes();
 
     SunburstLayout layout;
-    layout.build(&t, root, {}, SizeMode::OnDisk);
+    layout.build(&t, root, {});
     QCOMPARE(layout.segments().size(), 3);
     const ArcSegment* group = layout.segment(2);
     QVERIFY(group->isSmallGroup);
@@ -209,31 +209,25 @@ void TestSunburstLayout::expandedSmallItems() {
     t.rollUpSizes();
 
     SunburstLayout layout;
-    layout.build(&t, root, {root}, SizeMode::OnDisk);
+    layout.build(&t, root, {root});
     QCOMPARE(layout.segments().size(), 7);
     for (const ArcSegment& s : layout.segments()) QVERIFY(!s.isSmallGroup);
 }
 
-void TestSunburstLayout::sizeModes() {
-    // A drive: sized as its capacity, while its files' real sizes add up to more.
+void TestSunburstLayout::driveNotFilled() {
+    // A drive: sized as its capacity, which its files don't fill.
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("D:\\"), ScanNodeKind::Directory, 0);
-    const NodeIndex a = t.addNode(root, QByteArrayView("a.bin"), ScanNodeKind::File, 100, 900);
-    t.addNode(root, QByteArrayView("b.bin"), ScanNodeKind::File, 200, 600);
-    t.setSizes(root, 1000, 1000);
+    const NodeIndex a = t.addNode(root, QByteArrayView("a.bin"), ScanNodeKind::File, 100);
+    t.addNode(root, QByteArrayView("b.bin"), ScanNodeKind::File, 200);
+    t.setSize(root, 1000);
 
     SunburstLayout layout;
-    layout.build(&t, root, {}, SizeMode::OnDisk);
-    // On disk, the files leave the rest of the drive's circle empty.
+    layout.build(&t, root, {});
+    // The files leave the rest of the drive's circle empty.
     QCOMPARE(layout.segment(1)->nodeIndex, t.nextSibling(a));
     QVERIFY(fuzzy(layout.segment(1)->sweepAngle, 2 * Pi * 200 / 1000));
-    QCOMPARE(layout.value(*layout.segment(1)), 200);
-
-    // In real sizes they share out their own sum instead.
-    layout.build(&t, root, {}, SizeMode::Logical);
-    QCOMPARE(layout.segment(1)->nodeIndex, a);
-    QVERIFY(fuzzy(layout.segment(1)->sweepAngle, 2 * Pi * 900 / 1500));
-    QCOMPARE(layout.value(*layout.segment(1)), 900);
+    QCOMPARE(layout.segment(1)->size, 200);
 }
 
 void TestSunburstLayout::zeroSizesAreLeftOut() {
@@ -242,12 +236,12 @@ void TestSunburstLayout::zeroSizesAreLeftOut() {
     t.addNode(root, QStringLiteral("empty.txt"), ScanNodeKind::File, 0);
     t.rollUpSizes();
     SunburstLayout layout;
-    layout.build(&t, root, {}, SizeMode::OnDisk);
+    layout.build(&t, root, {});
     QCOMPARE(layout.segments().size(), 1);   // the center only
 
     t.addNode(root, QStringLiteral("one.txt"), ScanNodeKind::File, 10);
     t.rollUpSizes();
-    layout.build(&t, root, {}, SizeMode::OnDisk);
+    layout.build(&t, root, {});
     QCOMPARE(layout.segments().size(), 2);
     QCOMPARE(layout.segment(1)->name, QStringLiteral("one.txt"));
 }
@@ -256,7 +250,7 @@ void TestSunburstLayout::folderColors() {
     // Folders get lighter with depth and alternate between neighbors.
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
     const QSet<QRgb> byDepth{seg(layout, "docs").color.rgb(), seg(layout, "sub").color.rgb(),
                              seg(layout, "sub2").color.rgb(), seg(layout, "deep").color.rgb()};
     QCOMPARE(byDepth.size(), 4);
@@ -268,7 +262,7 @@ void TestSunburstLayout::folderColors() {
         flat.addNode(f, QStringLiteral("x"), ScanNodeKind::File, 300 - (i * 100));
     }
     flat.rollUpSizes();
-    layout.build(&flat, root, {}, SizeMode::OnDisk);
+    layout.build(&flat, root, {});
     QCOMPARE(seg(layout, "f0").color, seg(layout, "f2").color);
     QVERIFY(seg(layout, "f0").color != seg(layout, "f1").color);
 }
@@ -276,7 +270,7 @@ void TestSunburstLayout::folderColors() {
 void TestSunburstLayout::hitTest() {
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
     const QPointF center(300, 300);
     const double docsStart = seg(layout, "docs").startAngle;
 
@@ -298,7 +292,7 @@ void TestSunburstLayout::hitTest() {
 void TestSunburstLayout::isRelated() {
     const ScanTree t = sampleTree();
     SunburstLayout layout;
-    layout.build(&t, t.root(), {}, SizeMode::OnDisk);
+    layout.build(&t, t.root(), {});
     const int docs = indexOf(layout, QStringLiteral("docs"));
     const int report = indexOf(layout, QStringLiteral("report.pdf"));
     const int sub = indexOf(layout, QStringLiteral("sub"));

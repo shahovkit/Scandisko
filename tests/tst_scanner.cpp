@@ -92,16 +92,6 @@ void TestScanner::scanFolder() {
     QCOMPARE(inDocs, (QStringList{u"big.dat"_s, u"deep"_s, u"readme.txt"_s}));
     const NodeIndex deep = child(t, docs, QStringLiteral("deep"));
     QCOMPARE(childNames(t, deep), QStringList{u"inner.txt"_s});
-
-    // Logical sizes are the bytes written.
-    QCOMPARE(t.logicalSize(a), 1000);
-    QCOMPARE(t.logicalSize(child(t, docs, QStringLiteral("readme.txt"))), 300);
-    QCOMPARE(t.logicalSize(child(t, docs, QStringLiteral("big.dat"))), 5000);
-    QCOMPARE(t.logicalSize(child(t, deep, QStringLiteral("inner.txt"))), 50);
-    QCOMPARE(t.logicalSize(deep), 50);
-    QCOMPARE(t.logicalSize(docs), 5350);
-    QCOMPARE(t.logicalSize(empty), 0);
-    QCOMPARE(t.logicalSize(root), 6350);
 }
 
 void TestScanner::folderSizesRollUp() {
@@ -113,13 +103,9 @@ void TestScanner::folderSizesRollUp() {
     for (NodeIndex n = 0; n < t.nodeCount(); ++n) {
         QVERIFY(t.size(n) >= 0);
         if (t.kind(n) != ScanNodeKind::Directory) continue;
-        qint64 sum = 0, logical = 0;
-        for (NodeIndex c = t.firstChild(n); c != NoNode; c = t.nextSibling(c)) {
-            sum += t.size(c);
-            logical += t.logicalSize(c);
-        }
+        qint64 sum = 0;
+        for (NodeIndex c = t.firstChild(n); c != NoNode; c = t.nextSibling(c)) sum += t.size(c);
         QCOMPARE(t.size(n), sum);
-        QCOMPARE(t.logicalSize(n), logical);
     }
     const NodeIndex big = child(t, child(t, t.root(), QStringLiteral("docs")), QStringLiteral("big.dat"));
     QVERIFY(t.size(big) >= 5000);   // too big to be stored inside the MFT
@@ -155,9 +141,6 @@ void TestScanner::scanSeveralFolders() {
     QCOMPARE(t.name(second), QFileInfo(m_dir2.path()).fileName());
     QVERIFY(t.isScanRoot(first));
     QVERIFY(t.isScanRoot(second));
-    QCOMPARE(t.logicalSize(first), 6350);
-    QCOMPARE(t.logicalSize(second), 123);
-    QCOMPARE(t.logicalSize(t.root()), 6350 + 123);
     QCOMPARE(t.size(t.root()), t.size(first) + t.size(second));
     QCOMPARE(t.nodeCount(), 1u + 8u + 2u);
 
@@ -196,8 +179,8 @@ void TestScanner::hardLinksCountOnce() {
     const auto tree = scan({dir.path()});
     QVERIFY(tree);
     // Three names, one file: whichever name is listed first counts it.
-    QCOMPARE(tree->logicalSize(tree->root()), 5000);
     QCOMPARE(tree->nodeCount(), 1u + 1u + 1u);   // the root, sub and one file
+    QVERIFY(tree->size(tree->root()) >= 5000);
 #else
     QSKIP("this platform's backend counts every hard link");
 #endif
@@ -222,7 +205,6 @@ void TestScanner::largeFolder() {
     const NodeIndex bigNode = child(*tree, tree->root(), QStringLiteral("big"));
     QVERIFY(bigNode != NoNode);
     QCOMPARE(tree->childCount(bigNode), static_cast<uint32_t>(Files));
-    QCOMPARE(tree->logicalSize(bigNode), Files);
 }
 
 void TestScanner::diskSpace() {

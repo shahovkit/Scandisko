@@ -159,12 +159,10 @@ void addListing(const DirResult& r, ScanTree& tree, ScanCounters& counters, std:
         counters.itemsProcessed++;
         const QByteArrayView name = r.listing.name(e);
         if (e.isDir) {
-            const NodeIndex dirIdx = tree.addNode(r.node, name, ScanNodeKind::Directory, 0, 0, true);
+            const NodeIndex dirIdx = tree.addNode(r.node, name, ScanNodeKind::Directory, 0, true);
             newJobs.push_back({childPath(r.path, name), dirIdx, e.entryCount});
         } else {
-            // Space on disk drives the chart and progress; the logical size
-            // is kept for the tooltip.
-            tree.addNode(r.node, name, ScanNodeKind::File, e.allocated, e.size, true);
+            tree.addNode(r.node, name, ScanNodeKind::File, e.allocated, true);
             counters.bytesAccounted += e.allocated;
         }
     }

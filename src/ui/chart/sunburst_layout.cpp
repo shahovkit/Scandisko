@@ -41,10 +41,8 @@ bool isSpecial(ScanNodeKind k) {
 
 } // namespace
 
-void SunburstLayout::build(const ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups,
-                           SizeMode mode) {
+void SunburstLayout::build(const ScanTree* tree, NodeIndex root, const QSet<NodeIndex>& expandedSmallGroups) {
     m_tree = tree;
-    m_mode = mode;
     m_expandedSmallGroups = expandedSmallGroups;
     m_segments.clear();
     m_legendKeys.clear();
@@ -60,12 +58,11 @@ void SunburstLayout::build(const ScanTree* tree, NodeIndex root, const QSet<Node
     center.nodeIndex = root;
     center.kind = rootKind;
     center.size = m_tree->size(root);
-    center.logicalSize = m_tree->logicalSize(root);
     center.key = colorKey(rootKind, rootName);
     center.color = keyColor(center.key);
     m_segments.append(center);
 
-    const qint64 rootValue = nodeValue(*m_tree, root, m_mode);
+    const qint64 rootValue = m_tree->size(root);
     if (rootValue > 0) addChildren(root, 0, 1, 0.0, 2 * Pi, rootValue);
 
     bool seen[static_cast<int>(ColorKey::Count)] = {};
@@ -79,30 +76,27 @@ void SunburstLayout::addChildren(NodeIndex idx, int parentSeg, int depth, double
     if (depth > RingCount || m_tree->childCount(idx) == 0) return;
 
     const double threshold = m_expandedSmallGroups.contains(idx) ? 0.0 : SmallItemThreshold;
-    GroupResult grouped = groupSmallItems(*m_tree, idx, referenceSize, threshold, m_mode);
+    GroupResult grouped = groupSmallItems(*m_tree, idx, referenceSize, threshold);
 
     // Free space and [Inaccessible] lead, the rest goes largest first.
     std::sort(grouped.significant.begin(), grouped.significant.end(), [this](NodeIndex a, NodeIndex b) {
         const bool sa = isSpecial(m_tree->kind(a)), sb = isSpecial(m_tree->kind(b));
         if (sa != sb) return sa;
-        return nodeValue(*m_tree, a, m_mode) > nodeValue(*m_tree, b, m_mode);
+        return m_tree->size(a) > m_tree->size(b);
     });
 
-    // In logical mode children can add up to more than the folder (the drive
-    // root is its capacity), so share out the larger of the two.
-    const qint64 groupValue = !grouped.hasSmallGroup ? 0
-        : m_mode == SizeMode::OnDisk                 ? grouped.smallGroup.size
-                                                     : grouped.smallGroup.logicalSize;
+    // Share out the larger of the children's sum and the folder's own size (a
+    // drive root is its capacity, so its files leave the rest of it empty).
+    const qint64 groupValue = grouped.hasSmallGroup ? grouped.smallGroup.size : 0;
     qint64 total = groupValue;
-    for (NodeIndex c : std::as_const(grouped.significant))
-        total += std::max<qint64>(0, nodeValue(*m_tree, c, m_mode));
-    const double denom = static_cast<double>(std::max(total, nodeValue(*m_tree, idx, m_mode)));
+    for (NodeIndex c : std::as_const(grouped.significant)) total += std::max<qint64>(0, m_tree->size(c));
+    const double denom = static_cast<double>(std::max(total, m_tree->size(idx)));
     if (denom <= 0) return;
 
     double a = a0;
     int folderIndex = 0;
     for (NodeIndex c : std::as_const(grouped.significant)) {
-        const qint64 v = nodeValue(*m_tree, c, m_mode);
+        const qint64 v = m_tree->size(c);
         if (v <= 0) continue;
         const double sw = v / denom * sweep;
 
@@ -114,7 +108,6 @@ void SunburstLayout::addChildren(NodeIndex idx, int parentSeg, int depth, double
         seg.nodeIndex = c;
         seg.kind = m_tree->kind(c);
         seg.size = m_tree->size(c);
-        seg.logicalSize = m_tree->logicalSize(c);
         seg.key = colorKey(seg.kind, seg.name);
         seg.color = seg.key == ColorKey::Folder ? folderColor(depth, folderIndex++) : keyColor(seg.key);
         seg.parentSeg = parentSeg;
@@ -139,7 +132,6 @@ void SunburstLayout::addSmallGroup(const SmallGroupInfo& group, NodeIndex parent
     seg.name = Strings::instance().t("chart.small_items", {{"count", QString::number(group.count)}});
     seg.kind = ScanNodeKind::File;
     seg.size = group.size;
-    seg.logicalSize = group.logicalSize;
     seg.key = ColorKey::Other;
     seg.color = keyColor(ColorKey::Other);
     seg.isSmallGroup = true;
@@ -150,10 +142,6 @@ void SunburstLayout::addSmallGroup(const SmallGroupInfo& group, NodeIndex parent
 
 const ArcSegment* SunburstLayout::segment(int index) const {
     return (index >= 0 && index < m_segments.size()) ? &m_segments[index] : nullptr;
-}
-
-qint64 SunburstLayout::value(const ArcSegment& seg) const {
-    return m_mode == SizeMode::OnDisk ? seg.size : seg.logicalSize;
 }
 
 int SunburstLayout::hitTest(QPointF pos, QPointF center, double scale) const {

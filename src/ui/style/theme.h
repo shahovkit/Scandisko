@@ -54,9 +54,6 @@ inline const QColor IconDisabled{0x3E, 0x46, 0x57};
 inline const QColor Chevron{0x6B, 0x75, 0x89};
 inline const QColor CrumbChevron{0x4A, 0x54, 0x68};
 inline const QColor CrumbHover{0x1A, 0x21, 0x30};
-inline const QColor SegmentFill{0x10, 0x14, 0x1D};   // the Size / On disk switch
-inline const QColor SegmentBorder{0x22, 0x29, 0x37};
-inline const QColor SegmentOn{0x23, 0x2B, 0x3B};
 inline const QColor ProgressTrack{0x14, 0x19, 0x25};
 
 // The chart's item menu (Qt's own menus: the stylesheet in apply())

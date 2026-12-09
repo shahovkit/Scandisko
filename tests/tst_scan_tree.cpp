@@ -13,7 +13,7 @@ class TestScanTree : public QObject {
 private slots:
     void emptyTree();
     void addNodeLinksChildrenInOrder();
-    void addNodeKeepsBothSizes();
+    void addNodeAndSetSize();
     void namesRoundTripUtf8();
     void prependChild();
     void prependIntoEmptyParentThenAppend();
@@ -66,21 +66,17 @@ void TestScanTree::addNodeLinksChildrenInOrder() {
     QVERIFY(!t.hasVirtualRoot());
 }
 
-void TestScanTree::addNodeKeepsBothSizes() {
+void TestScanTree::addNodeAndSetSize() {
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-    const NodeIndex f = t.addNode(root, QByteArrayView("f"), ScanNodeKind::File, 4096, 100);
+    const NodeIndex f = t.addNode(root, QByteArrayView("f"), ScanNodeKind::File, 4096);
     const NodeIndex g = t.addNode(root, QStringLiteral("g"), ScanNodeKind::File, 77);
     QCOMPARE(t.size(f), 4096);
-    QCOMPARE(t.logicalSize(f), 100);
-    // The QString overload has no separate logical size.
     QCOMPARE(t.size(g), 77);
-    QCOMPARE(t.logicalSize(g), 77);
 
-    t.setSizes(f, 1, 2);
+    t.setSize(f, 1);
     QCOMPARE(t.size(f), 1);
-    QCOMPARE(t.logicalSize(f), 2);
-    QCOMPARE(t.size(root), 0);   // setSizes leaves ancestors alone
+    QCOMPARE(t.size(root), 0);   // setSize leaves ancestors alone
 }
 
 void TestScanTree::namesRoundTripUtf8() {
@@ -88,7 +84,7 @@ void TestScanTree::namesRoundTripUtf8() {
     const QString name = QString::fromUtf8("Привет мир 🎵.txt");
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
     const NodeIndex f = t.addNode(root, name, ScanNodeKind::File, 1);
-    const NodeIndex g = t.addNode(root, QByteArrayView(name.toUtf8()), ScanNodeKind::File, 1, 1);
+    const NodeIndex g = t.addNode(root, QByteArrayView(name.toUtf8()), ScanNodeKind::File, 1);
     QCOMPARE(t.name(f), name);
     QCOMPARE(t.name(g), name);
     QCOMPARE(t.name(root), QStringLiteral("r"));
@@ -107,7 +103,6 @@ void TestScanTree::prependChild() {
     QCOMPARE(t.childCount(root), 3u);
     QCOMPARE(t.kind(free), ScanNodeKind::FreeSpace);
     QCOMPARE(t.size(free), 500);
-    QCOMPARE(t.logicalSize(free), 500);
     QCOMPARE(t.size(root), 0);   // no ancestor update
 }
 
@@ -145,19 +140,16 @@ void TestScanTree::insertAfterLastThenAppend() {
 void TestScanTree::rollUpSizes() {
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-    const NodeIndex d = t.addNode(root, QByteArrayView("d"), ScanNodeKind::Directory, 0, 0);
-    const NodeIndex dd = t.addNode(d, QByteArrayView("dd"), ScanNodeKind::Directory, 0, 0);
-    t.addNode(root, QByteArrayView("f1"), ScanNodeKind::File, 4096, 10);
-    t.addNode(d, QByteArrayView("f2"), ScanNodeKind::File, 8192, 5000);
-    t.addNode(dd, QByteArrayView("f3"), ScanNodeKind::File, 4096, 1);
+    const NodeIndex d = t.addNode(root, QByteArrayView("d"), ScanNodeKind::Directory, 0);
+    const NodeIndex dd = t.addNode(d, QByteArrayView("dd"), ScanNodeKind::Directory, 0);
+    t.addNode(root, QByteArrayView("f1"), ScanNodeKind::File, 4096);
+    t.addNode(d, QByteArrayView("f2"), ScanNodeKind::File, 8192);
+    t.addNode(dd, QByteArrayView("f3"), ScanNodeKind::File, 4096);
     t.rollUpSizes();
 
     QCOMPARE(t.size(dd), 4096);
-    QCOMPARE(t.logicalSize(dd), 1);
     QCOMPARE(t.size(d), 8192 + 4096);
-    QCOMPARE(t.logicalSize(d), 5000 + 1);
     QCOMPARE(t.size(root), 4096 + 8192 + 4096);
-    QCOMPARE(t.logicalSize(root), 10 + 5000 + 1);
 }
 
 // r ── d ── dd ── f3
@@ -166,11 +158,11 @@ void TestScanTree::rollUpSizes() {
 static ScanTree rolledUpSample(NodeIndex& d, NodeIndex& dd, NodeIndex& f2, NodeIndex& f3) {
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-    d = t.addNode(root, QByteArrayView("d"), ScanNodeKind::Directory, 0, 0);
-    dd = t.addNode(d, QByteArrayView("dd"), ScanNodeKind::Directory, 0, 0);
-    t.addNode(root, QByteArrayView("f1"), ScanNodeKind::File, 100, 10);
-    f2 = t.addNode(d, QByteArrayView("f2"), ScanNodeKind::File, 200, 20);
-    f3 = t.addNode(dd, QByteArrayView("f3"), ScanNodeKind::File, 400, 40);
+    d = t.addNode(root, QByteArrayView("d"), ScanNodeKind::Directory, 0);
+    dd = t.addNode(d, QByteArrayView("dd"), ScanNodeKind::Directory, 0);
+    t.addNode(root, QByteArrayView("f1"), ScanNodeKind::File, 100);
+    f2 = t.addNode(d, QByteArrayView("f2"), ScanNodeKind::File, 200);
+    f3 = t.addNode(dd, QByteArrayView("f3"), ScanNodeKind::File, 400);
     t.rollUpSizes();
     return t;
 }
@@ -181,9 +173,7 @@ void TestScanTree::removeSubtreeUpdatesAncestors() {
     t.removeSubtree(dd);
 
     QCOMPARE(t.size(d), 200);
-    QCOMPARE(t.logicalSize(d), 20);
     QCOMPARE(t.size(t.root()), 300);
-    QCOMPARE(t.logicalSize(t.root()), 30);
     QCOMPARE(t.childCount(d), 1u);
     QCOMPARE(childNames(t, d), QStringList{u"f2"_s});
     QCOMPARE(t.nodeCount(), 6u);   // the array keeps the removed nodes
@@ -200,7 +190,6 @@ void TestScanTree::removeSubtreeClearsRemovedNodes() {
         QCOMPARE(t.nextSibling(n), NoNode);
         QCOMPARE(t.childCount(n), 0u);
         QCOMPARE(t.size(n), 0);
-        QCOMPARE(t.logicalSize(n), 0);
     }
     QCOMPARE(childNames(t, t.root()), QStringList{u"f1"_s});
     QCOMPARE(t.size(t.root()), 100);
@@ -331,8 +320,8 @@ void TestScanTree::isScanRoot() {
 void TestScanTree::finishBuildingKeepsOperationsWorking() {
     ScanTree t;
     const NodeIndex root = t.addNode(NoNode, QStringLiteral("r"), ScanNodeKind::Directory, 0);
-    const NodeIndex a = t.addNode(root, QByteArrayView("a"), ScanNodeKind::File, 1, 1);
-    const NodeIndex b = t.addNode(root, QByteArrayView("b"), ScanNodeKind::File, 2, 2);
+    const NodeIndex a = t.addNode(root, QByteArrayView("a"), ScanNodeKind::File, 1);
+    const NodeIndex b = t.addNode(root, QByteArrayView("b"), ScanNodeKind::File, 2);
     t.rollUpSizes();
     t.finishBuilding();
 

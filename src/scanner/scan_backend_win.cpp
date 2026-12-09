@@ -294,7 +294,7 @@ void addEntry(const Info* info, ScanDirListing& listing, const QString& openPath
     const qsizetype nameOffset = listing.names.size();
     appendUtf8(listing.names, info->FileName, static_cast<int>(nameChars));
     if (info->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-        listing.add(nameOffset, true, 0, 0);
+        listing.add(nameOffset, true, 0);
         return;
     }
     qint64 allocated = info->AllocationSize.QuadPart;
@@ -305,7 +305,7 @@ void addEntry(const Info* info, ScanDirListing& listing, const QString& openPath
         }
         allocated = openedAllocationSize(filePrefix, info->FileName, nameChars);
     }
-    listing.add(nameOffset, false, info->EndOfFile.QuadPart, allocated);
+    listing.add(nameOffset, false, allocated);
 }
 
 // Adds the entries of one GetFileInformationByHandleEx buffer to `listing`,
@@ -328,7 +328,7 @@ void addEntries(const BYTE* buffer, ScanDirListing& listing, const QString& open
 
 // Lists with GetFileInformationByHandleEx: it fills a large buffer with many
 // entries per call (fewer kernel calls than FindNextFileW) and reports each
-// file's AllocationSize, i.e. its space on disk, next to its size. The few files
+// file's AllocationSize, i.e. its space on disk. The few files
 // whose listed AllocationSize is wrong (see listingAllocationUnreliable) are
 // opened and asked directly.
 //

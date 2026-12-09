@@ -36,17 +36,11 @@ ColorKey colorKey(ScanNodeKind kind, const QString& name);
 QString formatSize(qint64 bytes);
 QString displayName(const QString& name, ScanNodeKind kind);
 
-// A node's size in the given mode.
-inline qint64 nodeValue(const ScanTree& tree, NodeIndex idx, SizeMode mode) {
-    return mode == SizeMode::OnDisk ? tree.size(idx) : tree.logicalSize(idx);
-}
-
 // The small items of a folder, shown as one block (its label is the chart's:
 // see "chart.small_items").
 struct SmallGroupInfo {
     ScanNodeKind kind = ScanNodeKind::File;
-    qint64 size = 0;          // on disk
-    qint64 logicalSize = 0;   // real size
+    qint64 size = 0;   // on disk
     int count = 0;
 };
 
@@ -57,6 +51,5 @@ struct GroupResult {
 };
 
 // Splits `parent`'s children into those at least `threshold` of `referenceSize`
-// (measured in `mode`) and a group of the rest.
-GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize, double threshold,
-                            SizeMode mode);
+// (measured on disk) and a group of the rest.
+GroupResult groupSmallItems(const ScanTree& tree, NodeIndex parent, qint64 referenceSize, double threshold);
